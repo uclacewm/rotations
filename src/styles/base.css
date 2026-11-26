@@ -1,0 +1,5 @@
+body { margin: 0; }
+.app-toast { position: fixed; top: 24px; right: 24px; background: #003B5C; color: #fff; padding: 12px 20px; border-radius: 8px; font: 500 13px 'Source Sans 3', system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.3); transform: translateY(-8px); opacity: 0; transition: all .25s; pointer-events: none; z-index: 10001; }
+.app-toast.show { transform: none; opacity: 1; }
+.app-toast.success { background: #15803D; }
+.app-toast.error { background: #BE123C; }

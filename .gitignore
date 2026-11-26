@@ -1,0 +1,10 @@
+# Rotator names/emails live in Supabase, never in this public repo
+private/
+node_modules/
+dist/
+test-results/
+playwright-report/
+.DS_Store
+
+# Local editor/preview settings (contain local paths)
+.claude/

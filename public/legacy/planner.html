@@ -1,0 +1,1983 @@
+<!doctype html><html lang="en"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!-- Layout: full-height app shell, left nav + main content area, card-based workflow -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
+<title>CEWM Rotation Planner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:ital,wght@0,300;0,400;0,600;0,700;1,400&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap">
+
+<style>
+/* ── tokens ── */
+:root {
+  /* UCLA CEWM brand palette */
+  --bg: #F7F7F7;
+  --surface: #FFFFFF;
+  --surface-2: #F2F2F2;
+  --border: #D9D9D9;
+  --border-strong: #999999;
+  --fg: #333333;
+  --fg-2: #666666;
+  --fg-3: #999999;
+  --accent: #2774AE;        /* UCLA Blue */
+  --accent-light: #DAEBFE;  /* UCLA Lightest Blue */
+  --accent-mid: #005587;    /* UCLA Darker Blue */
+  --accent-dark: #003B5C;   /* UCLA Darkest Blue */
+  --gold: #FFD100;          /* UCLA Gold */
+  --gold-dark: #FFB81C;     /* UCLA Darkest Gold */
+  --warn: #F57F17;
+  --warn-light: #FFF8E1;
+  --ok: #007339;
+  --ok-light: #E8F5E9;
+  --tag-ms4: #005587;
+  --tag-ms4-bg: #DAEBFE;
+  --tag-hpm: #003B5C;
+  --tag-hpm-bg: #E5EFF6;
+  --tag-cherng: #8B6914;
+  --tag-cherng-bg: #FFF8DC;
+  --tag-external: #9D174D;
+  --tag-external-bg: #FCE7F3;
+  --nav-w: 220px;
+  --radius: 8px;
+  --radius-sm: 5px;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0F1419;
+    --surface: #1A2332;
+    --surface-2: #222D3D;
+    --border: #2A3547;
+    --border-strong: #3A4A5C;
+    --fg: #E8EDF4;
+    --fg-2: #9AAAB8;
+    --fg-3: #5A6A7A;
+    --accent: #8BB8EE;
+    --accent-light: #1A2D45;
+    --accent-mid: #60A0D0;
+    --warn: #F08040;
+    --warn-light: #2A1A0F;
+    --ok: #4CAF82;
+    --ok-light: #0D2218;
+    --tag-ms4: #60A5FA;
+    --tag-ms4-bg: #1E2D4A;
+    --tag-hpm: #A78BFA;
+    --tag-hpm-bg: #2D1F4A;
+    --tag-cherng: #FCD34D;
+    --tag-cherng-bg: #2D2010;
+    --tag-external: #F9A8D4;
+    --tag-external-bg: #3D0A1E;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0F1419; --surface: #1A2332; --surface-2: #222D3D;
+  --border: #2A3547; --border-strong: #3A4A5C;
+  --fg: #E8EDF4; --fg-2: #9AAAB8; --fg-3: #5A6A7A;
+  --accent: #8BB8EE; --accent-light: #1A2D45; --accent-mid: #60A0D0;
+  --warn: #F08040; --warn-light: #2A1A0F; --ok: #4CAF82; --ok-light: #0D2218;
+  --tag-ms4: #60A5FA; --tag-ms4-bg: #1E2D4A;
+  --tag-hpm: #A78BFA; --tag-hpm-bg: #2D1F4A;
+  --tag-cherng: #FCD34D; --tag-cherng-bg: #2D2010;
+  --tag-external: #F9A8D4; --tag-external-bg: #3D0A1E;
+  color-scheme: dark;
+}
+
+/* ── reset ── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: 'Source Sans 3', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.5;
+  display: flex;
+  overflow: hidden;
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+  padding-right: max(0px, env(safe-area-inset-right, 0px));
+}
+
+/* ── sidebar nav ── */
+.nav {
+  width: var(--nav-w);
+  flex-shrink: 0;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-left: max(0px, env(safe-area-inset-left, 0px));
+}
+.nav-brand {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.nav-brand-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.nav-brand-sub {
+  font-size: 11px;
+  color: var(--fg-3);
+  margin-top: 2px;
+}
+.nav-section {
+  padding: 16px 10px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  margin: 1px 8px;
+  cursor: pointer;
+  color: var(--fg-2);
+  font-size: 13.5px;
+  font-weight: 450;
+  transition: background 0.12s, color 0.12s;
+  border: none;
+  background: none;
+  width: calc(100% - 16px);
+  text-align: left;
+}
+.nav-item:hover { background: var(--surface-2); color: var(--fg); }
+.nav-item.active { background: var(--accent-light); color: var(--accent); font-weight: 500; }
+.nav-item .icon { font-size: 15px; width: 18px; flex-shrink: 0; }
+.nav-badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  min-width: 18px;
+  text-align: center;
+  display: none;
+}
+.nav-badge.show { display: block; }
+.nav-footer {
+  margin-top: auto;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.nav-footer-text { font-size: 11px; color: var(--fg-3); }
+
+/* ── main ── */
+.main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  height: 52px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+  padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+.topbar-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fg);
+}
+.topbar-sub { font-size: 12px; color: var(--fg-3); }
+.topbar-actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+
+/* ── content panels ── */
+.panel { display: none; flex: 1; overflow-y: auto; padding: 24px 24px 32px; }
+.panel.active { display: flex; flex-direction: column; gap: 20px; }
+.panel-right { max-width: 900px; width: 100%; }
+
+/* ── cards ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.card-head {
+  padding: 14px 18px 12px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.card-head-icon { font-size: 16px; }
+.card-title { font-size: 13.5px; font-weight: 600; color: var(--fg); }
+.card-sub { font-size: 12px; color: var(--fg-3); margin-top: 1px; }
+.card-body { padding: 18px; }
+.card-actions {
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+/* ── upload zone ── */
+.upload-zone {
+  border: 2px dashed var(--border-strong);
+  border-radius: var(--radius);
+  padding: 24px 16px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  position: relative;
+}
+.upload-zone:hover, .upload-zone.drag-over {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+.upload-zone input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+}
+.upload-icon { font-size: 28px; margin-bottom: 8px; }
+.upload-label { font-size: 13px; font-weight: 500; color: var(--fg); }
+.upload-sub { font-size: 12px; color: var(--fg-3); margin-top: 4px; }
+.file-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.file-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+}
+.file-item-icon { font-size: 14px; }
+.file-item-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--fg); }
+.file-item-size { color: var(--fg-3); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.file-item-remove {
+  background: none; border: none; color: var(--fg-3); cursor: pointer; font-size: 14px; padding: 2px;
+  border-radius: 3px; flex-shrink: 0;
+}
+.file-item-remove:hover { color: var(--warn); background: var(--warn-light); }
+
+/* ── forms ── */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; }
+.form-group.full { grid-column: 1 / -1; }
+label { font-size: 12px; font-weight: 500; color: var(--fg-2); }
+input, select, textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--fg);
+  font-family: inherit;
+  font-size: 13px;
+  transition: border-color 0.12s;
+  outline: none;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+textarea { resize: vertical; min-height: 72px; line-height: 1.5; }
+select { cursor: pointer; }
+.hint { font-size: 11px; color: var(--fg-3); margin-top: 2px; }
+
+/* ── rotator-type tags ── */
+.tag {
+  display: inline-flex; align-items: center;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.tag-ms4 { color: var(--tag-ms4); background: var(--tag-ms4-bg); }
+.tag-hpm { color: var(--tag-hpm); background: var(--tag-hpm-bg); }
+.tag-cherng { color: var(--tag-cherng); background: var(--tag-cherng-bg); }
+.tag-external { color: var(--tag-external); background: var(--tag-external-bg); }
+.tag-ok { color: var(--ok); background: var(--ok-light); }
+.tag-warn { color: var(--warn); background: var(--warn-light); }
+.tag-done { color: var(--fg-3); background: var(--surface-2); }
+.rotator-card.is-done { opacity: 0.6; }
+.rotator-card.is-done .rotator-card-name { text-decoration: line-through; color: var(--fg-3); }
+
+/* ── buttons ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-sm);
+  font-family: inherit; font-size: 13px; font-weight: 500;
+  cursor: pointer; border: none; transition: background 0.12s, opacity 0.12s;
+  text-wrap: nowrap;
+}
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-primary:hover:not(:disabled) { background: var(--accent-mid); }
+.btn-ghost {
+  background: transparent; color: var(--fg-2);
+  border: 1px solid var(--border-strong);
+}
+.btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+
+/* ── checklist ── */
+.checklist { display: flex; flex-direction: column; gap: 8px; }
+.check-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+.check-dot {
+  width: 18px; height: 18px; border-radius: 50%;
+  flex-shrink: 0; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px;
+}
+.check-dot.done { background: var(--ok); color: white; }
+.check-dot.pending { background: var(--border-strong); }
+.check-dot.warn { background: var(--warn); color: white; }
+.check-text { font-size: 12.5px; color: var(--fg); }
+.check-text .check-sub { color: var(--fg-3); font-size: 11.5px; margin-top: 2px; }
+
+/* ── rotator cards in list ── */
+.rotator-list { display: flex; flex-direction: column; gap: 10px; }
+.rotator-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+}
+.rotator-card-head {
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+}
+.rotator-card-name { font-weight: 600; font-size: 13.5px; color: var(--fg); }
+.rotator-card-dates { font-size: 12px; color: var(--fg-3); margin-top: 2px; }
+.rotator-card-actions { margin-left: auto; display: flex; gap: 6px; }
+
+/* ── weekly overview calendar ── */
+.week-cal-wrap {
+  overflow-x: auto;
+  margin-bottom: 0;
+  background: var(--surface);
+}
+.week-cal {
+  width: 100%; border-collapse: collapse;
+  font-size: 11.5px;
+  table-layout: fixed;
+  min-width: 500px;
+}
+.week-cal .wc-corner {
+  width: 44px; padding: 6px 8px;
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--fg-3);
+  text-align: center;
+}
+.week-cal .wc-day-head {
+  padding: 5px 6px; text-align: center;
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 10.5px; font-weight: 700; color: var(--fg-2);
+  white-space: nowrap;
+}
+.week-cal .wc-day-head.wc-holiday {
+  color: var(--fg-3); font-weight: 400; font-style: italic;
+  background: #F5F5F0;
+}
+.week-cal .wc-day-head .wc-date {
+  font-size: 9.5px; font-weight: 400; color: var(--fg-3); display: block; margin-top: 1px;
+}
+.week-cal .wc-half-label {
+  width: 44px; padding: 5px 6px;
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  font-size: 10px; font-weight: 700;
+  text-align: center; vertical-align: middle;
+  white-space: nowrap;
+}
+.week-cal .wc-half-label.am { color: var(--accent); }
+.week-cal .wc-half-label.pm { color: var(--ok); }
+.week-cal .wc-cell {
+  padding: 4px 5px; vertical-align: top;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  min-height: 32px;
+}
+.week-cal .wc-cell.wc-holiday {
+  background: #F5F5F0;
+}
+.week-cal .wc-cell.wc-online {
+  background: var(--surface-2);
+  text-align: center; vertical-align: middle;
+  font-size: 10px; color: var(--fg-3); font-style: italic;
+}
+.week-cal .wc-chip {
+  display: inline-block; border-radius: 10px;
+  padding: 2px 7px; font-size: 10px; font-weight: 600;
+  margin: 1px 1px; white-space: nowrap; line-height: 1.4;
+}
+.week-cal .wc-chip.fellow  { background: #DBEAFE; color: #1E40AF; }
+.week-cal .wc-chip.md      { background: #D1FAE5; color: #065F46; }
+.week-cal .wc-chip.lac     { background: #EDE9FE; color: #5B21B6; }
+.week-cal .wc-chip.special { background: #FEF3C7; color: #92400E; }
+.week-cal .wc-chip.empty   { color: var(--fg-3); font-weight: 400; font-size: 10px; font-style: italic; }
+.week-cal .wc-chip.out     { color: var(--fg-3); font-weight: 400; font-size: 10px; }
+.week-cal .wc-chip.conflict { background: #FEE2E2; color: #991B1B; }
+.week-cal .wc-chip.tbd     { background: #F3F4F6; color: #6B7280; border: 1px dashed #9CA3AF; font-style: italic; }
+/* rotator type badge in calendar header */
+.wc-rotator-banner { display:flex; align-items:center; gap:8px; padding:5px 12px; border-bottom:1px solid var(--border); font-size:11px; }
+.wc-rotator-badge { display:inline-block; border-radius:8px; padding:1px 7px; font-size:9px; font-weight:700; background:transparent; border:1.5px solid currentColor; letter-spacing:0.04em; }
+.wc-rotator-badge.ms4     { color:#1E40AF; }
+.wc-rotator-badge.resident{ color:#065F46; }
+.wc-rotator-badge.fellow  { color:#92400E; }
+.wc-rotator-badge.cherng  { color:#5B21B6; }
+.wc-rotator-badge.external{ color:#6B7280; }
+/* loc abbreviation on provider chip */
+.wc-loc-tag { font-size:9px; font-weight:400; opacity:.75; margin-left:3px; }
+.week-cal-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 7px 12px;
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px; font-weight: 600; color: var(--fg-2);
+}
+.week-cal-header .wc-week-label { font-size: 10px; color: var(--fg-3); font-weight: 400; }
+.week-cal-nav {
+  display: flex; gap: 4px; margin-left: auto;
+}
+.week-cal-nav button {
+  padding: 2px 8px; font-size: 11px;
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--fg-2); cursor: pointer;
+}
+.week-cal-nav button:hover { background: var(--surface-2); }
+/* ── schedule preview table ── */
+.sched-wrap { overflow-x: auto; }
+.sched-table {
+  width: 100%; border-collapse: collapse;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sched-table th {
+  padding: 8px 10px;
+  background: var(--surface-2);
+  border-bottom: 2px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg-2);
+  text-align: left;
+  white-space: nowrap;
+}
+.sched-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg);
+  vertical-align: top;
+}
+.sched-table tr:last-child td { border-bottom: none; }
+.sched-table tr:hover td { background: var(--surface-2); }
+.sched-table .day-label { font-weight: 600; color: var(--fg-2); white-space: nowrap; }
+.sched-table .provider { font-weight: 500; }
+.sched-table .site { font-size: 11px; color: var(--fg-3); }
+.sched-table .online-curr { color: var(--fg-3); font-style: italic; }
+.sched-table .blocked { color: var(--fg-3); }
+.row-alt td { background: var(--surface-2); }
+
+/* ── weekly email section ── */
+.email-preview {
+  font-family: 'DM Mono', monospace;
+  font-size: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  white-space: pre-wrap;
+  color: var(--fg-2);
+  line-height: 1.7;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+/* ── status / alerts ── */
+.alert {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.alert-warn { background: var(--warn-light); border: 1px solid var(--warn); color: var(--warn); }
+.alert-ok { background: var(--ok-light); border: 1px solid var(--ok); color: var(--ok); }
+.alert-info { background: var(--accent-light); border: 1px solid var(--accent); color: var(--accent); }
+.alert-icon { font-size: 15px; flex-shrink: 0; margin-top: 0px; }
+.alert-body { flex: 1; min-width: 0; }
+.alert-title { font-weight: 600; }
+.alert-msg { margin-top: 2px; font-size: 12px; opacity: 0.85; }
+
+/* ── divider ── */
+.divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+/* ── two col layout ── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* ── responsive ── */
+@media (max-width: 680px) {
+  .nav { display: none; }
+  .form-grid, .two-col { grid-template-columns: 1fr; }
+  .panel { padding: 16px 16px 28px; }
+}
+
+/* ── transitions ── */
+@media (prefers-reduced-motion: no-preference) {
+  .panel { animation: fadeIn 0.18s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
+
+/* ── Print styles ── */
+#print-area { display: none; }
+@media print {
+  /* Cherng tab active: print the scholar cards, not the print-area */
+  body.cherng-active > * { display: none !important; }
+  body.cherng-active #sched-tab-cherng {
+    display: block !important;
+    font-family: 'Source Sans 3', Arial, sans-serif;
+    font-size: 11px;
+    color: #222;
+    background: #fff;
+  }
+  body.cherng-active #sched-tab-cherng .alert { display: none !important; }
+  body.cherng-active #sched-tab-cherng .card-actions { display: none !important; }
+  body.cherng-active #sched-tab-cherng button { display: none !important; }
+  body.cherng-active #sched-tab-cherng select { display: none !important; }
+  body.cherng-active #sched-tab-cherng .card {
+    break-inside: avoid;
+    margin-bottom: 18px;
+    border: 1px solid #ddd;
+    border-radius: 0;
+    padding: 10px 12px;
+  }
+  body.cherng-active #sched-tab-cherng .card-title { font-size: 13px; font-weight: 700; color: #2774AE; }
+  body.cherng-active #sched-tab-cherng .card-sub { font-size: 10px; color: #666; }
+  body.cherng-active #sched-tab-cherng table { width: 100%; border-collapse: collapse; font-size: 10px; margin-top: 6px; }
+  body.cherng-active #sched-tab-cherng th { padding: 3px 6px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #888; background: #f5f5f5 !important; border-bottom: 2px solid #ddd; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body.cherng-active #sched-tab-cherng td { padding: 4px 6px; border-bottom: 1px solid #eee; vertical-align: top; }
+  body.cherng-active #sched-tab-cherng tr:last-child td { border-bottom: none; }
+  /* Standard schedule print (non-Cherng tab) */
+  body:not(.cherng-active) > *:not(#print-area) { display: none !important; }
+  html, body { height: auto !important; overflow: visible !important; display: block !important; }
+  body:not(.cherng-active) #print-area {
+    display: block !important;
+    font-family: 'Source Sans 3', Arial, sans-serif;
+    font-size: 11px;
+    color: #222;
+    background: #fff;
+  }
+  #print-area .ph-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #2774AE;
+  }
+  #print-area .ph-clinic { font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: #2774AE; }
+  #print-area .ph-title  { font-size: 15px; font-weight: 700; color: #222; margin-top: 2px; }
+  #print-area .ph-date   { font-size: 9px; color: #888; text-align: right; white-space: nowrap; }
+  #print-area .ph-grid   { margin-bottom: 0; overflow: visible; }
+  #print-area .ph-footer {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 1px solid #ddd;
+    font-size: 10px;
+    color: #444;
+    line-height: 1.55;
+  }
+  #print-area .ph-footer p + p { margin-top: 5px; }
+  /* Let injected buildPrintHTML styles handle all #print-area grid details */
+  #print-area { overflow: visible !important; height: auto !important; max-height: none !important; }
+  #print-area .didactics-section { page-break-before: always !important; break-before: page !important; }
+  #print-area select { display: none; }
+  #print-area button { display: none; }
+  #print-area .card-actions { display: none !important; }
+  /* Page size/margins set by injected @page rule in buildPrintHTML (landscape letter) */
+  @page { size: letter landscape; margin: 11mm 14mm 13mm 14mm; }
+}
+</style>
+
+<!-- Emergency nav stub: defined early so clicks always work even if main script crashes -->
+<script>
+function showPanel(id) {
+  var panels = ['upload','rotators','schedule','weekly','emails','planning','visiting','providers','rules','docs'];
+  var titles = {
+    upload: ['Faculty Leave', 'Upload monthly leave calendar'],
+    rotators: ['Rotators', 'MS4s, Fellows, Residents & Cherng Scholars'],
+    schedule: ['Draft Schedule', 'Generated by Claude'],
+    weekly: ['Weekly Email', 'Draft for preceptors'],
+    emails: ['Rotator Emails', 'Welcome & evaluation reminder templates'],
+    planning: ['Planning', 'Upcoming tasks by week'],
+    visiting: ['Visiting Rotators', 'Onboarding tracker'],
+    providers: ['Provider Availability', 'Base availability template'],
+    rules: ['Rules & Guide', 'How to use this system'],
+    docs: ['Documents', 'Reference materials & forms']
+  };
+  var blockPanels = ['planning','visiting'];
+  panels.forEach(function(p) {
+    var el = document.getElementById('panel-' + p);
+    if (el) {
+      el.classList.toggle('active', p === id);
+      if (blockPanels.indexOf(p) !== -1) {
+        el.style.display = (p === id) ? 'block' : 'none';
+      }
+    }
+    var nav = document.getElementById('nav-' + p);
+    if (nav) nav.classList.toggle('active', p === id);
+  });
+  var t = titles[id] || ['', ''];
+  var titleEl = document.getElementById('topbar-title');
+  var subEl = document.getElementById('topbar-sub');
+  if (titleEl) titleEl.textContent = t[0];
+  if (subEl) subEl.textContent = t[1];
+  if (id === 'rotators' && typeof renderRotators === 'function') { renderRotators(); if (typeof updateBadge === 'function') updateBadge(); }
+  if (id === 'emails' && typeof populateEmailRotatorSel === 'function') { setTimeout(function(){ try { populateEmailRotatorSel(); } catch(e){} }, 50); }
+  if (id === 'schedule' && typeof buildSharedWeeklyCalendar === 'function') setTimeout(function(){ try { buildSharedWeeklyCalendar(); } catch(e){} }, 50);
+  if (id === 'weekly') setTimeout(function(){
+    var ec = document.getElementById('email-week-cal-outer');
+    if (ec) ec.innerHTML = '';
+    if (typeof buildSharedWeeklyCalendar === 'function') buildSharedWeeklyCalendar();
+  }, 30);
+}
+function setSchedTab(tab) {
+  ['ms4','res','cherng'].forEach(function(t) {
+    var el = document.getElementById('sched-tab-' + t);
+    if (el) el.style.display = (t === tab) ? 'block' : 'none';
+    var btn = document.getElementById('stab-' + t);
+    if (btn) {
+      if (t === tab) { btn.style.background = 'var(--accent)'; btn.style.color = '#fff'; btn.classList.remove('btn-ghost'); }
+      else { btn.style.background = ''; btn.style.color = ''; btn.classList.add('btn-ghost'); }
+    }
+  });
+}
+function setEmailTab(tab) {
+  ['welcome-ms4','welcome-res','eval'].forEach(function(t) {
+    var el = document.getElementById('email-form-' + t);
+    if (el) el.style.display = (t === tab) ? 'flex' : 'none';
+    var btn = document.getElementById('etab-' + t);
+    if (btn) {
+      btn.style.background = (t === tab) ? 'var(--accent)' : '';
+      btn.style.color = (t === tab) ? '#fff' : '';
+      btn.className = 'btn btn-sm' + (t === tab ? '' : ' btn-ghost');
+    }
+  });
+}
+</script>
+<!-- ── SIDEBAR ── -->
+<nav class="nav">
+  <div class="nav-brand">
+    <div class="nav-brand-name">Rotation Planner</div>
+    <div class="nav-brand-sub">Center for East-West Medicine</div>
+  </div>
+
+  <div class="nav-section">Planning</div>
+  <button class="nav-item active" onclick="showPanel('planning');document.getElementById('topbar-title').textContent='Planning';document.getElementById('topbar-sub').textContent='Upcoming tasks by week'" id="nav-planning">
+    <span class="icon">📝</span> Planning
+    <span class="nav-badge" id="badge-planning" style="display:none;">0</span>
+  </button>
+  <button class="nav-item" onclick="showPanel('visiting');document.getElementById('topbar-title').textContent='Visiting Rotators';document.getElementById('topbar-sub').textContent='Onboarding tracker'" id="nav-visiting">
+    <span class="icon">🧑‍⚕️</span> Visiting Rotators
+    <span class="nav-badge" id="badge-visiting" style="display:none;">0</span>
+  </button>
+
+  <div class="nav-section">Scheduling</div>
+  <button class="nav-item" onclick="showPanel('upload');document.getElementById('topbar-title').textContent='Faculty Leave';document.getElementById('topbar-sub').textContent='Upload monthly leave calendar'" id="nav-upload">
+    <span class="icon">🏖️</span> Faculty Leave
+  </button>
+  <button class="nav-item" onclick="showPanel('rotators');document.getElementById('topbar-title').textContent='Rotators';document.getElementById('topbar-sub').textContent='MS4s, Fellows, Residents & Cherng Scholars'" id="nav-rotators">
+    <span class="icon">👤</span> Rotators
+    <span class="nav-badge" id="badge-rotators">0</span>
+  </button>
+  <button class="nav-item" onclick="showPanel('schedule');document.getElementById('topbar-title').textContent='Draft Schedule';document.getElementById('topbar-sub').textContent='Generated by Claude'" id="nav-schedule">
+    <span class="icon">📅</span> Draft Schedule
+  </button>
+  <button class="nav-item" onclick="showPanel('weekly');document.getElementById('topbar-title').textContent='Weekly Email';document.getElementById('topbar-sub').textContent='Draft for preceptors'" id="nav-weekly">
+    <span class="icon">✉️</span> Weekly Email
+  </button>
+  <button class="nav-item" onclick="showPanel('emails');document.getElementById('topbar-title').textContent='Rotator Emails';document.getElementById('topbar-sub').textContent='Welcome & evaluation reminder templates'" id="nav-emails">
+    <span class="icon">📨</span> Rotator Emails
+  </button>
+
+  <div class="nav-section">Reference</div>
+  <button class="nav-item" onclick="showPanel('providers');document.getElementById('topbar-title').textContent='Provider Availability';document.getElementById('topbar-sub').textContent='Base availability template'" id="nav-providers">
+    <span class="icon">🏥</span> Provider Availability
+  </button>
+  <button class="nav-item" onclick="showPanel('rules');document.getElementById('topbar-title').textContent='Rules & Guide';document.getElementById('topbar-sub').textContent='How to use this system'" id="nav-rules">
+    <span class="icon">📋</span> Rules &amp; Guide
+  </button>
+
+  <div class="nav-footer">
+    <div class="nav-footer-text">Data is shared through Supabase. Preceptors update availability on the preceptor page.</div>
+  </div>
+</nav>
+
+<!-- ── MAIN ── -->
+<div class="main">
+  <div class="topbar">
+    <div>
+      <div class="topbar-title" id="topbar-title">Planning</div>
+      <div class="topbar-sub" id="topbar-sub">Upcoming tasks by week</div>
+    </div>
+    <div class="topbar-actions">
+    </div>
+  </div>
+
+  <!-- ── PANEL: Upload ── -->
+  <div class="panel" id="panel-upload">
+    <div class="panel-right">
+
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ️</span>
+        <div class="alert-body">
+          <div class="alert-title">How this works</div>
+          <div class="alert-msg">This scheduler helps the rotation coordinator plan and draft the CEWM rotation schedule. To sync provider time off, print the monthly faculty calendar to PDF using <strong>detailed agenda view</strong>, then upload it below. Use the Provider Grid to manually adjust provider availability and scheduling preferences as needed.</div>
+        </div>
+      </div>
+
+      <div>
+        <!-- Faculty leave calendar -->
+        <div class="card">
+          <div class="card-head">
+            <span class="card-head-icon">🏖️</span>
+            <div>
+              <div class="card-title">Faculty Leave Calendar</div>
+              <div class="card-sub">Upload monthly PDF — auto-parses leave dates</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding-bottom:4px;">
+            <!-- PDF upload zone -->
+            <div class="upload-zone" id="zone-pto" ondragover="handleDrag(event,'zone-pto')" ondragleave="endDrag('zone-pto')" ondrop="handleLeaveDrop(event)" style="margin-bottom:10px;">
+              <input type="file" accept=".pdf" onchange="handleLeavePDF(event)">
+              <div class="upload-icon">📋</div>
+              <div class="upload-label">Drop monthly leave PDF or click to browse</div>
+              <div class="upload-sub">Auto-reads "Name - Out" entries from the calendar</div>
+            </div>
+            <div id="leave-parse-status" style="display:none; font-size:12px; margin-bottom:8px; padding:6px 10px; border-radius:4px;"></div>
+            <!-- Manual entry -->
+            <details style="margin-bottom:10px;">
+              <summary style="font-size:12px; color:var(--fg-3); cursor:pointer; user-select:none;">+ Add manually</summary>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:flex-end; margin-top:8px;">
+                <div style="flex:1; min-width:130px;">
+                  <div style="font-size:11px; color:var(--fg-3); margin-bottom:3px;">Provider</div>
+                  <select id="leave-provider" style="width:100%; padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                    <option value="">— select —</option>
+                    <option>Alan Chu</option><option>Andrew Shubov</option><option>Annie Zhang</option>
+                    <option>Ed Hui</option><option>Emily Chang</option><option>Irene Wang</option>
+                    <option>Ka-Kit Hui</option><option>Katie Hu</option><option>Lawrence Rolle</option>
+                    <option>Lorien Ahn</option><option>Mary Fok</option><option>Payam Bokhoor</option>
+                    <option>Ping Wang</option><option>Pranav Sharma</option><option>Ricky Chang</option>
+                    <option>Sallie Hong</option><option>Sandi Chiu</option><option>Sara Ptasnik</option>
+                    <option>Shawn Yang</option><option>Xiuling Ma</option>
+                  </select>
+                </div>
+                <div>
+                  <div style="font-size:11px; color:var(--fg-3); margin-bottom:3px;">From</div>
+                  <input type="date" id="leave-from" style="padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                </div>
+                <div>
+                  <div style="font-size:11px; color:var(--fg-3); margin-bottom:3px;">To (optional)</div>
+                  <input type="date" id="leave-to" style="padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                </div>
+                <div>
+                  <div style="font-size:11px; color:var(--fg-3); margin-bottom:3px;">Half</div>
+                  <select id="leave-half" style="padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                    <option value="both">All day</option>
+                    <option value="am">AM only</option>
+                    <option value="pm">PM only</option>
+                  </select>
+                </div>
+                <button class="btn btn-primary btn-sm" onclick="addLeaveEntry()" style="white-space:nowrap; height:32px;">+ Add</button>
+              </div>
+            </details>
+            <div id="leave-list" style="display:flex; flex-direction:column; gap:4px; max-height:220px; overflow-y:auto;"></div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PANEL: Rotators ── -->
+  <div class="panel" id="panel-rotators">
+    <div class="panel-right">
+
+      <!-- ── Calendar Overview (moved to top) ── -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">📅</span>
+          <div>
+            <div class="card-title">Monthly Calendar</div>
+            <div class="card-sub">Rotator schedule overview · click ‹ › to navigate months</div>
+          </div>
+          <div style="margin-left:auto; display:flex; gap:6px; align-items:center;">
+            <button class="btn btn-ghost btn-sm" id="cal-prev" onclick="calNav(-1)" style="font-size:18px; line-height:1; padding:2px 10px;">‹</button>
+            <span id="cal-range-label" style="font-size:13px; font-weight:700; color:var(--fg); white-space:nowrap; min-width:140px; text-align:center;"></span>
+            <button class="btn btn-ghost btn-sm" id="cal-next" onclick="calNav(+1)" style="font-size:18px; line-height:1; padding:2px 10px;">›</button>
+          </div>
+        </div>
+        <div style="display:flex; gap:5px; flex-wrap:wrap; padding:8px 14px; border-bottom:1px solid var(--border); background:var(--surface-2);">
+          <button class="btn btn-sm" id="cfil-all"     onclick="setCalFilter('all')"     style="background:var(--accent);color:#fff; font-size:11px;">All</button>
+          <button class="btn btn-sm btn-ghost" id="cfil-ms4"     onclick="setCalFilter('ms4')"     style="font-size:11px;">Medical Students</button>
+          <button class="btn btn-sm btn-ghost" id="cfil-resident" onclick="setCalFilter('resident')" style="font-size:11px;">Residents</button>
+          <button class="btn btn-sm btn-ghost" id="cfil-fellow"  onclick="setCalFilter('fellow')"  style="font-size:11px;">Fellows</button>
+          <button class="btn btn-sm btn-ghost" id="cfil-cherng"  onclick="setCalFilter('cherng')"  style="font-size:11px;">Cherng Scholars</button>
+          <button class="btn btn-sm btn-ghost" id="cfil-external" onclick="setCalFilter('external')" style="font-size:11px;">Visiting</button>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="cal-grid"></div>
+          <div id="cal-legend" style="display:flex; flex-wrap:wrap; gap:6px; padding:10px 14px 12px; border-top:1px solid var(--border);"></div>
+        </div>
+      </div>
+
+      <!-- ── Add Rotator ── -->
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head" style="cursor:pointer;" onclick="(function(card){var open=card.querySelector('.card-body').style.display!=='none';card.querySelectorAll('.card-body,.card-actions').forEach(function(el){el.style.display=open?'none':''});card.querySelector('.rot-toggle-arrow').textContent=open?'▶':'▼';})(this.parentElement)">
+          <span class="card-head-icon">➕</span>
+          <div style="flex:1;">
+            <div class="card-title">Add a Rotator</div>
+            <div class="card-sub">Track upcoming &amp; current rotators manually</div>
+          </div>
+          <span class="rot-toggle-arrow" style="color:var(--fg-3);font-size:12px;">▶</span>
+        </div>
+        <div class="card-body" style="display:none;">
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="r-name">Rotator Name</label>
+              <input type="text" id="r-name" placeholder="e.g. Jane Smith">
+            </div>
+            <div class="form-group">
+              <label for="r-type">Rotator Type</label>
+              <select id="r-type">
+                <option value="ms4">Medical Student — ME 207.01 Elective</option>
+                <option value="hpm">Fellow (HPM, Extensivist, Clinical Nutrition, etc.)</option>
+                <option value="resident">Resident / Resident Physician (PGY1–4, any specialty)</option>
+                <option value="visiting">Visiting (non-UCLA — GME onboarding required)</option>
+                <option value="cherng">Cherng Scholar</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="r-start">Start Date</label>
+              <input type="date" id="r-start">
+            </div>
+            <div class="form-group">
+              <label for="r-end">End Date</label>
+              <input type="date" id="r-end">
+            </div>
+            <div class="form-group full">
+              <label for="r-email">Email</label>
+              <input type="email" id="r-email" placeholder="e.g. jsmith@mednet.ucla.edu">
+            </div>
+            <div class="form-group">
+              <label for="r-degree">Credential(s)</label>
+              <input type="text" id="r-degree" placeholder="e.g. MD, DO, MS (student)">
+              <div class="hint">Displayed next to name</div>
+            </div>
+            <div class="form-group">
+              <label for="r-training-year">Year of Training</label>
+              <input type="text" id="r-training-year" placeholder="e.g. MS3, MS4, PGY-1, PGY-2">
+            </div>
+            <div class="form-group">
+              <label for="r-specialty">Specialty / Program</label>
+              <input type="text" id="r-specialty" placeholder="e.g. Family Medicine, Internal Medicine">
+            </div>
+            <div class="form-group">
+              <label for="r-affil">Affiliation / Institution</label>
+              <input type="text" id="r-affil" placeholder="e.g. UCLA, UCSF">
+            </div>
+            <!-- Specific Session Dates -->
+            <div class="form-group full" style="border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px 12px; background:var(--surface-2);">
+              <label style="margin-bottom:8px; display:block;">Session Dates <span style="font-weight:400; color:var(--fg-3);">— focus sessions or scattered clinic days</span></label>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+                <input type="date" id="r-sess-date" style="padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                <select id="r-sess-session" style="padding:6px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                  <option value="">All day</option>
+                  <option value="AM">AM only</option>
+                  <option value="PM">PM only</option>
+                </select>
+                <button type="button" class="btn btn-sm" onclick="addSessDate()" style="white-space:nowrap;">+ Add</button>
+              </div>
+              <div id="r-sess-list" style="display:flex; flex-wrap:wrap; gap:4px; min-height:22px; margin-bottom:2px;"></div>
+              <div class="hint" style="margin-top:4px;">Leave blank to use Start/End for a continuous block. These dates show on the calendar only on the specific days listed.</div>
+            </div>
+            <!-- Blocked / Conflict Dates -->
+            <div class="form-group full" style="border:1px solid #FED7AA; border-radius:var(--radius-sm); padding:10px 12px; background:#FFF7ED;">
+              <label style="margin-bottom:8px; display:block; color:#92400E;">Blocked Dates <span style="font-weight:400; color:#B45309;">— conflicts, unavailability</span></label>
+              <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+                <input type="date" id="r-block-date" style="padding:6px 8px; border:1px solid #FCD34D; border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                <select id="r-block-session" style="padding:6px 8px; border:1px solid #FCD34D; border-radius:var(--radius-sm); font-size:12px; background:var(--surface); color:var(--fg);">
+                  <option value="">All day</option>
+                  <option value="AM">AM blocked</option>
+                  <option value="PM">PM blocked</option>
+                </select>
+                <button type="button" class="btn btn-sm" onclick="addBlockDate()" style="white-space:nowrap; background:#F59E0B; color:#fff; border-color:#F59E0B;">+ Block</button>
+              </div>
+              <div id="r-block-list" style="display:flex; flex-wrap:wrap; gap:4px; min-height:22px; margin-bottom:2px;"></div>
+              <div class="hint" style="margin-top:4px; color:#92400E;">Blocked dates appear as a warning on the calendar. Half-day blocks flag the specific session.</div>
+            </div>
+            <!-- Coordinator Contact -->
+            <div class="form-group">
+              <label for="r-coord-name">Coordinator Name</label>
+              <input type="text" id="r-coord-name" placeholder="e.g. Angela Yim">
+            </div>
+            <div class="form-group">
+              <label for="r-coord-email">Coordinator Email</label>
+              <input type="email" id="r-coord-email" placeholder="e.g. ayim@mednet.ucla.edu">
+            </div>
+            <div class="form-group full">
+              <label for="r-notes">Notes</label>
+              <textarea id="r-notes" placeholder="e.g. spring break 3/17–3/21, no Fridays per HPM schedule, prefers afternoon…"></textarea>
+              <div class="hint">Free-form constraints, preferences, or reminders</div>
+            </div>
+          </div>
+        </div>
+        <div class="card-actions" style="display:none;">
+          <button class="btn btn-primary" onclick="addRotator()">Add Rotator</button>
+          <button class="btn btn-ghost" onclick="clearRotatorForm()">Clear</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <div class="card-head">
+          <span class="card-head-icon">📋</span>
+          <div>
+            <div class="card-title">Current Rotators</div>
+            <div class="card-sub" id="rotator-count-sub">None added yet</div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="rotator-list" id="rotator-list">
+            <div style="color: var(--fg-3); font-size: 13px; text-align: center; padding: 24px 0;">
+              No rotators added. Use the form above to add MS4 students, fellows, residents, and Cherng Scholars.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PANEL: Schedule ── -->
+  <div class="panel" id="panel-schedule">
+    <div class="panel-right">
+
+      <!-- Tab bar + History -->
+      <div style="display:flex; gap:6px; margin-bottom:14px; flex-wrap:wrap; align-items:center; justify-content:space-between;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn btn-sm" id="stab-ms4"     onclick="setSchedTab('ms4')"    style="background:var(--accent);color:#fff;">MS4</button>
+          <button class="btn btn-sm btn-ghost" id="stab-res"  onclick="setSchedTab('res')">Resident / Fellow</button>
+          <button class="btn btn-sm btn-ghost" id="stab-cherng" onclick="setSchedTab('cherng')">Cherng Scholar</button>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <label style="font-size:11px; color:var(--fg-3); white-space:nowrap;">Approved schedules:</label>
+          <select id="sched-history-sel" onchange="loadSchedHistory(this.value)" style="font-size:12px; padding:4px 8px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); color:var(--fg); max-width:200px;">
+            <option value="">— select —</option>
+          </select>
+          <button id="print-hist-btn" class="btn btn-ghost btn-sm" onclick="printLoadedHistory(this)" title="Print schedule" style="padding:4px 8px; font-size:13px;">🖨</button>
+          <button class="btn btn-ghost btn-sm" onclick="deleteSelectedHistory()" title="Delete selected entry" style="padding:4px 8px; font-size:13px; color:var(--warn);">🗑</button>
+        </div>
+      </div>
+
+      <div class="alert alert-info" style="margin-bottom:14px;">
+        <span class="alert-icon">🖨</span>
+        <div class="alert-body">
+          <div class="alert-title">How to save schedule as PDF</div>
+          <div class="alert-msg">1. Select an approved schedule from the dropdown, then click 🖨 — a new tab opens with the full schedule (including the Thursday Didactics page).<br>2. The print dialog opens automatically in that tab. Set <strong>Layout</strong> to <strong>Landscape</strong> and <strong>Destination</strong> to <strong>Save as PDF</strong>, then click Save.<br>3. If the print dialog doesn't open, press <kbd style="font-size:10px;padding:1px 4px;border:1px solid currentColor;border-radius:3px;opacity:0.8;">Cmd+P</kbd> (Mac) or <kbd style="font-size:10px;padding:1px 4px;border:1px solid currentColor;border-radius:3px;opacity:0.8;">Ctrl+P</kbd> (Windows) in the new tab. If blocked, allow pop-ups for this site and try again.</div>
+        </div>
+      </div>
+
+      <!-- ── SHARED WEEK OVERVIEW (all rotators) ── -->
+      <div id="shared-week-cal-outer" style="display:none; margin-bottom:14px; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden;"></div>
+
+      <!-- ── MS4 TAB ── -->
+      <div id="sched-tab-ms4">
+        <div class="alert alert-info" style="margin-bottom:12px;">
+          <span class="alert-icon">📌</span>
+          <div class="alert-body">
+            <div class="alert-title">3-week editable schedule · portrait print-ready</div>
+            <div class="alert-msg">Select a rotator — the grid shows available providers filtered by day-of-week availability and preferences. Pick providers for each cell, then click 💾 Save Draft.</div>
+          </div>
+        </div>
+
+        <!-- MS4 setup bar -->
+        <div class="card" style="margin-bottom:0; border-bottom:none; border-radius:var(--radius) var(--radius) 0 0;">
+          <div class="card-body" style="padding:12px 14px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; flex-wrap:wrap;">
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:11px; font-weight:600; color:var(--fg-3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; display:block;">Rotator</label>
+                <select id="ms4-rotator-sel" onchange="onMS4RotatorChange()" style="width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--surface); color:var(--fg);">
+                  <option value="">— select rotator —</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:11px; font-weight:600; color:var(--fg-3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; display:block;">Start Date</label>
+                <input type="date" id="ms4-start-date" onchange="buildMS4Grid()" style="width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--surface); color:var(--fg);">
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="border-radius:0 0 var(--radius) var(--radius);">
+          <div class="card-head">
+            <span class="card-head-icon">📅</span>
+            <div>
+              <div class="card-title" id="sched-ms4-title">ME 207.01 · 3-Week Schedule</div>
+              <div class="card-sub" id="sched-ms4-sub">Select a rotator above to load the schedule grid</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0;">
+
+            <div id="ms4-grid-wrap">
+              <div style="padding:32px 14px; text-align:center; color:var(--fg-3); font-size:13px; font-style:italic;">Select a rotator above to load the schedule grid.</div>
+            <!-- STATIC PLACEHOLDER BELOW — DO NOT EDIT, replaced by JS -->
+            <div style="display:none; overflow-x:auto;">
+            <table style="width:100%; border-collapse:collapse; font-size:12.5px; min-width:560px;">
+              <thead>
+                <tr style="background:var(--surface-2); border-bottom:2px solid var(--border);">
+                  <th style="width:64px; padding:6px 10px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);"></th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border); border-left:1px solid var(--border);">Mon 9/28</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Tue 9/29</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Wed 9/30</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Thu 10/1</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:2px solid var(--border);">Fri 10/2</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Mon 10/5</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Tue 10/6</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Wed 10/7</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Thu 10/8</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:2px solid var(--border);">Fri 10/9</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Mon 10/12</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Tue 10/13</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Wed 10/14</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700; border-right:1px solid var(--border);">Thu 10/15</th>
+                  <th style="padding:6px 8px; text-align:left; font-size:11px; color:var(--fg-3); font-weight:700;">Fri 10/16</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- SITE row -->
+                <tr style="border-bottom:1px solid var(--border); background:var(--surface);">
+                  <td style="padding:5px 10px; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--fg-3); border-right:1px solid var(--border);">Site</td>
+                  <!-- Week 1 -->
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:1px solid var(--border); border-left:1px solid var(--border);">—</td>
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:1px solid var(--border);">—</td>
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent); border-right:1px solid var(--border);">Santa Monica</td>
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent); border-right:1px solid var(--border);">Santa Monica</td>
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:2px solid var(--border);">—</td>
+                  <!-- Week 2 -->
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:1px solid var(--border);">—</td>
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:1px solid var(--border);">—</td>
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent); border-right:1px solid var(--border);">RRUMC / SM</td>
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent); border-right:1px solid var(--border);">Santa Monica</td>
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:2px solid var(--border);">—</td>
+                  <!-- Week 3 -->
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent); border-right:1px solid var(--border);">Westwood / SM</td>
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent); border-right:1px solid var(--border);">Santa Monica</td>
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:1px solid var(--border);">—</td>
+                  <td style="padding:5px 8px; color:var(--fg-3); font-size:11px; font-style:italic; border-right:1px solid var(--border);">—</td>
+                  <td style="padding:5px 8px; font-size:11px; font-weight:600; color:var(--accent);">Westlake Vlg</td>
+                </tr>
+                <!-- AM row -->
+                <tr style="border-bottom:1px solid var(--border);">
+                  <td style="padding:7px 10px; font-size:11px; font-weight:700; color:var(--accent); background:var(--accent-light); border-right:1px solid var(--border);">AM</td>
+                  <!-- Week 1 online days -->
+                  <td colspan="2" style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:1px solid var(--border); border-left:1px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Sandi Chiu, LAc</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);"><strong>Didactics★</strong><br><span style="font-size:10px; color:var(--fg-3);">Dr. Xiuling Ma · 9–12</span></td>
+                  <td style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:2px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <!-- Week 2 -->
+                  <td colspan="2" style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:1px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Andrew Shubov, MD</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);"><strong>Didactics★</strong><br><span style="font-size:10px; color:var(--fg-3);">Dr. Xiuling Ma · 9–12</span></td>
+                  <td style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:2px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <!-- Week 3 -->
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Payam Bokhoor, MD</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Ping Wang, LAc</td>
+                  <td colspan="2" style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:1px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <td style="padding:7px 8px; font-size:12px;">Annie Zhang, MD</td>
+                </tr>
+                <!-- PM row -->
+                <tr>
+                  <td style="padding:7px 10px; font-size:11px; font-weight:700; color:var(--ok); background:var(--ok-light); border-right:1px solid var(--border);">PM</td>
+                  <!-- Week 1 -->
+                  <td colspan="2" style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:1px solid var(--border); border-left:1px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Alan Chu, MD</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Emily Chang, MD</td>
+                  <td style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:2px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <!-- Week 2 -->
+                  <td colspan="2" style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:1px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Ricky Chang, MD</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Ka-Kit Hui, MD</td>
+                  <td style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:2px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <!-- Week 3 -->
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Edward Hui, MD</td>
+                  <td style="padding:7px 8px; font-size:12px; border-right:1px solid var(--border);">Lawrence Rolle, MD</td>
+                  <td colspan="2" style="padding:7px 8px; color:var(--fg-3); font-size:11px; font-style:italic; background:var(--surface-2); border-right:1px solid var(--border); text-align:center;">Online Curriculum</td>
+                  <td style="padding:7px 8px; font-size:12px;">Calvin Fong, MD</td>
+                </tr>
+              </tbody>
+            </table>
+            </div>
+
+            </div><!-- end hidden static placeholder -->
+            </div><!-- end ms4-grid-wrap -->
+          </div>
+          <div class="card-actions" id="ms4-card-actions" style="display:none; flex-direction:column; gap:8px;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn btn-ghost btn-sm" onclick="saveDraft('ms4')" id="ms4-save-btn">💾 Save Draft</button>
+              <button class="btn btn-primary btn-sm" onclick="approveSchedule('ms4')" id="ms4-approve-btn">✅ Approve</button>
+              <span id="ms4-approved-badge" style="display:none; font-size:11px; font-weight:700; color:var(--ok); background:var(--ok-light); padding:3px 9px; border-radius:12px;">✓ Approved · v1</span>
+            </div>
+          </div>
+        </div>
+
+      <!-- ── RESIDENT / FELLOW TAB ── -->
+      <div id="sched-tab-res" style="display:none;">
+        <div class="alert alert-info" style="margin-bottom:12px;">
+          <span class="alert-icon">📌</span>
+          <div class="alert-body">
+            <div class="alert-title">Editable week-by-week grid · same format as MS4</div>
+            <div class="alert-msg">Select a rotator — the grid shows available providers filtered by day-of-week availability and preferences. Pick providers for each cell, then click 💾 Save Draft.</div>
+          </div>
+        </div>
+
+        <!-- Resident setup bar -->
+        <div class="card" style="margin-bottom:0; border-bottom:none; border-radius:var(--radius) var(--radius) 0 0;">
+          <div class="card-body" style="padding:12px 14px;">
+            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; align-items:end; flex-wrap:wrap;" id="res-setup-bar">
+              <div class="form-group" style="margin:0;">
+                <label style="font-size:11px; font-weight:600; color:var(--fg-3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; display:block;">Rotator</label>
+                <select id="res-rotator-sel" onchange="onResRotatorChange()" style="width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--surface); color:var(--fg);">
+                  <option value="">— select rotator —</option>
+                </select>
+              </div>
+              <!-- Shown for continuous-block rotators only -->
+              <div class="form-group" style="margin:0;" id="res-startdate-wrap">
+                <label style="font-size:11px; font-weight:600; color:var(--fg-3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; display:block;">Start Date</label>
+                <input type="date" id="res-start-date" onchange="buildResGrid()" style="width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--surface); color:var(--fg);">
+              </div>
+              <!-- Shown for scattered-dates rotators only -->
+              <div class="form-group" style="margin:0; display:none;" id="res-dates-info">
+                <label style="font-size:11px; font-weight:600; color:var(--fg-3); text-transform:uppercase; letter-spacing:.05em; margin-bottom:4px; display:block;">Start Date</label>
+                <select id="res-date-sel" onchange="onResDateChange()" style="width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--surface); color:var(--fg);">
+                  <option value="">— select date —</option>
+                </select>
+              </div>
+
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="border-radius:0 0 var(--radius) var(--radius);">
+          <div class="card-head">
+            <span class="card-head-icon">🏥</span>
+            <div>
+              <div class="card-title" id="sched-res-title">Resident / Fellow Schedule</div>
+              <div class="card-sub" id="sched-res-sub">Select a rotator above to load the schedule grid</div>
+            </div>
+          </div>
+          <div class="card-body" style="padding:0;">
+            <div id="res-grid-wrap">
+              <div style="padding:32px 14px; text-align:center; color:var(--fg-3); font-size:13px; font-style:italic;">Select a rotator above to load the schedule grid.</div>
+            </div>
+          </div>
+          <div class="card-actions" id="res-card-actions" style="display:none; flex-direction:column; gap:8px;">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn btn-ghost btn-sm" onclick="saveDraft('res')" id="res-save-btn">💾 Save Draft</button>
+              <button class="btn btn-primary btn-sm" onclick="approveSchedule('res')" id="res-approve-btn">✅ Approve</button>
+              <span id="res-approved-badge" style="display:none; font-size:11px; font-weight:700; color:var(--ok); background:var(--ok-light); padding:3px 9px; border-radius:12px;">✓ Approved · v1</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── CHERNG SCHOLAR TAB ── -->
+      <div id="sched-tab-cherng" style="display:none;">
+        <div class="alert alert-info" style="margin-bottom:12px;">
+            <span class="alert-icon">📌</span>
+            <div class="alert-body">
+              <div class="alert-title">Multi-month provider table · one column per provider</div>
+              <div class="alert-msg">Each scholar's schedule spans the full academic year with sessions spread monthly. The table shows confirmed dates only. Update columns as sessions are added or changed.</div>
+            </div>
+          </div>
+
+        <div id="cherng-cards"><!-- filled from Supabase (private) by js/bootstrap.js --></div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── PANEL: Weekly Email ── -->
+  <div class="panel" id="panel-weekly">
+    <div class="panel-right">
+
+      <!-- ── Draft Schedule to Preceptors ── -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">📅</span>
+          <div>
+            <div class="card-title">Draft Schedule to Preceptors</div>
+            <div class="card-sub">Weekly rotator calendar — same view as the Draft Schedule tab</div>
+          </div>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <div id="email-week-cal-outer" style="overflow:hidden;"></div>
+        </div>
+      </div>
+
+
+
+      <!-- ── Weekly Preceptor Email ── -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">✉️</span>
+          <div>
+            <div class="card-title">Weekly Preceptor Email</div>
+            <div class="card-sub">Auto-generated from the schedule above — copy and send to all preceptors</div>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex; flex-direction:column; gap:14px;">
+
+          <!-- Week selector + Generate button -->
+          <div style="display:flex;gap:10px;align-items:flex-end;">
+            <div style="flex:1;">
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">WEEK</label>
+              <select id="email-week-sel" style="width:100%;padding:7px 9px;font-size:13px;border:1px solid var(--border);border-radius:6px;font-family:inherit;background:var(--surface-2);color:var(--fg-1);box-sizing:border-box;" onchange="emailWeekSelChange()">
+                <option value="">— Select a week —</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="buildWeeklyEmail();document.getElementById('email-generated').style.display='inline';setTimeout(()=>{document.getElementById('email-generated').style.display='none'},2000)" style="white-space:nowrap;padding:7px 16px;">⚡ Generate Email</button>
+            <span id="email-generated" style="display:none;font-size:12px;color:var(--success,#22a861);font-weight:600;">✓ Refreshed</span>
+          </div>
+
+          <!-- From + Subject row -->
+          <div style="display:grid; grid-template-columns:1fr 2fr; gap:10px;">
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">FROM NAME</label>
+              <input id="email-from-name" type="text" placeholder="Your name" style="width:100%;padding:7px 9px;font-size:13px;border:1px solid var(--border);border-radius:6px;font-family:inherit;background:var(--surface-2);color:var(--fg-1);box-sizing:border-box;" oninput="buildWeeklyEmail()">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">SUBJECT</label>
+              <input id="email-subject" type="text" readonly style="width:100%;padding:7px 9px;font-size:13px;border:1px solid var(--border);border-radius:6px;font-family:inherit;background:var(--surface-2);color:var(--fg-1);box-sizing:border-box;cursor:default;" placeholder="Auto-generated from selected week">
+            </div>
+          </div>
+
+          <!-- To + Cc -->
+          <div>
+            <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">TO</label>
+            <div id="email-to" style="font-size:12.5px;color:var(--fg-2);padding:7px 9px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;min-height:32px;line-height:1.6;">—</div>
+          </div>
+          <div>
+            <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">CC</label>
+            <div id="email-cc" style="font-size:12.5px;color:var(--fg-2);padding:7px 9px;background:var(--surface-2);border:1px solid var(--border);border-radius:6px;min-height:32px;line-height:1.6;">Annie Law &lt;ALaw@mednet.ucla.edu&gt;; Mary Fok &lt;MFok@mednet.ucla.edu&gt;; Edward Hui &lt;EHui@mednet.ucla.edu&gt;; Linda Kemp &lt;LKemp@mednet.ucla.edu&gt;; Marleni Gomez &lt;MYGomez@mednet.ucla.edu&gt;; Yuchen (Angela) Ling &lt;yling@mednet.ucla.edu&gt;</div>
+          </div>
+
+          <!-- Email preview -->
+          <div>
+            <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">EMAIL BODY</label>
+            <div class="email-preview" id="email-preview" style="white-space:pre-wrap;font-size:13px;min-height:120px;">Select a week in the calendar above to generate the email.</div>
+          </div>
+        </div>
+        <div class="card-actions">
+          <button class="btn btn-primary" onclick="copyEmail()">📋 Copy email</button>
+          <span id="email-copied" style="font-size:12px; color:var(--ok); display:none; margin-left:4px;">Copied!</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── PANEL: Providers ── -->
+  <div class="panel" id="panel-providers">
+    <div class="panel-right">
+      <div class="alert alert-info">
+        <span class="alert-icon">ℹ️</span>
+        <div class="alert-body">
+          <div class="alert-title">Weekly Availability &amp; Preferences</div>
+          <div class="alert-msg">Standing template for provider schedules. Click <strong>Edit Grid</strong> to adjust any slot — click once for <span style="display:inline-block;background:#38BDF8;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;">available</span>, again for <span style="display:inline-block;background:#7C3AED;color:#fff;font-size:10px;font-weight:700;padding:1px 5px;border-radius:3px;">preferred ★</span>, again to clear. Changes are saved in your browser.<br><span style="display:inline-block;margin-top:6px;">📋 Live provider availability (submitted by providers): <a href="https://uclacewm.github.io/rotations/" target="_blank" style="color:var(--accent);font-weight:600;text-decoration:underline;">uclacewm.github.io/rotations</a></span></div>
+        </div>
+      </div>
+      <!-- ── Add a Provider ── -->
+      <div class="card" id="add-provider-card">
+        <div class="card-head" style="cursor:pointer;" onclick="toggleAddProviderForm()">
+          <span class="card-head-icon">➕</span>
+          <div>
+            <div class="card-title">Add a Provider</div>
+            <div class="card-sub">Add someone not yet in the grid — then set their availability below</div>
+          </div>
+          <span id="add-provider-chevron" style="margin-left:auto;font-size:16px;color:var(--fg-3);transition:transform .2s;">▸</span>
+        </div>
+        <div class="card-body" id="add-provider-form" style="display:none;padding-top:4px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+            <div>
+              <div style="font-size:11px;color:var(--fg-3);margin-bottom:3px;">Full Name *</div>
+              <input id="np-name" type="text" placeholder="e.g. Jane Smith" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+            </div>
+            <div>
+              <div style="font-size:11px;color:var(--fg-3);margin-bottom:3px;">Credential</div>
+              <select id="np-cred" style="width:100%;padding:7px 9px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);">
+                <option value="MD">MD</option>
+                <option value="DO">DO</option>
+                <option value="LAc">LAc</option>
+              </select>
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <div style="font-size:11px;color:var(--fg-3);margin-bottom:5px;">Provider Type</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="radio" name="np-tier" value="fellow" style="accent-color:var(--accent);"> Fellow (MD/DO)</label>
+              <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="radio" name="np-tier" value="md" checked style="accent-color:var(--accent);"> Attending (MD/DO)</label>
+              <label style="display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;"><input type="radio" name="np-tier" value="lac" style="accent-color:var(--accent);"> Acupuncturist (LAc)</label>
+            </div>
+          </div>
+          <div style="margin-bottom:12px;">
+            <div style="font-size:11px;color:var(--fg-3);margin-bottom:5px;">Location(s) — provider will appear under each selected location *</div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px 16px;" id="np-locs">
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="Santa Monica" style="accent-color:var(--accent);"> Santa Monica</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="Westlake Village" style="accent-color:var(--accent);"> Westlake Village</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="Torrance" style="accent-color:var(--accent);"> Torrance</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="WW Extensivist" style="accent-color:var(--accent);"> WW Extensivist</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="SMMC Inpatient" style="accent-color:var(--accent);"> SMMC Inpatient</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="RRUMC Inpatient" style="accent-color:var(--accent);"> RRUMC Inpatient</label>
+              <label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" value="CSC Health" style="accent-color:var(--accent);"> CSC Health</label>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button class="btn btn-primary btn-sm" onclick="addCustomProvider()">Add Provider</button>
+            <button class="btn btn-ghost btn-sm" onclick="clearAddProviderForm()">Clear</button>
+            <span id="np-msg" style="font-size:12px;color:var(--success);display:none;"></span>
+          </div>
+          <!-- List of custom providers with remove -->
+          <div id="custom-provider-list" style="margin-top:12px;display:flex;flex-direction:column;gap:4px;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head" style="justify-content:space-between;align-items:center;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="card-head-icon">👥</span>
+            <div>
+              <div class="card-title">Provider Availability Grid</div>
+              <div class="card-sub" id="grid-sub-label">★ = preferred slot &nbsp;·&nbsp; — = not available that day</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:6px;flex-shrink:0;">
+            <button class="btn btn-sm" id="btn-edit-grid" onclick="toggleGridEdit()" style="font-size:11px;">✏️ Edit Grid</button>
+            <button class="btn btn-sm" id="btn-reset-grid" onclick="resetGridOverrides()" style="font-size:11px;display:none;" title="Reset all manual edits to defaults">↩ Reset</button>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="sched-wrap">
+            <table class="sched-table" id="prov-grid-table">
+              <thead>
+                <tr><th>Provider</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr>
+              </thead>
+              <tbody id="prov-grid-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">🗺️</span>
+          <div>
+            <div class="card-title">📝 Notes & Constraints</div>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="check-item">
+            <div class="check-dot" style="background:#EDE9FE; color:#5B21B6; font-size:9px; font-weight:700; letter-spacing:.04em;">TOR</div>
+            <div class="check-text"><strong>Torrance</strong> <span style="color:var(--warn);font-weight:600;">⚠ DO NOT SCHEDULE UNTIL FURTHER NOTICE</span><div class="check-sub">Lawrence Taw, MD · Sungjin Kuon, DO</div></div>
+          </div>
+          <div class="check-item">
+            <div class="check-dot" style="background:#D1FAE5; color:#065F46; font-size:9px; font-weight:700; letter-spacing:.04em;">WLV</div>
+            <div class="check-text"><strong>Westlake Village</strong> <span style="color:var(--fg-2); font-size:11px;">Fri only</span><div class="check-sub">Annie Zhang, MD — AM · Calvin Fong, MD — PM · Jade March — PM (alternates with Calvin)<br><span style="color:var(--warn)">⚠ Annie out (inpatient weeks): 11/3–6, 2/9–12, 4/13–16, 6/1–4 — Jade or Calvin covers AM those weeks</span><br><span style="color:var(--warn)">⚠ Calvin out: Fri 11/20</span></div></div>
+          </div>
+          <div class="check-item">
+            <div class="check-dot" style="background:#DBEAFE; color:#1E40AF; font-size:9px; font-weight:700; letter-spacing:.04em;">WWX</div>
+            <div class="check-text"><strong>Westwood Extensivist</strong> <span style="color:var(--fg-2); font-size:11px;">Mon AM only</span><div class="check-sub">Payam Bokhoor · MS4 rotators only · reservation required<br><span style="color:var(--warn)">⚠ Payam out (inpatient weeks): 11/23–25, 3/22–26, 4/26–30, 6/14–18 — WWX unavailable those Mon AMs</span></div></div>
+          </div>
+          <div class="check-item">
+            <div class="check-dot" style="background:#FCE7F3; color:#9D174D; font-size:9px; font-weight:700; letter-spacing:.04em;">RRC</div>
+            <div class="check-text"><strong>Inpatient – RRUMC</strong><div class="check-sub">Andrew Shubov, MD — MS4, Residents, Fellows, Cherng Scholars · confirm availability each time · max ~2 sessions/month across all rotators<br>Tracey Tan, MD — RRUMC · starting Feb 2027 · Wed PM preferred · 1–2 sessions/month max · confirm availability before booking<br>Irene Wang, MD — Cherng Scholars (primarily)<br><span style="color:var(--fg-3); font-size:11px;">Only schedule when confirmed working that week</span></div></div>
+          </div>
+          <div class="check-item">
+            <div class="check-dot" style="background:#FCE7F3; color:#9D174D; font-size:9px; font-weight:700; letter-spacing:.04em;">SMI</div>
+            <div class="check-text"><strong>Inpatient – SMMC</strong><div class="check-sub">Tracey Tan, MD — SMMC · starting Feb 2027 · Wed PM preferred · 1–2 sessions/month max · confirm availability before booking · also covers RRUMC (see above)<br><span style="color:var(--fg-3); font-size:11px;">Confirm which location before scheduling</span></div></div>
+          </div>
+          <div class="check-item">
+            <div class="check-dot" style="background:#CCFBF1; color:#0F766E; font-size:9px; font-weight:700; letter-spacing:.04em;">CSC</div>
+            <div class="check-text"><strong>CSC Health</strong><div class="check-sub">Ricky Chang (Tue AM/PM) · Anne Wang (Tue–Wed AM/PM) · Sara Ptasnik (Wed–Thu AM/PM) · Ed Hui (Fri AM/PM) · Annie Law (Fri AM/PM)<br><span style="color:var(--warn)">⚠ Reservation required · rotator onboarding paperwork required before first visit</span></div></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── PANEL: Rules ── -->
+  <!-- ── ROTATOR EMAILS PANEL ── -->
+  <div class="panel" id="panel-emails">
+    <div class="panel-right">
+
+      <!-- Email Templates -->
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">📨</span>
+          <div>
+            <div class="card-title">Rotator Email Templates</div>
+            <div class="card-sub">Fill in the fields, then copy the generated draft</div>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex;flex-direction:column;gap:16px;">
+
+          <!-- Tab switcher -->
+          <div style="display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--border);padding-bottom:12px;">
+            <button class="btn btn-sm" id="etab-welcome-ms4" onclick="setEmailTab('welcome-ms4')" style="background:var(--accent);color:#fff;">🎓 MS4 Email</button>
+            <button class="btn btn-sm btn-ghost" id="etab-welcome-res" onclick="setEmailTab('welcome-res')">🩺 Resident / Fellow Email</button>
+            <button class="btn btn-sm btn-ghost" id="etab-eval" onclick="setEmailTab('eval')">📋 Evaluation Reminder</button>
+          </div>
+
+          <!-- ── MS4 Welcome ── -->
+          <div id="email-form-welcome-ms4" style="display:flex;flex-direction:column;gap:12px;">
+            <!-- MS4 rotator picker -->
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">ROTATOR <span style="font-weight:400;">— auto-fills fields below</span></label>
+              <select id="email-rotator-ms4" style="width:100%;padding:8px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;" onchange="emailRotatorSelChange('ms4')">
+                <option value="">— Select an MS4 —</option>
+              </select>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">FIRST NAME</label>
+                <input id="ms4-first" type="text" placeholder="e.g. Jane" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">LAST NAME</label>
+                <input id="ms4-last" type="text" placeholder="e.g. Phan" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">ROTATION START DATE <span style="font-weight:400;">(auto-filled from rotator)</span></label>
+                <div id="ms4-start-display" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface-2);color:var(--fg-3);box-sizing:border-box;min-height:35px;">— select a rotator above —</div>
+                <input id="ms4-start" type="hidden">
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">FIRST IN-PERSON CLINICAL DAY</label>
+                <input id="ms4-firstclinical-picker" type="date" onchange="ms4DateChange('clinical')" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+                <input id="ms4-firstclinical" type="hidden">
+              </div>
+            </div>
+            <div style="font-size:12px;color:var(--fg-3);padding:4px 2px;">📎 Attach: <strong>Course Syllabus PDF</strong> + <strong>ME-ME207.01 Self-Enrollment Guide PDF</strong> + <strong>Rotation Schedule PDF</strong> (print from Draft Schedule tab)</div>
+            <div>
+              <button class="btn btn-primary" onclick="copyEmailDraft('ms4')" style="min-width:140px;">⚡ Generate Email</button>
+            </div>
+            <div id="email-out-ms4" style="display:none;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+              <div style="background:var(--surface-2);border-bottom:1px solid var(--border);padding:8px 14px;font-size:11px;font-weight:600;color:var(--fg-3);letter-spacing:.05em;">PREVIEW</div>
+              <pre id="email-out-ms4-text" style="margin:0;padding:14px;font-size:12.5px;white-space:pre-wrap;line-height:1.65;color:var(--fg-2);font-family:inherit;overflow-x:auto;"></pre>
+              <div style="padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;">
+                <button class="btn" onclick="copyEmailText('ms4')" style="min-width:120px;">📋 Copy Email</button>
+                <span id="ms4-copy-confirm" style="font-size:12px;color:var(--accent);display:none;">✓ Copied to clipboard</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── Resident / Fellow Welcome ── -->
+          <div id="email-form-welcome-res" style="display:none;flex-direction:column;gap:12px;">
+            <!-- Resident/Fellow rotator picker -->
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">ROTATOR <span style="font-weight:400;">— auto-fills fields below</span></label>
+              <select id="email-rotator-res" style="width:100%;padding:8px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;" onchange="emailRotatorSelChange('res')">
+                <option value="">— Select a Resident / Fellow —</option>
+              </select>
+            </div>
+            <div style="background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;font-size:12.5px;color:var(--fg-2);">
+              <strong>Three scenarios:</strong><br>
+              • <strong>Block rotation</strong> (e.g. 2 consecutive weeks): leave "First Session Provider" blank. Opening will be "We look forward to welcoming you…"<br>
+              • <strong>Scattered focus sessions</strong> (e.g. single sessions on different days): first session provider is auto-filled from schedule. Opening will be "Welcome to the East-West Medicine rotation. Your first session will be…"<br>
+              • <strong>Returning rotator</strong> (has prior sessions on record): opening will be "Welcome back to the East-West Medicine rotation! Your next session will be…"
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">FIRST NAME</label>
+                <input id="res-first" type="text" placeholder="e.g. Johanna" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">LAST NAME</label>
+                <input id="res-last" type="text" placeholder="e.g. Smith" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">ROTATION START DATE</label>
+                <select id="res-start-picker" onchange="resDateChange()" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+                  <option value="">— select a rotator first —</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">TIME <span style="font-weight:400;">(scattered only)</span></label>
+                <select id="res-start-time" onchange="resDateChange()" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+                  <option value="">— block rotation —</option>
+                  <option value="8:00 AM">8:00 AM</option>
+                  <option value="1:00 PM">1:00 PM</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">ROTATION START PHRASE <span style="font-weight:400;">(auto-filled above, or type to override)</span></label>
+              <input id="res-startphrase" type="text" placeholder="e.g. Thursday, October 29 · or · on Tuesday, October 6, at 1:00 PM" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+            </div>
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">FIRST SESSION PROVIDER <span style="font-weight:400;">(scattered sessions only — leave blank for block rotations)</span></label>
+              <input id="res-firstprovider" type="text" placeholder="e.g. Dr. Mary Fok" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+            </div>
+
+            <div style="font-size:12px;color:var(--fg-3);padding:4px 2px;">📎 Attach: <strong>EW Rotator Course Self-Enrollment Guide.pdf</strong> + <strong>Rotation Schedule PDF</strong> (print from Draft Schedule tab)</div>
+            <div>
+              <button class="btn btn-primary" onclick="copyEmailDraft('res')" style="min-width:140px;">⚡ Generate Email</button>
+            </div>
+            <div id="email-out-res" style="display:none;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+              <div style="background:var(--surface-2);border-bottom:1px solid var(--border);padding:8px 14px;font-size:11px;font-weight:600;color:var(--fg-3);letter-spacing:.05em;">PREVIEW</div>
+              <pre id="email-out-res-text" style="margin:0;padding:14px;font-size:12.5px;white-space:pre-wrap;line-height:1.65;color:var(--fg-2);font-family:inherit;overflow-x:auto;"></pre>
+              <div style="padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;">
+                <button class="btn" onclick="copyEmailText('res')" style="min-width:120px;">📋 Copy Email</button>
+                <span id="res-copy-confirm" style="font-size:12px;color:var(--accent);display:none;">✓ Copied to clipboard</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── Evaluation Reminder ── -->
+          <div id="email-form-eval" style="display:none;flex-direction:column;gap:12px;">
+            <!-- Eval rotator picker (all types) -->
+            <div>
+              <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">ROTATOR <span style="font-weight:400;">— auto-fills fields below</span></label>
+              <select id="email-rotator-eval" style="width:100%;padding:8px 10px;font-size:13px;border:1px solid var(--border);border-radius:var(--radius-sm);font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;" onchange="emailRotatorSelChange('eval')">
+                <option value="">— Select a rotator —</option>
+              </select>
+            </div>
+            <div style="display:grid;grid-template-columns:120px 1fr 1fr;gap:8px;">
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">TITLE</label>
+                <input id="eval-salutation" type="text" placeholder="Dr." style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">FIRST NAME</label>
+                <input id="eval-first" type="text" placeholder="e.g. Johanna" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+              <div>
+                <label style="font-size:11px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:3px;">LAST NAME</label>
+                <input id="eval-last" type="text" placeholder="e.g. Smith" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+              </div>
+            </div>
+            <div>
+              <button class="btn btn-primary" onclick="copyEmailDraft('eval')" style="min-width:160px;">⚡ Generate Email</button>
+            </div>
+            <div id="email-out-eval" style="display:none;border:1px solid var(--border);border-radius:var(--radius-sm);overflow:hidden;">
+              <div style="background:var(--surface-2);border-bottom:1px solid var(--border);padding:8px 14px;font-size:11px;font-weight:600;color:var(--fg-3);letter-spacing:.05em;">PREVIEW</div>
+              <pre id="email-out-eval-text" style="margin:0;padding:14px;font-size:12.5px;white-space:pre-wrap;line-height:1.65;color:var(--fg-2);font-family:inherit;overflow-x:auto;"></pre>
+              <div style="padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;align-items:center;">
+                <button class="btn" onclick="copyEmailText('eval')" style="min-width:120px;">📋 Copy Email</button>
+                <span id="eval-copy-confirm" style="font-size:12px;color:var(--accent);display:none;">✓ Copied to clipboard</span>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="panel" id="panel-rules">
+    <div class="panel-right">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">📝</span>
+          <div>
+            <div class="card-title">How to Use This System</div>
+            <div class="card-sub">Step-by-step guide for each scheduling cycle</div>
+          </div>
+        </div>
+        <div class="card-body" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="checklist">
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">1</div>
+              <div class="check-text"><strong>Sync faculty leave</strong><div class="check-sub">Go to Upload Files → print the monthly faculty calendar to PDF (detailed agenda view) and upload it. Confirm leave dates are parsed correctly, and use manual entry to add or correct anything the auto-parser missed.</div></div>
+            </div>
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">2</div>
+              <div class="check-text"><strong>Add or verify rotators</strong><div class="check-sub">Go to Rotators → confirm this week's MS4, fellows, residents, and Cherng Scholars are listed with correct dates, specialty/program, and notes.</div></div>
+            </div>
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">3</div>
+              <div class="check-text"><strong>Build the Draft Schedule</strong><div class="check-sub">Go to Draft Schedule → select each rotator and assign providers for each session → click 💾 Save Draft. Use the Provider Grid to adjust availability preferences as needed.</div></div>
+            </div>
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">4</div>
+              <div class="check-text"><strong>Approve and print schedules</strong><div class="check-sub">Resolve any conflicts or TBD assignments → update and re-save the draft as needed. When finalized, click ✅ Approve — the schedule is added to Approved Schedules. Then select it from the Approved Schedules dropdown and click 🖨 to download the PDF — you'll need it for the rotator emails.</div></div>
+            </div>
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">5</div>
+              <div class="check-text"><strong>Send emails to rotators starting this week</strong><div class="check-sub">Go to Rotator Email → select each rotator starting this week → generate and copy their email. <strong>MS4:</strong> attach the Course Syllabus PDF, Self-Enrollment Guide, and the rotation schedule (print from Draft Schedule). <strong>Resident / Fellow:</strong> attach the Self-Enrollment Guide and rotation schedule (print from Draft Schedule).</div></div>
+            </div>
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">6</div>
+              <div class="check-text"><strong>Send the weekly preceptor email</strong><div class="check-sub">Go to Weekly Email → review the schedule shown → copy the generated email draft → send to all preceptors scheduled that week.</div></div>
+            </div>
+            <div class="check-item">
+              <div class="check-dot done" style="font-size:11px; font-weight:700;">7</div>
+              <div class="check-text"><strong>Send evaluation reminders</strong><div class="check-sub">Go to Rotator Email → Evaluation Reminder tab → select rotators finishing this week → copy and send the eval link. The rotator's card will show a date stamp once sent.</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-head-icon">🗓</span>
+          <div><div class="card-title">Using the Planning Tab</div></div>
+        </div>
+        <div class="card-body" style="font-size:12.5px;display:flex;flex-direction:column;gap:6px;color:var(--fg-2);">
+          <div>• Tasks are <strong>auto-generated from each rotator’s start date</strong> — no manual entry needed</div>
+          <div>• Grouped by week, with <strong>overdue and upcoming tasks flagged</strong> at the top; later tasks collapsed below</div>
+          <div>• <strong>Check this tab at the start of each week</strong> to catch anything due soon and avoid last-minute scrambles</div>
+          <div>• Check off tasks as you complete them — they move to the Completed section</div>
+        </div>
+      </div>
+
+      <!-- Universal Hard Rules card -->
+      <div class="card" style="margin-bottom:16px; border-left:3px solid var(--warn);">
+        <div class="card-head" style="background:var(--warn-light);">
+          <span class="card-head-icon">⚠️</span>
+          <div><div class="card-title" style="color:var(--warn);">Universal Hard Rules — All Rotator Types</div></div>
+        </div>
+        <div class="card-body" style="font-size:12.5px; display:flex; flex-direction:column; gap:7px; color:var(--fg-2);">
+          <div>• <strong>Avoid scheduling the same preceptor more than 1 session per week</strong> per rotator — across all half-days that week</div>
+          <div>• <strong>Avoid scheduling the same preceptor with the same rotator more than once during their rotation.</strong> If unavoidable, use <em>fellows first</em> and avoid consecutive weeks</div>
+          <div>• <strong>Never 2 acupuncturists on the same day</strong> for the same rotator. Combos must be MD/LAc (preferred) or MD/MD only</div>
+          <div>• <strong>Max 2 rotators at the same location in the same session</strong>, each with a different preceptor. Exception: <strong>Dr. Ma</strong> and <strong>Dr. Ka-Kit Hui</strong> may each take up to 2 rotators per session (3 max total including residents, fellows, and Cherng scholars)</div>
+          <div>• <strong>Target 2–3 acupuncturist sessions per week</strong> when LAcs are available. Not required if no LAc is available that day</div>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <!-- Left column: MS4 + Cherng -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-head-icon">🎓</span>
+              <div><div class="card-title"><span class="tag tag-ms4">MS4</span> ME 207.01</div></div>
+            </div>
+            <div class="card-body" style="font-size:12.5px; display:flex; flex-direction:column; gap:6px; color:var(--fg-2);">
+              <div>• 1 student every 3 weeks (except spring break in March)</div>
+              <div>• <strong>~7 clinical days</strong> out of 15 weekdays</div>
+              <div>• All other days → Bruin Learn online curriculum (except observed holidays)</div>
+              <div>• Target off-site exposure <strong>if available</strong>: 1 Friday at Torrance or Westlake Village + 1 Westwood Extensivist half-day + 1 inpatient half-day</div>
+              <div>• <strong>Course chairs:</strong> schedule <strong>Alan Chu</strong> for 1 half-day within the first 2 clinical days (he usually starts the rotation). Schedule <strong>Payam Bokhoor</strong> at Westwood Extensivist on a Mon AM when available — reservation required</div>
+              <div>• <strong>First clinical session</strong> must be at <strong>Santa Monica Clinic</strong> — no off-site (RRUMC, Westwood, WLV) on day 1</div>
+              <div>• <strong>Thu didactics (with Dr. Ma)</strong>: if Dr. Ma has a clinical session that Thu AM, schedule her first. Thu PM is open for any provider including a fellow</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-head-icon">⭐</span>
+              <div><div class="card-title"><span class="tag tag-cherng">Cherng</span> Scholars</div></div>
+            </div>
+            <div class="card-body" style="font-size:12.5px; display:flex; flex-direction:column; gap:6px; color:var(--fg-2);">
+              <div>• Each scholar has unique schedule — contact individually</div>
+              <div>• Confirm scholar availability first</div>
+              <div>• Then align with preceptor availability</div>
+              <div>• Clinical sessions block providers for other rotators</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right column: Residents + Fellows + Visiting -->
+        <div style="display:flex;flex-direction:column;gap:16px;">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-head-icon">🏥</span>
+              <div><div class="card-title"><span class="tag tag-ok">Resident</span> Residents</div></div>
+            </div>
+            <div class="card-body" style="font-size:12.5px; display:flex; flex-direction:column; gap:6px; color:var(--fg-2);">
+              <div>• 2–3 week elective OR half-day EW Focus Sessions depending on program</div>
+              <div>• Full schedule except known conflicts noted upfront</div>
+              <div>• If no preceptor capacity → online curriculum</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-head-icon">🩺</span>
+              <div><div class="card-title"><span class="tag tag-hpm">Fellow</span> Fellows</div></div>
+            </div>
+            <div class="card-body" style="font-size:12.5px; display:flex; flex-direction:column; gap:6px; color:var(--fg-2);">
+              <div>• Includes HPM, Extensivist, Clinical Nutrition, and other program fellows</div>
+              <div>• <strong>HPM fellows:</strong> typically 2-week block; never Fridays (continuity clinic AM + lectures PM)</div>
+              <div>• <strong>Extensivist fellows:</strong> typically 1-week block</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-head-icon">🌐</span>
+              <div><div class="card-title"><span class="tag tag-external">Visiting</span> Visiting Rotators</div></div>
+            </div>
+            <div class="card-body" style="font-size:12.5px; display:flex; flex-direction:column; gap:6px; color:var(--fg-2);">
+              <div>• Non-UCLA physicians requiring GME onboarding — start process <strong>6+ months</strong> in advance</div>
+              <div>• See the <strong>Visiting Rotators</strong> tab for the full onboarding checklist and status tracking</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PANEL: Planning ── -->
+  <div class="panel active" id="panel-planning">
+    <div class="panel-right">
+
+      <div id="planning-content">
+        <div style="color:var(--fg-3);font-size:13px;padding:24px 0;">Loading tasks…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PANEL: Visiting Rotators ── -->
+  <div class="panel" id="panel-visiting">
+    <div class="panel-right">
+      <div id="visiting-content">
+        <div style="color:var(--fg-3);font-size:13px;padding:24px 0;">Loading…</div>
+      </div>
+    </div>
+  </div>
+
+<div class="panel" id="panel-docs">
+  <div class="panel-right">
+    <div class="card">
+      <div class="card-head">
+        <span class="card-head-icon">📄</span>
+        <div>
+          <div class="card-title">Reference Documents</div>
+          <div class="card-sub">Rotation materials, forms, and guides</div>
+        </div>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="font-size:12px;color:var(--fg-3);margin-bottom:4px;">Upload PDFs or files below. Links open in a new tab.</div>
+        <div id="docs-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:8px;padding:10px 14px;border:1.5px dashed var(--border);border-radius:var(--radius-sm);cursor:pointer;font-size:13px;color:var(--fg-2);">
+          <span style="font-size:18px;">➕</span> Add document (PDF, Word, image…)
+          <input type="file" multiple accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.xlsx,.csv" style="display:none;" onchange="addDocs(this.files)">
+        </label>
+        <div style="margin-top:4px;font-size:11px;color:var(--fg-3);">Files are stored in your browser only — not uploaded to any server.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span class="card-head-icon">🔗</span>
+        <div>
+          <div class="card-title">Quick Links</div>
+          <div class="card-sub">Frequently used resources</div>
+        </div>
+      </div>
+      <div class="card-body" style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        <div style="display:flex;flex-direction:column;gap:6px;" id="docs-links">
+          <div class="doc-link-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);">
+            <span style="font-size:14px;">📘</span>
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:12.5px;">EW Rotator Course Self-Enrollment Guide</div>
+              <div style="font-size:11px;color:var(--fg-3);">Step-by-step Canvas enrollment instructions</div>
+            </div>
+            <span style="font-size:11px;color:var(--fg-3);">[upload to enable link]</span>
+          </div>
+          <div class="doc-link-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);">
+            <span style="font-size:14px;">📗</span>
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:12.5px;">ME-ME207.01 Syllabus 26–27</div>
+              <div style="font-size:11px;color:var(--fg-3);">Course syllabus for the 2026–2027 academic year</div>
+            </div>
+            <span style="font-size:11px;color:var(--fg-3);">[upload to enable link]</span>
+          </div>
+          <div class="doc-link-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);">
+            <span style="font-size:14px;">📋</span>
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:12.5px;">Intern Application (1B)</div>
+              <div style="font-size:11px;color:var(--fg-3);">Application form for interns</div>
+            </div>
+            <span style="font-size:11px;color:var(--fg-3);">[upload to enable link]</span>
+          </div>
+          <div class="doc-link-row" style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--surface-2);border-radius:var(--radius-sm);">
+            <span style="font-size:14px;">🏥</span>
+            <div style="flex:1">
+              <div style="font-weight:600;font-size:12.5px;">CSC Community Health Center – New Hire Health Assessment Form</div>
+              <div style="font-size:11px;color:var(--fg-3);">Required onboarding paperwork for CSC Health rotations</div>
+            </div>
+            <span style="font-size:11px;color:var(--fg-3);">[upload to enable link]</span>
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--fg-3);margin-top:4px;">Upload the matching files above to enable quick-open links.</div>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/providers-data.js"></script>
+<script src="js/supa.js"></script>
+<script src="js/bootstrap.js"></script>
+
+<!-- Edit rotator modal -->
+<div id="edit-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:1000; align-items:center; justify-content:center; padding:16px;">
+  <div style="background:var(--surface); border-radius:var(--radius); padding:24px; width:100%; max-width:520px; max-height:90vh; overflow-y:auto; display:flex; flex-direction:column; gap:12px; box-shadow:0 8px 32px rgba(0,0,0,0.2);">
+    <div style="font-weight:700; font-size:15px; color:var(--fg);">Edit Rotator</div>
+    <input type="hidden" id="edit-id">
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+      <!-- Row 1: Name + Type -->
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Name</label>
+        <input id="edit-name" type="text" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Type</label>
+        <select id="edit-type" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);">
+          <option value="ms4">Medical Student (MS4)</option>
+          <option value="hpm">Fellow</option>
+          <option value="resident">Resident</option>
+          <option value="visiting">Visiting (non-UCLA — GME onboarding required)</option>
+          <option value="cherng">Cherng Scholar</option>
+        </select>
+      </div>
+      <!-- Row 2: Start + End date -->
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Start date</label>
+        <input id="edit-start" type="date" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">End date</label>
+        <input id="edit-end" type="date" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);">
+      </div>
+      <!-- Row 3: Email (full width) -->
+      <div style="grid-column:1/-1;">
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Email</label>
+        <input id="edit-email" type="text" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+      </div>
+      <!-- Row 4: Credential(s) + Year of Training -->
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Credential(s)</label>
+        <input id="edit-degree" type="text" placeholder="e.g. MD, DO" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Year of Training</label>
+        <input id="edit-training-year" type="text" placeholder="e.g. MS3, MS4, PGY-1, PGY-2" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+      </div>
+      <!-- Row 5: Specialty + Affiliation -->
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Specialty / Program</label>
+        <input id="edit-specialty" type="text" placeholder="e.g. Family Medicine, Internal Medicine" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+      </div>
+      <div>
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Affiliation / Institution</label>
+        <input id="edit-affil" type="text" placeholder="e.g. UCLA, UCSF" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+      </div>
+
+      <!-- GME onboarding status — only for external/visiting -->
+      <div id="edit-gme-wrap" style="grid-column:1/-1; display:none; border:1px solid #BFDBFE; border-radius:var(--radius-sm); padding:10px 12px; background:#EFF6FF;">
+        <label style="font-size:12px;font-weight:600;color:#1E40AF;display:block;margin-bottom:6px;">🏥 GME Onboarding Status</label>
+        <select id="edit-gme-status" style="width:100%;padding:8px 10px;border:1px solid #93C5FD;border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);">
+          <option value="">— Not started —</option>
+          <optgroup label="Application &amp; Approval">
+            <option value="inquiry">Inquiry received</option>
+            <option value="aa_pla">AA verified · PLA initiated</option>
+            <option value="docs_complete">Documents collected (PTL/license, LRA, signed PLA)</option>
+          </optgroup>
+          <optgroup label="GME Intake (by 12 weeks)">
+            <option value="gme_submitted">Submitted to GME · MedHub profile pending</option>
+            <option value="medhub_package">MedHub onboarding package assigned</option>
+            <option value="medhub_complete">MedHub onboarding package completed</option>
+          </optgroup>
+          <optgroup label="UCPath &amp; Access (8–1 weeks)">
+            <option value="ucpath_submitted">UCPath &amp; Patent forms submitted to DOM</option>
+            <option value="uid_issued">UID issued · BruinCard &amp; access requests sent</option>
+            <option value="training_complete">CareConnect &amp; Boundaries training complete</option>
+          </optgroup>
+          <option value="ready">✅ Ready — badge &amp; system access confirmed</option>
+        </select>
+        <div style="font-size:11px;color:#1E40AF;margin-top:6px;">Track where this visiting rotator is in the GME onboarding process.</div>
+      </div>
+      <!-- Blocked / conflict dates -->
+      <div style="grid-column:1/-1; border:1px solid #FED7AA; border-radius:var(--radius-sm); padding:10px 12px; background:#FFF7ED;">
+        <label style="font-size:12px;font-weight:600;color:#92400E;display:block;margin-bottom:8px;">⛔ Blocked Dates <span style="font-weight:400;color:#B45309;">— conflicts &amp; unavailability</span></label>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+          <input type="date" id="edit-block-date" style="padding:6px 8px;border:1px solid #FCD34D;border-radius:var(--radius-sm);font-size:12px;background:var(--surface);color:var(--fg);">
+          <select id="edit-block-session" style="padding:6px 8px;border:1px solid #FCD34D;border-radius:var(--radius-sm);font-size:12px;background:var(--surface);color:var(--fg);">
+            <option value="">All day</option>
+            <option value="AM">AM blocked</option>
+            <option value="PM">PM blocked</option>
+          </select>
+          <button type="button" onclick="editModalAddBlock()" style="padding:5px 10px;background:#F59E0B;color:#fff;border:none;border-radius:var(--radius-sm);font-size:12px;cursor:pointer;white-space:nowrap;">+ Block</button>
+        </div>
+        <div id="edit-block-list" style="display:flex;flex-wrap:wrap;gap:4px;min-height:22px;"></div>
+        <div style="font-size:11px;color:#92400E;margin-top:6px;">These dates flag as conflicts on the calendar. Click a chip to remove it.</div>
+      </div>
+      <!-- Coordinator section — hidden for ms4/cherng -->
+      <div id="edit-coord-wrap" style="grid-column:1/-1; display:none;">
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Coordinator Name</label>
+            <input id="edit-coord-name" type="text" placeholder="e.g. Annie Law" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+          </div>
+          <div>
+            <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Coordinator Email</label>
+            <input id="edit-coord-email" type="email" placeholder="e.g. alaw@mednet.ucla.edu" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);box-sizing:border-box;">
+          </div>
+        </div>
+      </div>
+      <!-- Notes -->
+      <div style="grid-column:1/-1;">
+        <label style="font-size:12px;font-weight:600;color:var(--fg-3);display:block;margin-bottom:4px;">Notes</label>
+        <textarea id="edit-notes" rows="3" style="width:100%;padding:8px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);font-size:13px;font-family:inherit;background:var(--surface);color:var(--fg);resize:vertical;box-sizing:border-box;"></textarea>
+      </div>
+      <input type="hidden" id="edit-session">
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button class="btn btn-ghost btn-sm" onclick="closeEditModal()">Cancel</button>
+      <button class="btn btn-primary btn-sm" onclick="saveEditModal()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print area: populated by printSchedule(), hidden until @media print -->
+<div id="print-area"></div>
+<div id="js-error-banner" style="display:none;position:fixed;bottom:0;left:0;right:0;background:#c0392b;color:#fff;padding:10px 16px;font-size:13px;z-index:9999;font-family:monospace;"></div>
+
+</body></html>

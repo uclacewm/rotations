@@ -1,0 +1,38 @@
+{
+  "name": "cewm-rotations",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": "^24.15.0 || >=26.0.0" },
+  "scripts": {
+    "gen:legacy": "node scripts/gen-legacy-providers.mjs",
+    "predev": "npm run gen:legacy",
+    "dev": "vite",
+    "prebuild": "npm run gen:legacy",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

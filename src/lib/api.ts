@@ -1,0 +1,83 @@
+// All Supabase access for the React app. Row Level Security (supabase/migrations)
+// decides what each visitor can read or write; the anon key is public by design.
+import { createClient, type Session } from '@supabase/supabase-js';
+import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
+
+export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://ujinmvuodyvgatzdnvjz.supabase.co';
+export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
+  ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqaW5tdnVvZHl2Z2F0emRudmp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxMzI2MjksImV4cCI6MjExMDcwODYyOX0.lPOiuRpkk4sHzq1wNuggWtaNHi73rKPoG45mrPfwVuk';
+export const COORD_EMAIL = import.meta.env.VITE_COORD_EMAIL ?? 'yling@mednet.ucla.edu';
+
+// Same storage key as the legacy planner panels, so one sign-in covers both.
+export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: { persistSession: true, storageKey: 'cewm-rotations-auth' },
+});
+
+function check<T>(res: { data: T; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message);
+  return res.data;
+}
+
+// ---------- availability overrides (shared with preceptors) ----------
+export async function loadOverrides(): Promise<OverrideMap> {
+  const rows = check(await supabase.from('overrides').select('key,avail,pref,updated_by,updated_at')) as OverrideRow[];
+  return Object.fromEntries((rows ?? []).map(r => [r.key, r]));
+}
+
+export async function saveOverrides(rows: OverrideRow[]): Promise<void> {
+  if (!rows.length) return;
+  check(await supabase.from('overrides').upsert(rows));
+}
+
+export async function recentOverrides(limit = 50): Promise<OverrideRow[]> {
+  return check(await supabase.from('overrides').select('key,avail,pref,updated_by,updated_at')
+    .order('updated_at', { ascending: false }).limit(limit)) as OverrideRow[];
+}
+
+// ---------- preceptor notes ----------
+export interface Note { id: number; name: string; note: string; submitted_at: number }
+
+export async function submitNote(name: string, note: string): Promise<void> {
+  const now = Date.now();
+  check(await supabase.from('notes').insert({ id: now, name, note, submitted_at: now }));
+}
+
+export async function loadNotes(): Promise<Note[]> {
+  return check(await supabase.from('notes').select('id,name,note,submitted_at')
+    .order('submitted_at', { ascending: false }).limit(100)) as Note[];
+}
+
+export async function deleteNote(id: number): Promise<void> {
+  check(await supabase.from('notes').delete().eq('id', id));
+}
+
+// ---------- coordinator-added providers (public list in rot_docs) ----------
+export async function loadCustomProviders(): Promise<CustomProvider[]> {
+  const res = await supabase.from('rot_docs').select('data')
+    .eq('collection', 'kv').eq('id', 'ewm_custom_providers').maybeSingle();
+  if (res.error) return []; // table not created yet → just no custom providers
+  const list = (res.data?.data as { value?: unknown } | undefined)?.value;
+  return Array.isArray(list) ? (list as CustomProvider[]) : [];
+}
+
+// ---------- coordinator sign-in ----------
+export async function getSession(): Promise<Session | null> {
+  return (await supabase.auth.getSession()).data.session;
+}
+export function onAuthChange(cb: (s: Session | null) => void): () => void {
+  const { data } = supabase.auth.onAuthStateChange((_e, s) => cb(s));
+  return () => data.subscription.unsubscribe();
+}
+export async function signIn(email: string, password: string): Promise<void> {
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) throw new Error(error.message);
+}
+export async function signOut(): Promise<void> {
+  await supabase.auth.signOut();
+}
+/** Server-side check (function rot_is_coordinator) — the UI never decides this alone. */
+export async function isCoordinator(): Promise<boolean> {
+  const { data, error } = await supabase.rpc('rot_is_coordinator');
+  if (error) throw new Error(error.message);
+  return data === true;
+}
