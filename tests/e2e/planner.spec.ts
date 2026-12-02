@@ -1,3 +1,4 @@
+import { openPanel } from './helpers';
 import { expect, test } from '@playwright/test';
 import { defaultState, mockSupabase } from './mock-supabase';
 
@@ -46,17 +47,18 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
   await expect(page.getByText(/Katie Hu · Santa Monica · WED PM → ✓ available/)).toBeVisible();
 });
 
-test('legacy planner panels load inside the shell', async ({ page, isMobile }) => {
-  await mockSupabase(page);
-  await page.goto('./#/planner');
-  await page.getByLabel('Email').fill('coord@example.edu');
-  await page.getByLabel('Password').fill('correct-horse');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('.topbar-title')).toHaveText('Planning');
+test('Draft Schedule builds a grid and saves a draft (React, no legacy frame)', async ({ page, isMobile }) => {
+  const state = defaultState();
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2099-02-20T10:00:00'));
+  await openPanel(page, isMobile, 'Draft Schedule');
+  await page.getByLabel('Rotator', { exact: true }).selectOption({ label: 'Ada Example' });
+  const grid = page.getByRole('table', { name: 'Schedule grid' });
+  await expect(grid).toBeVisible();
+  await expect(page.getByLabel('3/2 day type')).toHaveValue('online'); // MS4s start online
+  await page.getByLabel('3/4 AM provider').selectOption('__out__');
+  await page.getByRole('button', { name: '💾 Save draft' }).click();
+  await expect.poll(() => (state.rotDocs.approved_schedules?.['101-2099-03-02'] as { ms4Grid?: { date: string; am: string }[] })
+    ?.ms4Grid?.find(r => r.date === '2099-03-04')?.am).toBe('__out__');
   await expect(page.locator('iframe[title="Planner panels"]')).toHaveCount(0);
-  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Draft Schedule' });
-  else await page.getByRole('button', { name: 'Draft Schedule' }).click();
-  const frame = page.frameLocator('iframe[title="Planner panels"]');
-  await expect(frame.locator('#panel-schedule')).toBeVisible({ timeout: 20_000 });
-  await expect(frame.locator('nav.nav')).toBeHidden();
 });

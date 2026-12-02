@@ -31,7 +31,7 @@ Each port: move logic into `src/lib/` with unit tests â†’ build the component â†
 - [x] Rotators (MS4s, fellows, residents, Cherng scholars)
 - [x] Visiting Rotators (onboarding tracker)
 - [x] Planning (upcoming tasks by week)
-- [ ] Draft Schedule (build and approve; the largest and most rule-heavy)
+- [x] Draft Schedule (build and approve; the largest and most rule-heavy)
 - [ ] Remove `public/legacy/`, the iframe and the storage bridge once nothing uses them
 
 ## Then: UI design review from first principles

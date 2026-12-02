@@ -5,6 +5,7 @@ import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
 import type { CherngMap, Rotator, SchedEntry } from './rotators';
 import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
+import type { DraftSchedules } from './schedule';
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://ujinmvuodyvgatzdnvjz.supabase.co';
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -81,10 +82,12 @@ export interface RotatorData {
   approvedSchedules: SchedEntry[];
   cherngMap: CherngMap;
   cherngCardsHtml: string;
+  /** Seeded draft rows by rotator id */
+  draftSchedules: DraftSchedules;
 }
 export async function loadRotatorData(): Promise<RotatorData> {
   const [priv, saved, tomb, approvedSchedules] = await Promise.all([
-    getDoc<{ seed_rotators?: Rotator[]; cherng_provider_map?: CherngMap; cherng_cards_html?: string }>('private', 'seed'),
+    getDoc<{ seed_rotators?: Rotator[]; cherng_provider_map?: CherngMap; cherng_cards_html?: string; draft_schedules?: DraftSchedules }>('private', 'seed'),
     listDocs<Rotator>('rotators'),
     listDocs<{ id?: string }>('rotator_tombstones'),
     listDocs<SchedEntry>('approved_schedules'),
@@ -96,6 +99,7 @@ export async function loadRotatorData(): Promise<RotatorData> {
     approvedSchedules: approvedSchedules.filter(Boolean),
     cherngMap: priv?.cherng_provider_map ?? {},
     cherngCardsHtml: priv?.cherng_cards_html ?? '',
+    draftSchedules: priv?.draft_schedules ?? {},
   };
 }
 
@@ -114,6 +118,16 @@ export async function saveRotator(r: Rotator): Promise<void> {
 export async function deleteRotator(id: string | number): Promise<void> {
   await deleteDoc('rotators', String(id));
   await setDoc('rotator_tombstones', String(id), { id: String(id), deletedAt: new Date().toISOString() });
+}
+
+/** Saves a draft or approved schedule for everyone (rot_docs approved_schedules/<key>). */
+export async function saveSchedule(entry: SchedEntry & { key: string }): Promise<void> {
+  await setDoc('approved_schedules', entry.key, entry);
+}
+/** Deletes a saved schedule; the tombstone stops an old browser copy from re-uploading it. */
+export async function deleteSchedule(key: string): Promise<void> {
+  await deleteDoc('approved_schedules', key);
+  await setDoc('schedule_tombstones', key, { key, deletedAt: new Date().toISOString() });
 }
 
 /** Planning / onboarding checkmarks: rot_docs task_state/<taskId> = { done }. */

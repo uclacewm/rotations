@@ -1,6 +1,7 @@
 // Loads rotators, saved schedules and Cherng pre-assignments for planner panels.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
+import type { DraftSchedules } from './schedule';
 import { mergeRotators, mergeSchedHistory, type CherngMap, type Rotator, type SchedEntry } from './rotators';
 
 // This browser's saved drafts, written by the legacy Draft Schedule panel (same origin).
@@ -13,6 +14,14 @@ export function readLocalHistory(): SchedEntry[] {
   } catch { return []; }
 }
 
+/** Drops a schedule from this browser's legacy copy, so the shared version shows. */
+export function dropLocalHistory(key: string): void {
+  try {
+    const next = readLocalHistory().filter(h => h.key !== key);
+    localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(next));
+  } catch { /* private mode */ }
+}
+
 export interface RotatorDataState {
   /** null while loading */
   rotators: Rotator[] | null;
@@ -23,10 +32,11 @@ export interface RotatorDataState {
   cherngMap: CherngMap;
   /** Pre-built Cherng Scholar tables (HTML kept in rot_docs private/seed) */
   cherngCardsHtml: string;
+  draftSchedules: DraftSchedules;
   error: string;
 }
 
-const EMPTY: RotatorDataState = { rotators: null, seedIds: new Set(), history: [], cherngMap: {}, cherngCardsHtml: '', error: '' };
+const EMPTY: RotatorDataState = { rotators: null, seedIds: new Set(), history: [], cherngMap: {}, cherngCardsHtml: '', draftSchedules: {}, error: '' };
 
 export function useRotatorData(): RotatorDataState & { reload: () => Promise<void> } {
   const [s, setS] = useState<RotatorDataState>(EMPTY);
@@ -41,6 +51,7 @@ export function useRotatorData(): RotatorDataState & { reload: () => Promise<voi
         history: mergeSchedHistory(readLocalHistory(), d.approvedSchedules),
         cherngMap: d.cherngMap,
         cherngCardsHtml: d.cherngCardsHtml,
+        draftSchedules: d.draftSchedules,
         error: '',
       });
     } catch (e) {
