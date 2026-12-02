@@ -11,8 +11,6 @@
 .planner .leave-status { font-size: 12.5px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--fg-2); }
 .planner .leave-status.ok { background: var(--ok-light); color: var(--ok); }
 .planner .leave-status.warn { background: var(--warn-light); color: var(--warn); }
-.planner details > summary { cursor: pointer; font-size: 12.5px; color: var(--fg-2); user-select: none; }
-.planner details[open] > summary { margin-bottom: 10px; }
 .planner .leave-fields { grid-template-columns: minmax(150px, 1.4fr) 1fr 1fr 110px auto; align-items: end; }
 .planner .leave-fields .btn { min-height: 34px; }
 .planner .leave-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }

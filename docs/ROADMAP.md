@@ -28,7 +28,7 @@ Each port: move logic into `src/lib/` with unit tests â†’ build the component â†
 - [x] Rotator Emails (welcome and evaluation-reminder templates)
 - [x] Weekly Email (draft built from availability, which is already in React)
 - [x] Faculty Leave (monthly leave upload)
-- [ ] Rotators (MS4s, fellows, residents, Cherng scholars)
+- [x] Rotators (MS4s, fellows, residents, Cherng scholars)
 - [ ] Visiting Rotators (onboarding tracker)
 - [ ] Planning (upcoming tasks by week)
 - [ ] Draft Schedule (build and approve; the largest and most rule-heavy)

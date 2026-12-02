@@ -1,16 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { openPanel } from './helpers';
 import { defaultState, mockSupabase } from './mock-supabase';
-
-async function openPanel(page: Page, isMobile: boolean, label: string) {
-  await page.goto('./#/planner');
-  await page.getByLabel('Email').fill('coord@example.edu');
-  await page.getByLabel('Password').fill('correct-horse');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label });
-  else await page.getByRole('button', { name: label, exact: true }).click();
-  await expect(page.locator('.topbar-title')).toHaveText(label);
-  await expect(page.locator('iframe[title="Planner panels"]')).toBeHidden();
-}
 
 test('Faculty Leave adds leave by hand, reads a PDF and removes entries', async ({ page, isMobile }) => {
   const state = defaultState();

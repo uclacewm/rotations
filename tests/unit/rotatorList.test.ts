@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import type { Rotator } from '../../src/lib/rotators';
+import {
+  EMPTY_FORM, activeInMonth, activeOn, addDate, durationLabel, formErrors, formFromRotator, isCompleted, monthGrid,
+  pillLabel, programLabel, rotatorFromForm, seedEdit, typeKey,
+} from '../../src/lib/rotatorList';
+
+// Made-up rotators only.
+const block: Rotator = { id: 1, name: 'Ada Example', type: 'ms4', start: '2099-03-02', end: '2099-03-20' };
+const scattered: Rotator = { id: 2, name: 'Cy Q Test', type: 'hpm', start: '2099-03-05', end: '2099-03-12', dates: ['2099-03-05', '2099-03-12'] };
+
+describe('labels', () => {
+  it('builds the program label per type', () => {
+    expect(programLabel(block)).toBe('UCLA MS4');
+    expect(programLabel({ ...block, type: 'resident', affil: 'UCLA', specialty: 'IM', trainingYear: 'PGY2' })).toBe('UCLA IM PGY2');
+    expect(programLabel({ ...block, type: 'fellow', specialty: 'HPM' })).toBe('UCLA HPM Fellow');
+    expect(programLabel({ ...block, type: 'cherng' })).toBe('UCLA Cherng Scholar');
+  });
+  it('describes duration as session count, weeks or days', () => {
+    expect(durationLabel(scattered)).toBe('2 session dates');
+    expect(durationLabel(block)).toBe('3 week block');
+    expect(durationLabel({ ...block, end: '2099-03-04' })).toBe('3 days');
+  });
+  it('maps types to calendar keys', () => {
+    expect([typeKey('hpm'), typeKey('external'), typeKey('resident'), typeKey(undefined)]).toEqual(['fellow', 'visiting', 'resident', 'ms4']);
+  });
+  it('uses first name and last initial on pills', () => {
+    expect(pillLabel(scattered)).toBe('Cy T');
+    expect(pillLabel({ ...block, name: 'Solo' })).toBe('Solo');
+  });
+  it('marks a rotator completed after the end date', () => {
+    expect(isCompleted(block, '2099-03-20')).toBe(false);
+    expect(isCompleted(block, '2099-03-21')).toBe(true);
+  });
+});
+
+describe('calendar', () => {
+  it('uses specific dates before the start–end range', () => {
+    expect(activeOn(scattered, '2099-03-05')).toBe(true);
+    expect(activeOn(scattered, '2099-03-06')).toBe(false);
+    expect(activeOn(block, '2099-03-06')).toBe(true);
+    expect(activeOn({ ...block, dateRanges: [{ start: '2099-04-01', end: '2099-04-02' }] }, '2099-03-06')).toBe(false);
+  });
+
+  it('lays out a Sunday-first month with pills on weekdays only', () => {
+    const cells = monthGrid(2099, 2, [block, scattered], 'all'); // March 2099 starts on a Sunday
+    expect(cells[0]).toMatchObject({ iso: '2099-03-01', weekend: true, pills: [] });
+    expect(cells.length % 7).toBe(0);
+    const thu5 = cells.find(c => c.iso === '2099-03-05')!;
+    expect(thu5.pills.map(p => p.label)).toEqual(['Ada E', 'Cy T']);
+    expect(monthGrid(2099, 2, [block, scattered], 'fellow').find(c => c.iso === '2099-03-05')!.pills).toHaveLength(1);
+  });
+
+  it('hides full-day blocks and marks half-day blocks', () => {
+    const r = { ...block, blockedDates: [{ date: '2099-03-03', session: '' }, { date: '2099-03-04', session: 'PM' }] };
+    const cells = monthGrid(2099, 2, [r], 'all');
+    expect(cells.find(c => c.iso === '2099-03-03')!.pills).toEqual([]);
+    expect(cells.find(c => c.iso === '2099-03-04')!.pills[0].half).toBe('PM');
+  });
+
+  it('lists rotators active in the month', () => {
+    expect(activeInMonth(2099, 3, [block, scattered])).toEqual([]);
+    expect(activeInMonth(2099, 2, [block, scattered])).toHaveLength(2);
+  });
+});
+
+describe('form', () => {
+  it('requires a name and a valid date range', () => {
+    expect(formErrors(EMPTY_FORM)).toHaveLength(2);
+    expect(formErrors({ ...EMPTY_FORM, name: 'A', start: '2099-03-05', end: '2099-03-01' })).toEqual(['The end date is before the start date.']);
+  });
+
+  it('keeps dates sorted and unique', () => {
+    const l = addDate(addDate([], { date: '2099-03-09', session: '' }), { date: '2099-03-02', session: 'AM' });
+    expect(addDate(l, { date: '2099-03-02', session: 'AM' })).toEqual(l);
+    expect(l.map(x => x.date)).toEqual(['2099-03-02', '2099-03-09']);
+  });
+
+  it('builds a new rotator with session dates and drops fields its type does not use', () => {
+    const r = rotatorFromForm({
+      ...EMPTY_FORM, name: ' Dee New ', type: 'ms4', start: '2099-03-02', end: '2099-03-06', coordName: 'X', gmeStatus: 'ready',
+      sessions: [{ date: '2099-03-03', session: 'AM' }],
+    }, null, 42);
+    expect(r).toMatchObject({ id: 42, name: 'Dee New', coordName: '', gmeStatus: '', dates: ['2099-03-03'], dateSessions: [{ date: '2099-03-03', session: 'AM' }] });
+  });
+
+  it('round-trips an existing rotator and keeps fields the form does not show', () => {
+    const r: Rotator = { ...scattered, dateSessions: [{ date: '2099-03-05', session: 'pm' }], extra: 'kept' };
+    const f = formFromRotator(r);
+    expect(f.sessions).toEqual([{ date: '2099-03-05', session: 'PM' }]);
+    const back = rotatorFromForm({ ...f, sessions: [] }, r, 0);
+    expect(back).toMatchObject({ id: 2, extra: 'kept' });
+    expect(back.dates).toBeUndefined();
+  });
+
+  it('saves only editable fields for master-list rotators', () => {
+    const out = seedEdit({ ...formFromRotator(block), name: 'Changed', notes: 'n', blocked: [{ date: '2099-03-03', session: 'AM' }] }, block);
+    expect(out).toEqual({ id: 1, name: 'Ada Example', email: '', notes: 'n', coordName: '', coordEmail: '', gmeStatus: '', blockedDates: [{ date: '2099-03-03', session: 'AM' }] });
+  });
+});

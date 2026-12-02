@@ -11,6 +11,7 @@ import { RulesGuidePanel } from '../components/RulesGuidePanel';
 import { RotatorEmailsPanel } from '../components/RotatorEmailsPanel';
 import { WeeklyEmailPanel } from '../components/WeeklyEmailPanel';
 import { FacultyLeavePanel } from '../components/FacultyLeavePanel';
+import { RotatorsPanel } from '../components/RotatorsPanel';
 
 type PanelDef = { id: string; label: string; icon: string; sub: string; kind: 'react' | 'legacy' };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
@@ -20,7 +21,7 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
   ] },
   { section: 'Scheduling', items: [
     { id: 'upload', label: 'Faculty Leave', icon: '🏖️', sub: 'Upload monthly leave calendar', kind: 'react' },
-    { id: 'rotators', label: 'Rotators', icon: '👤', sub: 'MS4s, Fellows, Residents & Cherng Scholars', kind: 'legacy' },
+    { id: 'rotators', label: 'Rotators', icon: '👤', sub: 'MS4s, Fellows, Residents & Cherng Scholars', kind: 'react' },
     { id: 'schedule', label: 'Draft Schedule', icon: '📅', sub: 'Build and approve schedules', kind: 'legacy' },
     { id: 'weekly', label: 'Weekly Email', icon: '✉️', sub: 'Draft for preceptors', kind: 'react' },
     { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates', kind: 'react' },
@@ -173,6 +174,7 @@ function PlannerShell({ email }: { email: string }) {
           {panel.id === 'providers' && <ProviderGridPanel who={email} onSaved={onAvailabilitySaved} />}
           {panel.id === 'notes' && <NotesPanel />}
           {panel.id === 'upload' && <FacultyLeavePanel />}
+          {panel.id === 'rotators' && <RotatorsPanel />}
           {panel.id === 'weekly' && <WeeklyEmailPanel />}
           {panel.id === 'emails' && <RotatorEmailsPanel />}
           {panel.id === 'rules' && <RulesGuidePanel onOpen={setActive} panelLabel={id => ALL.find(p => p.id === id)?.label} />}

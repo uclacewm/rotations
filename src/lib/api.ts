@@ -80,10 +80,11 @@ export interface RotatorData {
   tombstones: string[];
   approvedSchedules: SchedEntry[];
   cherngMap: CherngMap;
+  cherngCardsHtml: string;
 }
 export async function loadRotatorData(): Promise<RotatorData> {
   const [priv, saved, tomb, approvedSchedules] = await Promise.all([
-    getDoc<{ seed_rotators?: Rotator[]; cherng_provider_map?: CherngMap }>('private', 'seed'),
+    getDoc<{ seed_rotators?: Rotator[]; cherng_provider_map?: CherngMap; cherng_cards_html?: string }>('private', 'seed'),
     listDocs<Rotator>('rotators'),
     listDocs<{ id?: string }>('rotator_tombstones'),
     listDocs<SchedEntry>('approved_schedules'),
@@ -94,7 +95,32 @@ export async function loadRotatorData(): Promise<RotatorData> {
     tombstones: tomb.map(t => String(t?.id ?? '')).filter(Boolean),
     approvedSchedules: approvedSchedules.filter(Boolean),
     cherngMap: priv?.cherng_provider_map ?? {},
+    cherngCardsHtml: priv?.cherng_cards_html ?? '',
   };
+}
+
+async function setDoc(collection: string, id: string, data: unknown, isPublic = false): Promise<void> {
+  check(await supabase.from('rot_docs').upsert({ collection, id, data, is_public: isPublic }));
+}
+async function deleteDoc(collection: string, id: string): Promise<void> {
+  check(await supabase.from('rot_docs').delete().eq('collection', collection).eq('id', id));
+}
+
+/** Saves a rotator added or edited in the planner (rot_docs rotators/<id>). */
+export async function saveRotator(r: Rotator): Promise<void> {
+  await setDoc('rotators', String(r.id), r);
+}
+/** Removes a rotator for everyone; the tombstone stops a master-list rotator from coming back. */
+export async function deleteRotator(id: string | number): Promise<void> {
+  await deleteDoc('rotators', String(id));
+  await setDoc('rotator_tombstones', String(id), { id: String(id), deletedAt: new Date().toISOString() });
+}
+
+export async function clearEvalSentRemote(rotatorId: string): Promise<EvalSent> {
+  const next = { ...(await loadEvalSent()) };
+  delete next[rotatorId];
+  await setDoc('kv', 'ewm_eval_sent', { value: next });
+  return next;
 }
 
 export async function loadEvalSent(): Promise<EvalSent> {

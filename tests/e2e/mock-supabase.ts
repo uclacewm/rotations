@@ -44,9 +44,10 @@ export async function mockSupabase(page: Page, state: MockState = defaultState()
     if (url.pathname.endsWith('/token')) {
       const body = route.request().postDataJSON() as { email?: string; password?: string };
       if (body.password !== state.password) return json(route, { error: 'invalid_grant', error_description: 'Invalid login credentials', msg: 'Invalid login credentials' }, 400);
-      const now = Math.floor(Date.now() / 1000);
+      // Far-future expiry so tests that fake the browser clock (page.clock) still have a valid session.
+      const expiresAt = 4_200_000_000;
       return json(route, {
-        access_token: 'test-token', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, refresh_token: 'r',
+        access_token: 'test-token', token_type: 'bearer', expires_in: expiresAt - Math.floor(Date.now() / 1000), expires_at: expiresAt, refresh_token: 'r',
         user: { id: '00000000-0000-0000-0000-000000000001', aud: 'authenticated', role: 'authenticated', email: body.email, app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() },
       });
     }
@@ -90,6 +91,11 @@ export async function mockSupabase(page: Page, state: MockState = defaultState()
         const rows = ([] as { collection: string; id: string; data: unknown }[]).concat(req.postDataJSON());
         rows.forEach(r => { (state.rotDocs[r.collection] ??= {})[r.id] = r.data; });
         return route.fulfill({ status: 201, body: '' });
+      }
+      if (method === 'DELETE') {
+        const docs = state.rotDocs[(coll ?? '').replace(/^eq\./, '')];
+        if (docs && id) delete docs[id.replace(/^eq\./, '')];
+        return route.fulfill({ status: 204, body: '' });
       }
       if (method !== 'GET') return route.fulfill({ status: 204, body: '' });
       const docs = state.rotDocs[(coll ?? '').replace(/^eq\./, '')] ?? {};

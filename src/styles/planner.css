@@ -91,6 +91,30 @@
 .planner .save-status.saved { color: var(--ok); }
 .planner .save-status.error { color: var(--warn); }
 
+/* shared controls (dialogs, toggles, forms) */
+.planner .btn-danger { background: #DC2626; color: #fff; }
+.planner .btn-danger:hover:not(:disabled) { background: #B91C1C; }
+.planner .muted { color: var(--fg-3); font-size: 12px; }
+.planner .field textarea { width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; resize: vertical; }
+.planner .field textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.planner .field input:disabled, .planner .field select:disabled { background: var(--surface-2); color: var(--fg-3); }
+.planner .card-toggle { width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.planner .card-toggle:hover { background: var(--surface-2); }
+.planner .card-toggle[aria-expanded="false"] { border-bottom: 0; }
+.planner .toggle-arrow { margin-left: auto; color: var(--fg-3); font-size: 12px; }
+.planner .form-errors { font-size: 12.5px; color: var(--warn); background: var(--warn-light); border-radius: var(--radius-sm); padding: 7px 10px; }
+.planner .form-actions { display: flex; gap: 8px; }
+.planner details > summary { cursor: pointer; font-size: 12.5px; color: var(--fg-2); user-select: none; }
+.planner details[open] > summary { margin-bottom: 10px; }
+.dlg { border: 0; padding: 0; border-radius: 10px; width: min(440px, calc(100vw - 32px)); max-height: calc(100vh - 32px); background: var(--surface); color: var(--fg); box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+.dlg.wide { width: min(760px, calc(100vw - 32px)); }
+.dlg::backdrop { background: rgba(0,0,0,.45); }
+.dlg-inner { display: flex; flex-direction: column; max-height: calc(100vh - 32px); }
+.dlg-title { margin: 0; padding: 18px 22px 10px; font-size: 15px; font-weight: 700; }
+.dlg-body { padding: 4px 22px 14px; overflow-y: auto; font-size: 13.5px; display: flex; flex-direction: column; gap: 12px; }
+.dlg-body p { margin: 0; }
+.dlg-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 22px 18px; border-top: 1px solid var(--border); }
+
 /* availability grid */
 .planner .table-wrap { overflow-x: auto; }
 .planner .grid-table { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }

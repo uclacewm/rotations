@@ -70,17 +70,31 @@ export const TYPE_LABELS: Record<string, string> = {
 const sameId = (a: unknown, b: unknown) => String(a) === String(b);
 
 /**
- * The planner's rotator list: rotators saved in the planner, plus seed rotators
- * that were neither saved nor deleted. Seed classification fields always win.
- * (Legacy: _applyRotatorMerge.)
+ * Fields a coordinator can change on a rotator from the master list (seed). Edits
+ * are saved as rot_docs rotators/<id>; everything else keeps coming from the seed.
+ */
+export const SEED_EDITABLE = ['email', 'notes', 'session', 'coordName', 'coordEmail', 'gmeStatus', 'blockedDates'] as const;
+
+/**
+ * The planner's rotator list: rotators added in the planner, plus seed rotators
+ * that weren't deleted (with any saved edits to SEED_EDITABLE fields applied).
+ * Seed classification fields always win. (Legacy: _applyRotatorMerge, which
+ * ignored saved edits to seed rotators, so they were lost on reload.)
  */
 export function mergeRotators(seed: Rotator[], saved: Rotator[], tombstones: Iterable<string>): Rotator[] {
   const dead = new Set([...tombstones].map(String));
   const seedIds = new Set(seed.map(s => String(s.id)));
-  // Saved copies of seed rotators are ignored by the legacy listener: only planner-added ones count.
-  const added = saved.filter(r => r && r.id != null && r.name && !seedIds.has(String(r.id)));
+  const valid = saved.filter(r => r && r.id != null && r.name);
+  const added = valid.filter(r => !seedIds.has(String(r.id)));
+  const edits = new Map(valid.filter(r => seedIds.has(String(r.id))).map(r => [String(r.id), r]));
   const addedIds = new Set(added.map(r => String(r.id)));
-  const seedFill = seed.filter(s => !addedIds.has(String(s.id)) && !dead.has(String(s.id)));
+  const seedFill = seed.filter(s => !addedIds.has(String(s.id)) && !dead.has(String(s.id))).map(s => {
+    const e = edits.get(String(s.id));
+    if (!e) return s;
+    const patch: Partial<Rotator> = {};
+    for (const k of SEED_EDITABLE) if (e[k] !== undefined) patch[k] = e[k];
+    return { ...s, ...patch };
+  });
   const byId = new Map(seed.map(s => [String(s.id), s]));
   const byName = new Map(seed.map(s => [s.name.toLowerCase(), s]));
   const merged = [...added, ...seedFill].map(r => {

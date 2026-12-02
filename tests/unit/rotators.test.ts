@@ -18,10 +18,17 @@ describe('mergeRotators', () => {
     expect(out.map(r => r.name)).toEqual(['Ben Sample', 'Dee Added', 'Ada Example']);
   });
 
-  it('ignores saved copies of seed rotators (seed data wins)', () => {
-    const out = mergeRotators(seed, [{ id: 1, name: 'Renamed', type: 'resident', start: '2020-01-01' }], []);
-    expect(out.find(r => r.id === 1)).toMatchObject({ name: 'Ada Example', type: 'ms4' });
+  it('keeps seed data for saved copies of seed rotators, applying only coordinator edits', () => {
+    const out = mergeRotators(seed, [{
+      id: 1, name: 'Renamed', type: 'resident', start: '2020-01-01', dates: ['2020-01-02'],
+      notes: 'prefers PM', coordName: 'Pat Coord', blockedDates: [{ date: '2026-12-08', session: '' }],
+    }], []);
     expect(out).toHaveLength(3);
+    expect(out.find(r => r.id === 1)).toMatchObject({
+      name: 'Ada Example', type: 'ms4', start: '2026-12-07',
+      notes: 'prefers PM', coordName: 'Pat Coord', blockedDates: [{ date: '2026-12-08', session: '' }],
+    });
+    expect(out.find(r => r.id === 1)?.dates).toBeUndefined();
   });
 
   it('copies classification from a seed rotator with the same name', () => {

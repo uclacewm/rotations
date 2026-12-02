@@ -1,12 +1,12 @@
 // Loads rotators, saved schedules and Cherng pre-assignments for planner panels.
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
 import { mergeRotators, mergeSchedHistory, type CherngMap, type Rotator, type SchedEntry } from './rotators';
 
 // This browser's saved drafts, written by the legacy Draft Schedule panel (same origin).
-const LOCAL_HISTORY_KEY = 'cewm-sched-history';
+export const LOCAL_HISTORY_KEY = 'cewm-sched-history';
 
-function readLocalHistory(): SchedEntry[] {
+export function readLocalHistory(): SchedEntry[] {
   try {
     const v = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]') as unknown;
     return Array.isArray(v) ? (v as SchedEntry[]) : [];
@@ -16,26 +16,41 @@ function readLocalHistory(): SchedEntry[] {
 export interface RotatorDataState {
   /** null while loading */
   rotators: Rotator[] | null;
+  /** Rotators from the master list (rot_docs private/seed), by id */
+  seedIds: Set<string>;
   /** Saved schedules, newest first */
   history: SchedEntry[];
   cherngMap: CherngMap;
+  /** Pre-built Cherng Scholar tables (HTML kept in rot_docs private/seed) */
+  cherngCardsHtml: string;
   error: string;
 }
 
-export function useRotatorData(): RotatorDataState {
-  const [s, setS] = useState<RotatorDataState>({ rotators: null, history: [], cherngMap: {}, error: '' });
-  useEffect(() => {
-    let live = true;
-    api.loadRotatorData().then(d => {
-      if (!live) return;
+const EMPTY: RotatorDataState = { rotators: null, seedIds: new Set(), history: [], cherngMap: {}, cherngCardsHtml: '', error: '' };
+
+export function useRotatorData(): RotatorDataState & { reload: () => Promise<void> } {
+  const [s, setS] = useState<RotatorDataState>(EMPTY);
+  const live = useRef(true);
+  const reload = useCallback(async () => {
+    try {
+      const d = await api.loadRotatorData();
+      if (!live.current) return;
       setS({
         rotators: mergeRotators(d.seed, d.saved, d.tombstones),
+        seedIds: new Set(d.seed.map(r => String(r.id))),
         history: mergeSchedHistory(readLocalHistory(), d.approvedSchedules),
         cherngMap: d.cherngMap,
+        cherngCardsHtml: d.cherngCardsHtml,
         error: '',
       });
-    }).catch(e => { if (live) setS({ rotators: [], history: [], cherngMap: {}, error: 'Could not load rotators: ' + (e as Error).message }); });
-    return () => { live = false; };
+    } catch (e) {
+      if (live.current) setS(p => ({ ...EMPTY, rotators: p.rotators ?? [], error: 'Could not load rotators: ' + (e as Error).message }));
+    }
   }, []);
-  return s;
+  useEffect(() => {
+    live.current = true;
+    void reload();
+    return () => { live.current = false; };
+  }, [reload]);
+  return { ...s, reload };
 }
