@@ -1,0 +1,19 @@
+/* Rules & Guide panel (src/components/RulesGuidePanel.tsx). Uses the .planner tokens. */
+.planner .guide { display: flex; flex-direction: column; gap: 16px; }
+.planner .guide-col { display: flex; flex-direction: column; gap: 16px; }
+.planner .guide-steps { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 14px; }
+.planner .guide-step { display: flex; gap: 12px; align-items: flex-start; font-size: 13px; }
+.planner .guide-num { flex: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--surface); font-size: 11px; font-weight: 700; display: grid; place-items: center; margin-top: 1px; }
+.planner .guide-step-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.planner .guide-step-title .btn { padding: 2px 8px; font-size: 11.5px; font-weight: 500; }
+.planner .guide-step-body { color: var(--fg-2); font-size: 12.5px; margin-top: 2px; }
+.planner .guide-list { margin: 0; padding-left: 34px; display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--fg-2); }
+.planner .guide-list strong, .planner .guide-step-body strong { color: var(--fg); }
+.planner .guide-warn { border-left: 3px solid var(--warn); }
+.planner .guide-warn .card-head { background: var(--warn-light); }
+.planner .guide-warn .card-title { color: var(--warn); }
+.planner .tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; vertical-align: 1px; }
+.planner .tag-ms4 { background: var(--accent-light); color: var(--accent-mid); }
+.planner .tag-resident { background: var(--ok-light); color: var(--ok); }
+.planner .tag-cherng { background: var(--warn-light); color: var(--warn); }
+.planner .tag-fellow, .planner .tag-visiting { background: var(--surface-2); color: var(--fg-2); border: 1px solid var(--border); }

@@ -7,6 +7,7 @@ import '../styles/planner.css';
 import * as api from '../lib/api';
 import { ProviderGridPanel } from '../components/ProviderGridPanel';
 import { NotesPanel } from '../components/NotesPanel';
+import { RulesGuidePanel } from '../components/RulesGuidePanel';
 
 type PanelDef = { id: string; label: string; icon: string; sub: string; kind: 'react' | 'legacy' };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
@@ -26,7 +27,7 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
     { id: 'notes', label: 'Notes & Changes', icon: '🗒️', sub: 'Preceptor notes and recent availability edits', kind: 'react' },
   ] },
   { section: 'Reference', items: [
-    { id: 'rules', label: 'Rules & Guide', icon: '📋', sub: 'How to use this system', kind: 'legacy' },
+    { id: 'rules', label: 'Rules & Guide', icon: '📋', sub: 'How to use this system', kind: 'react' },
   ] },
 ];
 const ALL = PANELS.flatMap(s => s.items);
@@ -168,6 +169,7 @@ function PlannerShell({ email }: { email: string }) {
         <div className="content">
           {panel.id === 'providers' && <ProviderGridPanel who={email} onSaved={onAvailabilitySaved} />}
           {panel.id === 'notes' && <NotesPanel />}
+          {panel.id === 'rules' && <RulesGuidePanel onOpen={setActive} panelLabel={id => ALL.find(p => p.id === id)?.label} />}
           {legacyUsed && (
             <iframe ref={frame} title="Planner panels" className="legacy-frame"
               hidden={panel.kind !== 'legacy'}
