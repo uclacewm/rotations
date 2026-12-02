@@ -2,6 +2,8 @@
 
 One site that combines the GitHub preceptor page and the Claude "CEWM Rotation Planner" artifact. Built with React, TypeScript and Vite, with tests (Vitest and Playwright), hosted on GitHub Pages, with Supabase as the backend.
 
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together and [docs/ROADMAP.md](docs/ROADMAP.md) for what's next.
+
 | Page | URL (after deploy) | Who | Sign-in |
 |---|---|---|---|
 | Preceptor availability | `https://uclacewm.github.io/rotations/` | Preceptors set their weekly AM/PM availability and leave notes | None (pick your name) |
