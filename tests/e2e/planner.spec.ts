@@ -46,14 +46,17 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
   await expect(page.getByText(/Katie Hu · Santa Monica · WED PM → ✓ available/)).toBeVisible();
 });
 
-test('legacy planner panels load inside the shell', async ({ page }) => {
+test('legacy planner panels load inside the shell', async ({ page, isMobile }) => {
   await mockSupabase(page);
   await page.goto('./#/planner');
   await page.getByLabel('Email').fill('coord@example.edu');
   await page.getByLabel('Password').fill('correct-horse');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('Planning');
+  await expect(page.locator('iframe[title="Planner panels"]')).toHaveCount(0);
+  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Draft Schedule' });
+  else await page.getByRole('button', { name: 'Draft Schedule' }).click();
   const frame = page.frameLocator('iframe[title="Planner panels"]');
-  await expect(frame.locator('#panel-planning')).toBeVisible({ timeout: 20_000 });
+  await expect(frame.locator('#panel-schedule')).toBeVisible({ timeout: 20_000 });
   await expect(frame.locator('nav.nav')).toBeHidden();
 });

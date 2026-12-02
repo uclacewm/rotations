@@ -1,0 +1,40 @@
+/* Planning and Visiting Rotators panels (src/components/PlanningPanel.tsx, VisitingPanel.tsx). */
+.planner {
+  --due-overdue: #C53030; --due-overdue-bg: #FED7D7;
+  --due-soon: #744210; --due-soon-bg: #FEFCBF;
+}
+@media (prefers-color-scheme: dark) {
+  .planner { --due-overdue: #FCA5A5; --due-overdue-bg: #3F1414; --due-soon: #FDE68A; --due-soon-bg: #3A2E0E; }
+}
+.planner .tasks { display: flex; flex-direction: column; gap: 16px; max-width: 900px; }
+.planner .tasks .alert { margin: 0; }
+.planner .task-section > summary.card-head { list-style: none; cursor: pointer; }
+.planner .task-section > summary.card-head::-webkit-details-marker { display: none; }
+.planner .task-section > summary.card-head::after { content: '▸'; margin-left: auto; color: var(--fg-3); font-size: 12px; }
+.planner .task-section[open] > summary.card-head::after { content: '▾'; }
+.planner .task-section:not([open]) > summary.card-head { border-bottom: 0; }
+.planner .task-section.overdue > summary.card-head { background: var(--due-overdue-bg); }
+.planner .task-section.overdue .card-title { color: var(--due-overdue); }
+.planner details.task-section[open] > summary { margin-bottom: 0; }
+.planner .task-list { list-style: none; margin: 0; padding: 0; }
+.planner .task-row { display: flex; align-items: center; gap: 10px; padding: 8px 18px; border-bottom: 1px solid var(--border); }
+.planner .task-row:last-child { border-bottom: 0; }
+.planner .task-row:hover { background: var(--surface-2); }
+.planner .task-row input { width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--accent); cursor: pointer; }
+.planner .task-label { flex: 1; font-size: 13px; line-height: 1.4; cursor: pointer; }
+.planner .u-done .task-label { color: var(--fg-3); text-decoration: line-through; }
+.planner .task-rot { color: var(--fg-3); font-size: 12px; }
+.planner .task-due { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; background: var(--surface-2); color: var(--fg-2); border: 1px solid var(--border); }
+.planner .u-overdue .task-due { background: var(--due-overdue-bg); color: var(--due-overdue); border-color: transparent; }
+.planner .u-soon .task-due { background: var(--due-soon-bg); color: var(--due-soon); border-color: transparent; }
+.planner .u-done .task-due { color: var(--fg-3); }
+.planner .task-subhead { padding: 10px 18px 4px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--fg-3); border-top: 1px solid var(--border); }
+.planner .task-section > .task-subhead:first-of-type, .planner .task-section > summary + div > .task-subhead { border-top: 0; }
+.planner .vis-who { flex: 1; min-width: 0; }
+.planner .vis-progress { text-align: right; flex-shrink: 0; }
+.planner .vis-count { font-size: 12px; font-weight: 700; color: var(--fg-2); }
+.planner .vis-count.complete { color: var(--ok); }
+.planner .vis-bar { margin-top: 4px; width: 90px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.planner .vis-bar > div { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s; }
+.planner .vis-bar > div.complete { background: var(--ok); }
+.planner .rot-degree { font-weight: 400; color: var(--fg-2); }

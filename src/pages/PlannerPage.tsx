@@ -12,12 +12,14 @@ import { RotatorEmailsPanel } from '../components/RotatorEmailsPanel';
 import { WeeklyEmailPanel } from '../components/WeeklyEmailPanel';
 import { FacultyLeavePanel } from '../components/FacultyLeavePanel';
 import { RotatorsPanel } from '../components/RotatorsPanel';
+import { PlanningPanel } from '../components/PlanningPanel';
+import { VisitingPanel } from '../components/VisitingPanel';
 
 type PanelDef = { id: string; label: string; icon: string; sub: string; kind: 'react' | 'legacy' };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Planning', items: [
-    { id: 'planning', label: 'Planning', icon: '📝', sub: 'Upcoming tasks by week', kind: 'legacy' },
-    { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker', kind: 'legacy' },
+    { id: 'planning', label: 'Planning', icon: '📝', sub: 'Upcoming tasks by week', kind: 'react' },
+    { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker', kind: 'react' },
   ] },
   { section: 'Scheduling', items: [
     { id: 'upload', label: 'Faculty Leave', icon: '🏖️', sub: 'Upload monthly leave calendar', kind: 'react' },
@@ -173,6 +175,8 @@ function PlannerShell({ email }: { email: string }) {
         <div className="content">
           {panel.id === 'providers' && <ProviderGridPanel who={email} onSaved={onAvailabilitySaved} />}
           {panel.id === 'notes' && <NotesPanel />}
+          {panel.id === 'planning' && <PlanningPanel />}
+          {panel.id === 'visiting' && <VisitingPanel />}
           {panel.id === 'upload' && <FacultyLeavePanel />}
           {panel.id === 'rotators' && <RotatorsPanel />}
           {panel.id === 'weekly' && <WeeklyEmailPanel />}

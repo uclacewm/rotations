@@ -116,6 +116,15 @@ export async function deleteRotator(id: string | number): Promise<void> {
   await setDoc('rotator_tombstones', String(id), { id: String(id), deletedAt: new Date().toISOString() });
 }
 
+/** Planning / onboarding checkmarks: rot_docs task_state/<taskId> = { done }. */
+export async function loadTaskState(): Promise<Record<string, boolean>> {
+  const rows = check(await supabase.from('rot_docs').select('id,data').eq('collection', 'task_state')) as { id: string; data: { done?: boolean } }[];
+  return Object.fromEntries((rows ?? []).map(r => [r.id, r.data?.done === true]));
+}
+export async function setTaskDone(taskId: string, done: boolean): Promise<void> {
+  await setDoc('task_state', taskId, { done });
+}
+
 export async function clearEvalSentRemote(rotatorId: string): Promise<EvalSent> {
   const next = { ...(await loadEvalSent()) };
   delete next[rotatorId];

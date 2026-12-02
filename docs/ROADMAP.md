@@ -29,8 +29,8 @@ Each port: move logic into `src/lib/` with unit tests â†’ build the component â†
 - [x] Weekly Email (draft built from availability, which is already in React)
 - [x] Faculty Leave (monthly leave upload)
 - [x] Rotators (MS4s, fellows, residents, Cherng scholars)
-- [ ] Visiting Rotators (onboarding tracker)
-- [ ] Planning (upcoming tasks by week)
+- [x] Visiting Rotators (onboarding tracker)
+- [x] Planning (upcoming tasks by week)
 - [ ] Draft Schedule (build and approve; the largest and most rule-heavy)
 - [ ] Remove `public/legacy/`, the iframe and the storage bridge once nothing uses them
 
