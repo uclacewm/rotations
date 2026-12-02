@@ -10,10 +10,7 @@ A static single-page app on GitHub Pages. Supabase is the only backend: browsers
 flowchart LR
   subgraph Browser
     P["Preceptor page<br/>#/"]
-    S["Planner shell<br/>#/planner (React)"]
-    L["Legacy panels<br/>iframe: legacy/planner.html"]
-    S -- "showPanel / rotReloadOverrides" --> L
-    L -- "postMessage rot-legacy-ready" --> S
+    S["Planner<br/>#/planner (React)"]
   end
   GH["GitHub Pages<br/>static dist/"] --> Browser
   subgraph Supabase
@@ -22,14 +19,11 @@ flowchart LR
     N[("notes")]
     D[("rot_docs")]
     C[("rot_coordinators")]
-    R["Realtime"]
   end
   P -- "anon: read/write" --> O
   P -- "anon: insert" --> N
   S --> A
-  S -- "coordinator" --> O & N
-  L -- "coordinator" --> D & O
-  D -. changes .-> R -.-> L
+  S -- "coordinator" --> O & N & D
   C -. "rot_is_coordinator()" .-> D
 ```
 
@@ -45,14 +39,17 @@ flowchart LR
 ## Code layers
 
 ```
-src/data/        static data: providers.json (template), providerNotes.ts
+src/data/        static data: providers.json (template), providerNotes.ts, scheduling.ts (scheduling
+                 rules), didactics.ts, holidays.ts, contacts.ts, guide.tsx
 src/lib/         providers.ts      types, override keys, blocked dates
                  availability.ts   pure logic: slot precedence, sorting, cycling, change text
                  api.ts            every Supabase call (the only file that imports supabase-js)
                  useAvailability.ts  load + pending edits + debounced batch save
-src/components/  ProviderGridPanel, NotesPanel, Toast
+                 rotators.ts, rotatorList.ts, tasks.ts, leave.ts, schedule.ts, schedulePrint.ts,
+                 weekly.ts, rotatorEmails.ts   planner logic, one module per panel area
+                 useRotatorData.ts, useTaskState.ts   planner data hooks
+src/components/  one component per planner panel, plus Dialog, Toast, WeekCalendar
 src/pages/       PreceptorPage, PlannerPage
-public/legacy/   original artifact planner, served as-is
 ```
 
 Rules: components never call Supabase directly; logic that can be pure goes in `src/lib/` with unit tests.
@@ -62,32 +59,25 @@ Rules: components never call Supabase directly; logic that can be pure goes in `
 - **Template:** `src/data/providers.json`, the provider schedule from the clinic's availability PDF: for each weekday, which provider works at which location, AM/PM, preferred half-days, tier (`md`, `fellow`, `lac`), plus "do not schedule until" dates.
 - **Overrides:** Supabase `overrides`, one row per changed half-day, key `Name||Location|day|half` (`half` is `am` or `pm`), with `avail` and `pref`.
 - **Effective value** (`getSlot` in `availability.ts`): unsaved local edit → saved override → template → off. "Preferred" counts only when the slot is available.
-- Providers that exist only as overrides (added by a coordinator) still show up in both pages and in the legacy planner's provider options.
+- Providers that exist only as overrides (added by a coordinator) still show up in both pages and in the Draft Schedule's provider options.
 - Renaming a provider or location in the template orphans its overrides, because the key contains both.
 
-The legacy planner reads the same template through `public/legacy/js/providers-data.js`, which `scripts/gen-legacy-providers.mjs` generates from the JSON before every `dev` and `build`.
+## Planner
 
-## Planner: React shell + legacy panels
+`PANELS` in `PlannerPage.tsx` lists every panel; each is a React component that loads its own data through `src/lib/api.ts` when opened (there is no live sync between coordinators; reopening a panel reloads it). The planner started as a ~7,300-line Claude artifact that the React shell hosted in an iframe while panels were ported one at a time; it was removed once all were ported (see git history before commit b78e92c).
 
-The planner started as a ~7,300-line Claude artifact (`public/legacy/js/planner-app.js`). Instead of rewriting it at once, the React shell hosts it:
+Planner data in Supabase:
 
-- `PANELS` in `PlannerPage.tsx` lists every panel with `kind: 'react' | 'legacy'`.
-- React panels: Provider Availability, Notes & Changes.
-- Legacy panels: Planning, Visiting Rotators, Faculty Leave, Rotators, Draft Schedule, Weekly Email, Rotator Emails, Rules & Guide. They all run in **one persistent iframe** (`legacy/planner.html?embed=1`), so switching panels doesn't reload it. The shell calls `window.showPanel(id)` inside the frame; embed mode hides the legacy nav and top bar.
-- Both sides share the Supabase auth session through the same localStorage key, `cewm-rotations-auth`, so one sign-in covers both.
-- After a grid edit in React, the shell calls `window.rotReloadOverrides()` so legacy panels see it.
-
-### Legacy storage bridge (`public/legacy/js/bootstrap.js`)
-
-The artifact was written against `claude.use('db')` and `localStorage`. `bootstrap.js` replaces both with Supabase, so `planner-app.js` runs mostly unchanged:
-
-| Artifact used | Now stored in |
+| Data | Stored in |
 |---|---|
-| `claude.use('db')` collections | `rot_docs` (`collection`, `id`, `data`), kept fresh by Realtime plus a 60 s poll |
-| `localStorage.ewm_grid_overrides` | `overrides` table |
-| `localStorage.ewm_faculty_leave`, `ewm_eval_sent` | `rot_docs` `kv/…`, coordinators only |
-| `localStorage.ewm_custom_providers` | `rot_docs` `kv/…`, `is_public` (preceptor page reads it) |
-| Hard-coded rotator list, Cherng map, draft schedules, Cherng cards | `rot_docs` `private/seed`, coordinators only |
+| Rotators added or edited in the planner; deletions | `rot_docs` `rotators/<id>`, `rotator_tombstones/<id>` |
+| Draft and approved schedules (approved updates are saved as `<key>-vN`); deletions | `rot_docs` `approved_schedules/<key>`, `schedule_tombstones/<key>` |
+| Planning and onboarding checkmarks | `rot_docs` `task_state/<taskId>` |
+| Faculty leave, eval-sent dates | `rot_docs` `kv/ewm_faculty_leave`, `kv/ewm_eval_sent`, coordinators only |
+| Coordinator-added providers | `rot_docs` `kv/ewm_custom_providers`, `is_public` (preceptor page reads it) |
+| Master rotator list, Cherng map, seeded draft schedules, Cherng tables | `rot_docs` `private/seed`, coordinators only |
+
+Drafts that the old planner kept only in a browser (`localStorage` key `cewm-sched-history`) are still read and merged into the saved-schedule list.
 
 ## Database
 
@@ -105,7 +95,7 @@ The Supabase project is shared with other apps (tables with other prefixes); thi
 
 ## Privacy boundary
 
-The repo and the Pages output are public. Rotator names, emails and schedules exist only in Supabase (`rot_docs`, coordinators only) and in the git-ignored `private/` folder used to load the seed. The anon key in `api.ts` and `public/legacy/js/config.js` is public by design; RLS is what protects data.
+The repo and the Pages output are public. Rotator names, emails and schedules exist only in Supabase (`rot_docs`, coordinators only) and in the git-ignored `private/` folder used to load the seed. The anon key in `api.ts` is public by design; RLS is what protects data.
 
 ## Testing and delivery
 
@@ -116,6 +106,5 @@ The repo and the Pages output are public. Rotator names, emails and schedules ex
 ## Known trade-offs
 
 - The preceptor page has no sign-in, so anyone with the link can change any provider's availability (same as the original page).
-- The legacy planner is untyped and untested; its behaviour is covered only by the shell-level Playwright checks.
 - `@supabase/supabase-js` makes up most of the ~500 kB main bundle.
-- The legacy "Reset grid" button is hidden, because a reset would wipe preceptors' shared entries.
+- There is no "Reset grid" button, because a reset would wipe preceptors' shared entries.

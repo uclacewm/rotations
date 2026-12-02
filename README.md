@@ -11,25 +11,30 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together and [d
 
 ## Hosting: no server needed
 
-The build is static files, which **GitHub Pages hosts for free**. Supabase is the backend: Postgres, its auto-generated REST API, Auth, Row Level Security and Realtime. Browsers talk to it directly. You'd only add server code (a Supabase Edge Function) if the app later needs a secret key, for example to send emails automatically or call an AI API.
+The build is static files, which **GitHub Pages hosts for free**. Supabase is the backend: Postgres, its auto-generated REST API, Auth and Row Level Security. Browsers talk to it directly. You'd only add server code (a Supabase Edge Function) if the app later needs a secret key, for example to send emails automatically or call an AI API.
 
-## What's React and what isn't (yet)
+## Planner panels
 
-| Part | Status |
-|---|---|
-| Preceptor page | React (`src/pages/PreceptorPage.tsx`) |
-| Planner sign-in, navigation, top bar | React (`src/pages/PlannerPage.tsx`) |
-| Planner → Provider Availability (editable, shared with preceptors) | React (`src/components/ProviderGridPanel.tsx`) |
-| Planner → Notes & Changes (preceptor notes + recent edits) | React (`src/components/NotesPanel.tsx`) |
-| Planner → Planning, Visiting, Faculty Leave, Rotators, Draft Schedule, Weekly Email, Rotator Emails, Rules | **Legacy** artifact code in `public/legacy/`, shown inside the React shell in one embedded frame. Port these one panel at a time. |
+Everything is React. The planner shell (sign-in, navigation, top bar) is `src/pages/PlannerPage.tsx`; each panel is a component in `src/components/`:
 
-To port a legacy panel: move its logic into `src/lib/` with unit tests, build the panel component, switch its entry in `PANELS` (`src/pages/PlannerPage.tsx`) from `'legacy'` to `'react'`, and add a Playwright check.
+| Panel | Component | Logic |
+|---|---|---|
+| Planning, Visiting Rotators | `PlanningPanel`, `VisitingPanel` | `src/lib/tasks.ts` |
+| Faculty Leave | `FacultyLeavePanel` | `src/lib/leave.ts`, `pdfText.ts` |
+| Rotators | `RotatorsPanel` | `src/lib/rotatorList.ts`, `rotators.ts` |
+| Draft Schedule | `DraftSchedulePanel` | `src/lib/schedule.ts`, `schedulePrint.ts`, rules data in `src/data/scheduling.ts` |
+| Weekly Email | `WeeklyEmailPanel` | `src/lib/weekly.ts` |
+| Rotator Emails | `RotatorEmailsPanel` | `src/lib/rotatorEmails.ts` |
+| Provider Availability, Notes & Changes | `ProviderGridPanel`, `NotesPanel` | `src/lib/availability.ts` |
+| Rules & Guide | `RulesGuidePanel` | `src/data/guide.tsx` |
+
+To add a panel: put its logic in `src/lib/` with unit tests, build the component, add it to `PANELS`, and add a Playwright check. The original planner artifact (`public/legacy/`) was removed once every panel was ported; it is in git history before commit b78e92c.
 
 ## Shared data
 
 | Data | Where |
 |---|---|
-| Provider base template (days, half-days, locations, preferred slots, do-not-schedule dates) | `src/data/providers.json`, one copy. `npm run gen:legacy` writes `public/legacy/js/providers-data.js` from it (runs before `dev` and `build`). |
+| Provider base template (days, half-days, locations, preferred slots, do-not-schedule dates) | `src/data/providers.json`, one copy. |
 | Availability edits (preceptors and coordinator) | Supabase `overrides`, key `Name\|\|Location\|day\|am` |
 | Preceptor notes | Supabase `notes` |
 | Coordinator-added providers | Supabase `rot_docs` → `kv/ewm_custom_providers` (public) |
@@ -70,13 +75,14 @@ One-time setup in the GitHub repo: **Settings → Pages → Source: GitHub Actio
 
 ```
 src/data/providers.json        provider template (single source)
+src/data/                      other static data: scheduling rules, didactics, holidays, contacts, guide
 src/lib/providers.ts           types, keys, blocked dates
 src/lib/availability.ts        pure availability logic (unit-tested)
 src/lib/api.ts                 every Supabase call
 src/lib/useAvailability.ts     load + batched save hook
+src/lib/                       planner logic: tasks, leave, rotators, schedule, weekly, emails
 src/pages/                     PreceptorPage, PlannerPage
-src/components/                ProviderGridPanel, NotesPanel, Toast
-public/legacy/                 legacy planner panels (embedded)
+src/components/                one component per planner panel, plus Dialog, Toast, WeekCalendar
 tests/unit/                    Vitest
 tests/e2e/                     Playwright
 docs/legacy/                   the original GitHub preceptor page, for reference
@@ -87,5 +93,5 @@ private/                       git-ignored seed data
 ## Known limits
 
 - Anyone with the preceptor link can write `overrides` (same as before), so a preceptor could change someone else's availability. Fixing that needs preceptor sign-in.
-- The legacy planner's "Reset grid" button is hidden: availability is shared, so a reset would wipe preceptors' own entries.
+- There is no "Reset grid" button: availability is shared, so a reset would wipe preceptors' own entries.
 - `@supabase/supabase-js` makes up most of the 500 kB main bundle. Fine for now; it can be split later.
