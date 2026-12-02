@@ -1,0 +1,29 @@
+/* Rotator Emails panel (src/components/RotatorEmailsPanel.tsx). Uses the .planner tokens. */
+.planner .emails .card-body { display: flex; flex-direction: column; gap: 14px; }
+.planner .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+.planner .email-form { display: flex; flex-direction: column; gap: 12px; }
+.planner .fields { display: grid; gap: 12px; }
+.planner .fields.two { grid-template-columns: 1fr 1fr; }
+.planner .fields.three { grid-template-columns: 90px 1fr 1fr; }
+.planner .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.planner .field label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-2); }
+.planner .field .hint { font-weight: 400; text-transform: none; letter-spacing: 0; color: var(--fg-3); }
+.planner .field input, .planner .field select, .planner .field .readonly {
+  width: 100%; padding: 7px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; min-height: 34px;
+}
+.planner .field .readonly { display: block; background: var(--surface-2); border-color: var(--border); }
+.planner .field input:focus, .planner .field select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.planner .field select:disabled { opacity: .6; }
+.planner .scenario, .planner .attach { font-size: 12.5px; color: var(--fg-2); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+.planner .attach strong, .planner .scenario strong { color: var(--fg); }
+.planner .preview { border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.planner .preview-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.planner .preview-label { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--fg-3); }
+.planner .copy-status { font-size: 12px; color: var(--ok); }
+.planner .copy-status.failed { color: var(--warn); }
+.planner .preview pre { margin: 0; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--fg); max-height: 480px; overflow-y: auto; }
+
+@media (max-width: 760px) {
+  .planner .fields.two, .planner .fields.three { grid-template-columns: 1fr; }
+}

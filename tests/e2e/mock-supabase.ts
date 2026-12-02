@@ -4,6 +4,8 @@ export interface MockState {
   overrides: { key: string; avail: boolean; pref: boolean; updated_by: string | null; updated_at: number }[];
   notes: { id: number; name: string; note: string; submitted_at: number }[];
   customProviders: { name: string; cred: string; tier: string; locs: string[] }[];
+  /** Other rot_docs rows by collection → id → data. Made-up people only. */
+  rotDocs: Record<string, Record<string, unknown>>;
   coordinator: boolean;
   password: string;
   writes: { table: string; method: string; body: unknown }[];
@@ -14,6 +16,17 @@ export function defaultState(): MockState {
     overrides: [{ key: 'Alan Chu||Santa Monica|mon|pm', avail: false, pref: false, updated_by: 'Alan Chu', updated_at: Date.now() - 3_600_000 }],
     notes: [{ id: 1, name: 'Mary Fok', note: 'Out the week of 12/21', submitted_at: Date.now() - 86_400_000 }],
     customProviders: [{ name: 'Nova Newdoc', cred: 'DO', tier: 'md', locs: ['Torrance'] }],
+    rotDocs: {
+      private: { seed: { seed_rotators: [
+        { id: 101, name: 'Ada Example', type: 'ms4', start: '2099-03-02', end: '2099-03-20' },
+        { id: 102, name: 'Ben Sample', type: 'resident', start: '2099-04-06', end: '2099-04-17', degree: 'MD', affil: 'UCLA', specialty: 'Internal Medicine', trainingYear: 'PGY-2' },
+        { id: 103, name: 'Cy Test', type: 'fellow', dateSessions: [{ date: '2099-05-07', session: 'pm' }, { date: '2099-05-14', session: 'am' }], start: '2099-05-07', end: '2099-05-14' },
+      ] } },
+      approved_schedules: {
+        '103-2099-05-07': { key: '103-2099-05-07', rotatorId: 103, rotatorName: 'Cy Test', startDate: '2099-05-07', approved: true,
+          resGrid: [{ date: '2099-05-07', dayType: 'clinical', am: '__out__', pm: 'Mary Fok' }, { date: '2099-05-14', dayType: 'clinical', am: 'Katie Hu' }] },
+      },
+    },
     coordinator: true,
     password: 'correct-horse',
     writes: [],
@@ -73,8 +86,17 @@ export async function mockSupabase(page: Page, state: MockState = defaultState()
         const row = { data: { value: state.customProviders } };
         return json(route, single ? row : [row]);
       }
-      if (method !== 'GET') return route.fulfill({ status: 201, body: '' });
-      return single ? json(route, null) : json(route, []);
+      if (method === 'POST') {
+        const rows = ([] as { collection: string; id: string; data: unknown }[]).concat(req.postDataJSON());
+        rows.forEach(r => { (state.rotDocs[r.collection] ??= {})[r.id] = r.data; });
+        return route.fulfill({ status: 201, body: '' });
+      }
+      if (method !== 'GET') return route.fulfill({ status: 204, body: '' });
+      const docs = state.rotDocs[(coll ?? '').replace(/^eq\./, '')] ?? {};
+      const rows = Object.entries(docs)
+        .filter(([k]) => !id || `eq.${k}` === id)
+        .map(([k, data]) => ({ id: k, data }));
+      return single ? json(route, rows[0] ?? null) : json(route, rows);
     }
     return json(route, []);
   });

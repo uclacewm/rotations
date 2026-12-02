@@ -25,8 +25,8 @@ What's done and what's next. Ordered by priority within each stage; no dates are
 Each port: move logic into `src/lib/` with unit tests → build the component → flip its `kind` in `PANELS` to `'react'` → add a Playwright check. Suggested order, smallest and most self-contained first:
 
 - [x] Rules & Guide (static content)
-- [ ] Rotator Emails (welcome and evaluation-reminder templates)
-- [ ] Weekly Email (draft built from availability, which is already in React)
+- [x] Rotator Emails (welcome and evaluation-reminder templates)
+- [x] Weekly Email (draft built from availability, which is already in React)
 - [ ] Faculty Leave (monthly leave upload)
 - [ ] Rotators (MS4s, fellows, residents, Cherng scholars)
 - [ ] Visiting Rotators (onboarding tracker)

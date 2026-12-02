@@ -2,6 +2,8 @@
 // decides what each visitor can read or write; the anon key is public by design.
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
+import type { CherngMap, Rotator, SchedEntry } from './rotators';
+import { markEvalSent, type EvalSent } from './rotatorEmails';
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://ujinmvuodyvgatzdnvjz.supabase.co';
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -58,6 +60,51 @@ export async function loadCustomProviders(): Promise<CustomProvider[]> {
   if (res.error) return []; // table not created yet → just no custom providers
   const list = (res.data?.data as { value?: unknown } | undefined)?.value;
   return Array.isArray(list) ? (list as CustomProvider[]) : [];
+}
+
+// ---------- planner documents (rot_docs; coordinators only unless is_public) ----------
+async function listDocs<T>(collection: string): Promise<T[]> {
+  const rows = check(await supabase.from('rot_docs').select('id,data').eq('collection', collection)) as { id: string; data: T }[];
+  return (rows ?? []).map(r => r.data);
+}
+async function getDoc<T>(collection: string, id: string): Promise<T | null> {
+  const row = check(await supabase.from('rot_docs').select('data').eq('collection', collection).eq('id', id).maybeSingle()) as { data: T } | null;
+  return row ? row.data : null;
+}
+
+/** Everything needed to build the planner's rotator list and schedule history. */
+export interface RotatorData {
+  seed: Rotator[];
+  saved: Rotator[];
+  tombstones: string[];
+  approvedSchedules: SchedEntry[];
+  cherngMap: CherngMap;
+}
+export async function loadRotatorData(): Promise<RotatorData> {
+  const [priv, saved, tomb, approvedSchedules] = await Promise.all([
+    getDoc<{ seed_rotators?: Rotator[]; cherng_provider_map?: CherngMap }>('private', 'seed'),
+    listDocs<Rotator>('rotators'),
+    listDocs<{ id?: string }>('rotator_tombstones'),
+    listDocs<SchedEntry>('approved_schedules'),
+  ]);
+  return {
+    seed: priv?.seed_rotators ?? [],
+    saved: saved.filter(Boolean),
+    tombstones: tomb.map(t => String(t?.id ?? '')).filter(Boolean),
+    approvedSchedules: approvedSchedules.filter(Boolean),
+    cherngMap: priv?.cherng_provider_map ?? {},
+  };
+}
+
+export async function loadEvalSent(): Promise<EvalSent> {
+  const doc = await getDoc<{ value?: EvalSent }>('kv', 'ewm_eval_sent');
+  return doc?.value && typeof doc.value === 'object' ? doc.value : {};
+}
+/** Records that the evaluation email went to a rotator (re-reads first so other entries are kept). */
+export async function markEvalSentRemote(rotatorId: string, date: string): Promise<EvalSent> {
+  const next = markEvalSent(await loadEvalSent(), rotatorId, date);
+  check(await supabase.from('rot_docs').upsert({ collection: 'kv', id: 'ewm_eval_sent', data: { value: next }, is_public: false }));
+  return next;
 }
 
 // ---------- coordinator sign-in ----------
