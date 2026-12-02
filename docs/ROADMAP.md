@@ -34,6 +34,13 @@ Each port: move logic into `src/lib/` with unit tests â†’ build the component â†
 - [ ] Draft Schedule (build and approve; the largest and most rule-heavy)
 - [ ] Remove `public/legacy/`, the iframe and the storage bridge once nothing uses them
 
+## Then: UI design review from first principles
+
+Once all legacy code is ported, apply first-principles UI design rules across the app, going over each section one at a time.
+
+- [ ] Agree on the first-principles UI design rules the app should follow
+- [ ] Review and revise each section against them (preceptor page, then each planner panel)
+
 ## Later: improvements
 
 - [ ] **Preceptor sign-in** (e.g. Supabase magic link) so preceptors can only edit their own availability; then tighten `overrides` RLS
