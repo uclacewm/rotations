@@ -47,7 +47,7 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
   await expect(page.getByText(/Katie Hu · Santa Monica · WED PM → ✓ available/)).toBeVisible();
 });
 
-test('Draft Schedule builds a grid and saves a draft (React, no legacy frame)', async ({ page, isMobile }) => {
+test('Draft Schedule builds a grid and saves a draft', async ({ page, isMobile }) => {
   const state = defaultState();
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2099-02-20T10:00:00'));
@@ -60,5 +60,4 @@ test('Draft Schedule builds a grid and saves a draft (React, no legacy frame)', 
   await page.getByRole('button', { name: '💾 Save draft' }).click();
   await expect.poll(() => (state.rotDocs.approved_schedules?.['101-2099-03-02'] as { ms4Grid?: { date: string; am: string }[] })
     ?.ms4Grid?.find(r => r.date === '2099-03-04')?.am).toBe('__out__');
-  await expect(page.locator('iframe[title="Planner panels"]')).toHaveCount(0);
 });

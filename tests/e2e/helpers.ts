@@ -9,5 +9,4 @@ export async function openPanel(page: Page, isMobile: boolean, label: string) {
   if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label });
   else await page.getByRole('button', { name: label, exact: true }).click();
   await expect(page.locator('.topbar-title')).toHaveText(label);
-  await expect(page.locator('iframe[title="Planner panels"]')).toBeHidden();
 }

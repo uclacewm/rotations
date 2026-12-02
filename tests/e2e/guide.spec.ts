@@ -15,7 +15,6 @@ test('Rules & Guide is a React panel whose steps open other panels', async ({ pa
   await expect(page.getByRole('region', { name: 'How to Use This System' })).toBeVisible();
   await expect(page.getByText('Never 2 acupuncturists on the same day')).toBeVisible();
   // Rendered by React, not the legacy frame
-  await expect(page.locator('iframe[title="Planner panels"]')).toBeHidden();
 
   await page.getByRole('button', { name: 'Open Draft Schedule (step 3)' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('Draft Schedule');

@@ -1,15 +1,14 @@
 // Coordinator view of provider availability. Same data as the preceptor page;
 // one click cycles a half-day: off → available → preferred → off.
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { cycleSlot, hasDayEntry, orderedLocations, sortProviderEntries } from '../lib/availability';
 import { blockedLabel, DAY_LABELS, DAYS, HALVES, isBlocked, TEMPLATE_SOURCE } from '../lib/providers';
 import { useAvailability } from '../lib/useAvailability';
 
-export function ProviderGridPanel({ who, onSaved }: { who: string; onSaved?: () => void }) {
+export function ProviderGridPanel({ who }: { who: string }) {
   const av = useAvailability({ saveDelayMs: 600 });
   const [edit, setEdit] = useState(false);
 
-  useEffect(() => { if (av.saveState === 'saved') onSaved?.(); }, [av.saveState, onSaved]);
 
   return (
     <div className="panel-body">

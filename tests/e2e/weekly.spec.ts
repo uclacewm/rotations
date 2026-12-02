@@ -11,7 +11,6 @@ test('Weekly Email shows the week calendar and builds the preceptor email', asyn
   if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Weekly Email' });
   else await page.getByRole('button', { name: 'Weekly Email' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('Weekly Email');
-  await expect(page.locator('iframe[title="Planner panels"]')).toBeHidden();
 
   // All mock rotators are in the future, so the first week is shown
   const week = page.getByLabel('Week', { exact: true });

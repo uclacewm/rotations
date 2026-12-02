@@ -1,6 +1,5 @@
-// Coordinator planner. Sign-in and the shell are React; panels are either React
-// components or (until ported) the legacy planner panels in one embedded frame.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+// Coordinator planner: sign-in, the navigation shell and one React component per panel.
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import '../styles/planner.css';
@@ -16,25 +15,25 @@ import { PlanningPanel } from '../components/PlanningPanel';
 import { VisitingPanel } from '../components/VisitingPanel';
 import { DraftSchedulePanel } from '../components/DraftSchedulePanel';
 
-type PanelDef = { id: string; label: string; icon: string; sub: string; kind: 'react' | 'legacy' };
+type PanelDef = { id: string; label: string; icon: string; sub: string };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Planning', items: [
-    { id: 'planning', label: 'Planning', icon: '📝', sub: 'Upcoming tasks by week', kind: 'react' },
-    { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker', kind: 'react' },
+    { id: 'planning', label: 'Planning', icon: '📝', sub: 'Upcoming tasks by week' },
+    { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker' },
   ] },
   { section: 'Scheduling', items: [
-    { id: 'upload', label: 'Faculty Leave', icon: '🏖️', sub: 'Upload monthly leave calendar', kind: 'react' },
-    { id: 'rotators', label: 'Rotators', icon: '👤', sub: 'MS4s, Fellows, Residents & Cherng Scholars', kind: 'react' },
-    { id: 'schedule', label: 'Draft Schedule', icon: '📅', sub: 'Build and approve schedules', kind: 'react' },
-    { id: 'weekly', label: 'Weekly Email', icon: '✉️', sub: 'Draft for preceptors', kind: 'react' },
-    { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates', kind: 'react' },
+    { id: 'upload', label: 'Faculty Leave', icon: '🏖️', sub: 'Upload monthly leave calendar' },
+    { id: 'rotators', label: 'Rotators', icon: '👤', sub: 'MS4s, Fellows, Residents & Cherng Scholars' },
+    { id: 'schedule', label: 'Draft Schedule', icon: '📅', sub: 'Build and approve schedules' },
+    { id: 'weekly', label: 'Weekly Email', icon: '✉️', sub: 'Draft for preceptors' },
+    { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates' },
   ] },
   { section: 'Preceptors', items: [
-    { id: 'providers', label: 'Provider Availability', icon: '🏥', sub: 'Shared with the preceptor page', kind: 'react' },
-    { id: 'notes', label: 'Notes & Changes', icon: '🗒️', sub: 'Preceptor notes and recent availability edits', kind: 'react' },
+    { id: 'providers', label: 'Provider Availability', icon: '🏥', sub: 'Shared with the preceptor page' },
+    { id: 'notes', label: 'Notes & Changes', icon: '🗒️', sub: 'Preceptor notes and recent availability edits' },
   ] },
   { section: 'Reference', items: [
-    { id: 'rules', label: 'Rules & Guide', icon: '📋', sub: 'How to use this system', kind: 'react' },
+    { id: 'rules', label: 'Rules & Guide', icon: '📋', sub: 'How to use this system' },
   ] },
 ];
 const ALL = PANELS.flatMap(s => s.items);
@@ -102,41 +101,16 @@ function SignIn({ message, signOutFirst }: { message?: string; signOutFirst?: bo
   );
 }
 
-type LegacyWindow = Window & { showPanel?: (id: string) => void; rotReloadOverrides?: () => Promise<void> };
-
 function PlannerShell({ email }: { email: string }) {
   const [active, setActive] = useState(() => {
     const saved = (() => { try { return localStorage.getItem('rot-planner-panel'); } catch { return null; } })();
     return ALL.some(p => p.id === saved) ? saved! : 'planning';
   });
-  const [legacyReady, setLegacyReady] = useState(false);
-  const [legacyUsed, setLegacyUsed] = useState(false);
-  const frame = useRef<HTMLIFrameElement>(null);
   const panel = ALL.find(p => p.id === active)!;
 
   useEffect(() => {
     try { localStorage.setItem('rot-planner-panel', active); } catch { /* private mode */ }
-    if (panel.kind === 'legacy') setLegacyUsed(true);
-  }, [active, panel.kind]);
-
-  // Legacy frame tells us when its app has loaded
-  useEffect(() => {
-    const onMsg = (e: MessageEvent) => {
-      if (e.origin === location.origin && e.data === 'rot-legacy-ready') setLegacyReady(true);
-    };
-    window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
-  }, []);
-
-  useEffect(() => {
-    if (panel.kind !== 'legacy' || !legacyReady) return;
-    (frame.current?.contentWindow as LegacyWindow | null)?.showPanel?.(panel.id);
-  }, [panel, legacyReady]);
-
-  // When availability changes in the React grid, refresh the legacy panels' copy
-  const onAvailabilitySaved = useCallback(() => {
-    void (frame.current?.contentWindow as LegacyWindow | null)?.rotReloadOverrides?.();
-  }, []);
+  }, [active]);
 
   return (
     <div className="planner shell">
@@ -174,7 +148,7 @@ function PlannerShell({ email }: { email: string }) {
           </div>
         </header>
         <div className="content">
-          {panel.id === 'providers' && <ProviderGridPanel who={email} onSaved={onAvailabilitySaved} />}
+          {panel.id === 'providers' && <ProviderGridPanel who={email} />}
           {panel.id === 'notes' && <NotesPanel />}
           {panel.id === 'planning' && <PlanningPanel />}
           {panel.id === 'visiting' && <VisitingPanel />}
@@ -184,11 +158,6 @@ function PlannerShell({ email }: { email: string }) {
           {panel.id === 'weekly' && <WeeklyEmailPanel />}
           {panel.id === 'emails' && <RotatorEmailsPanel />}
           {panel.id === 'rules' && <RulesGuidePanel onOpen={setActive} panelLabel={id => ALL.find(p => p.id === id)?.label} />}
-          {legacyUsed && (
-            <iframe ref={frame} title="Planner panels" className="legacy-frame"
-              hidden={panel.kind !== 'legacy'}
-              src={`${import.meta.env.BASE_URL}legacy/planner.html?embed=1&panel=${encodeURIComponent(panel.kind === 'legacy' ? panel.id : 'planning')}`} />
-          )}
         </div>
       </div>
     </div>

@@ -11,7 +11,6 @@ async function openEmails(page: Page, isMobile: boolean) {
   if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Rotator Emails' });
   else await page.getByRole('button', { name: 'Rotator Emails' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('Rotator Emails');
-  await expect(page.locator('iframe[title="Planner panels"]')).toBeHidden();
   return state;
 }
 

@@ -5,10 +5,7 @@
   "type": "module",
   "engines": { "node": "^24.15.0 || >=26.0.0" },
   "scripts": {
-    "gen:legacy": "node scripts/gen-legacy-providers.mjs",
-    "predev": "npm run gen:legacy",
     "dev": "vite",
-    "prebuild": "npm run gen:legacy",
     "build": "tsc -p tsconfig.json && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json",
