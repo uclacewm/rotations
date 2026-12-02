@@ -1,0 +1,31 @@
+/* Faculty Leave panel (src/components/FacultyLeavePanel.tsx). Uses the .planner tokens. */
+.planner .leave { display: flex; flex-direction: column; gap: 16px; max-width: 900px; }
+.planner .leave .card-body { display: flex; flex-direction: column; gap: 12px; }
+.planner .drop-zone { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 16px; border: 2px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); text-align: center; cursor: pointer; }
+.planner .drop-zone:hover, .planner .drop-zone.over { border-color: var(--accent); background: var(--accent-light); }
+.planner .drop-zone:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.planner .drop-zone input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.planner .drop-icon { font-size: 22px; }
+.planner .drop-label { font-weight: 600; font-size: 13px; }
+.planner .drop-sub { font-size: 12px; color: var(--fg-3); }
+.planner .leave-status { font-size: 12.5px; padding: 7px 10px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--fg-2); }
+.planner .leave-status.ok { background: var(--ok-light); color: var(--ok); }
+.planner .leave-status.warn { background: var(--warn-light); color: var(--warn); }
+.planner details > summary { cursor: pointer; font-size: 12.5px; color: var(--fg-2); user-select: none; }
+.planner details[open] > summary { margin-bottom: 10px; }
+.planner .leave-fields { grid-template-columns: minmax(150px, 1.4fr) 1fr 1fr 110px auto; align-items: end; }
+.planner .leave-fields .btn { min-height: 34px; }
+.planner .leave-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.planner .leave-list li { display: grid; grid-template-columns: 150px 1fr auto auto; gap: 10px; align-items: center; padding: 5px 6px 5px 10px; background: var(--surface-2); border-radius: var(--radius-sm); font-size: 12.5px; }
+.planner .lv-date { color: var(--fg-2); }
+.planner .lv-name { font-weight: 600; }
+.planner .lv-half { font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 10px; background: var(--surface); color: var(--fg-2); border: 1px solid var(--border); }
+.planner .icon-btn { background: none; border: 0; padding: 2px 6px; border-radius: var(--radius-sm); color: var(--fg-3); font: inherit; cursor: pointer; }
+.planner .icon-btn:hover { background: var(--surface); color: var(--fg); }
+.planner .leave-past { margin-top: 6px; }
+
+@media (max-width: 760px) {
+  .planner .leave-fields { grid-template-columns: 1fr 1fr; }
+  .planner .leave-list li { grid-template-columns: 1fr auto auto; }
+  .planner .lv-date { grid-column: 1 / -1; font-size: 11.5px; }
+}

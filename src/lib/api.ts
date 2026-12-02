@@ -4,6 +4,7 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
 import type { CherngMap, Rotator, SchedEntry } from './rotators';
 import { markEvalSent, type EvalSent } from './rotatorEmails';
+import type { LeaveEntry } from './leave';
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://ujinmvuodyvgatzdnvjz.supabase.co';
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -104,6 +105,18 @@ export async function loadEvalSent(): Promise<EvalSent> {
 export async function markEvalSentRemote(rotatorId: string, date: string): Promise<EvalSent> {
   const next = markEvalSent(await loadEvalSent(), rotatorId, date);
   check(await supabase.from('rot_docs').upsert({ collection: 'kv', id: 'ewm_eval_sent', data: { value: next }, is_public: false }));
+  return next;
+}
+
+// ---------- faculty leave (rot_docs kv/ewm_faculty_leave, coordinators only) ----------
+export async function loadFacultyLeave(): Promise<LeaveEntry[]> {
+  const doc = await getDoc<{ value?: unknown }>('kv', 'ewm_faculty_leave');
+  return Array.isArray(doc?.value) ? (doc.value as LeaveEntry[]).filter(e => e && e.name && e.date) : [];
+}
+/** Applies a change to the latest saved list (re-read first so other edits are kept). */
+export async function updateFacultyLeave(change: (list: LeaveEntry[]) => LeaveEntry[]): Promise<LeaveEntry[]> {
+  const next = change(await loadFacultyLeave());
+  check(await supabase.from('rot_docs').upsert({ collection: 'kv', id: 'ewm_faculty_leave', data: { value: next }, is_public: false }));
   return next;
 }
 
