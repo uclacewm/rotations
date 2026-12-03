@@ -13,6 +13,7 @@ export function useAvailability(opts: { saveDelayMs?: number } = {}) {
   const saveDelayMs = opts.saveDelayMs ?? 900;
   const [overrides, setOverrides] = useState<OverrideMap>({});
   const [custom, setCustom] = useState<CustomProvider[]>([]);
+  const [confirmations, setConfirmations] = useState<Record<string, number>>({});
   const [pending, setPending] = useState<PendingMap>({});
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -26,8 +27,12 @@ export function useAvailability(opts: { saveDelayMs?: number } = {}) {
   const reload = useCallback(async () => {
     setLoading(true);
     try {
+      // Confirmations are extra information: if they can't load (e.g. before the
+      // migration is applied), the page still works without them.
+      const conf = api.loadConfirmations().catch(() => ({}));
       const [ov, cp] = await Promise.all([api.loadOverrides(), api.loadCustomProviders()]);
       setOverrides(ov); setCustom(cp); setLoadError(null);
+      setConfirmations(await conf);
     } catch (e) {
       setLoadError((e as Error).message);
     } finally {
@@ -71,5 +76,15 @@ export function useAvailability(opts: { saveDelayMs?: number } = {}) {
 
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
-  return { index, overrides, pending, loading, loadError, saveState, slot, setSlot, flush, reload };
+  /** Save any pending edits, then stamp "my availability is still correct". Throws on failure. */
+  const confirm = useCallback(async (name: string) => {
+    if (timer.current) clearTimeout(timer.current);
+    await flush();
+    if (Object.keys(pendingRef.current).length) throw new Error('Edits not saved');
+    const at = Date.now();
+    await api.confirmAvailability(name, at);
+    setConfirmations(c => ({ ...c, [name]: at }));
+  }, [flush]);
+
+  return { index, overrides, confirmations, pending, loading, loadError, saveState, slot, setSlot, flush, reload, confirm };
 }

@@ -38,6 +38,17 @@ export async function recentOverrides(limit = 50): Promise<OverrideRow[]> {
     .order('updated_at', { ascending: false }).limit(limit)) as OverrideRow[];
 }
 
+// ---------- preceptor "still correct" stamps ----------
+/** name → confirmed_at (ms). */
+export async function loadConfirmations(): Promise<Record<string, number>> {
+  const rows = check(await supabase.from('rot_preceptor_confirmations').select('name,confirmed_at')) as { name: string; confirmed_at: number }[];
+  return Object.fromEntries((rows ?? []).map(r => [r.name, Number(r.confirmed_at)]));
+}
+
+export async function confirmAvailability(name: string, at: number = Date.now()): Promise<void> {
+  check(await supabase.from('rot_preceptor_confirmations').upsert({ name, confirmed_at: at }));
+}
+
 // ---------- preceptor notes ----------
 export interface Note { id: number; name: string; note: string; submitted_at: number }
 

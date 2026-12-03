@@ -120,6 +120,8 @@
 .planner .grid-table td, .planner .grid-table th.prov { padding: 6px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; text-align: left; }
 .planner .grid-table th.prov { font-weight: 600; white-space: nowrap; }
 .planner .grid-table .cred { font-weight: 400; color: var(--fg-3); font-size: 11px; }
+.planner .grid-table .checked { display: block; font-weight: 400; color: var(--fg-3); font-size: 10.5px; }
+.planner .grid-table .checked.stale { color: var(--warn); }
 .planner .loc-row th { text-align: left; padding: 8px 10px; background: var(--accent-light); color: var(--accent); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
 .planner .blocked { color: #BE123C; font-weight: 600; font-size: 12px; }
 .planner .dash { color: var(--fg-3); }

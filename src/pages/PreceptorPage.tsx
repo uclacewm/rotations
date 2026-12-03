@@ -1,160 +1,149 @@
-// Preceptor availability page (was uclacewm.github.io/rotations). No sign-in:
-// a preceptor picks their name, toggles AM/PM slots, and can leave a note.
+// Preceptor availability page. No sign-in: a preceptor picks their name (remembered
+// on this device), sees only their own week across all their sites, taps half-days
+// to cycle off → available → preferred, confirms it's still correct, and can leave
+// a note. The coordinator sees everyone in the planner (Provider Availability,
+// Notes & Changes); this page deliberately shows no one else's availability.
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../styles/preceptor.css';
 import { PROVIDER_NOTES } from '../data/providerNotes';
 import * as api from '../lib/api';
-import {
-  allProviderNames, hasDayEntry, lastUpdatedAt, orderedLocations, sortProviderEntries,
-  timeAgo, toggleAvail, togglePref,
-} from '../lib/availability';
-import { blockedLabel, DAY_LABELS, DAYS, HALVES, isBlocked, LOCATION_STYLES } from '../lib/providers';
+import { allProviderNames, cycleSlot, lastCheckedAt, locationsFor, notesFor, timeAgo, type SlotValue } from '../lib/availability';
+import { blockedLabel, DAY_LABELS, DAYS, HALVES, isBlocked, type Day, type Half } from '../lib/providers';
 import { useAvailability } from '../lib/useAvailability';
 import { Toast, useToast } from '../components/Toast';
 
+const ME_KEY = 'cewm-preceptor-name';
+const readMe = () => { try { return localStorage.getItem(ME_KEY) ?? ''; } catch { return ''; } };
+const writeMe = (v: string) => { try { if (v) localStorage.setItem(ME_KEY, v); else localStorage.removeItem(ME_KEY); } catch { /* private mode */ } };
+
+const stateText = (v: SlotValue) => (v.avail ? (v.pref ? 'preferred' : 'available') : 'off');
+
 export default function PreceptorPage() {
   const av = useAvailability();
-  const [me, setMe] = useState('');
   const toast = useToast();
+  const [me, setMeState] = useState(readMe);
   const names = useMemo(() => allProviderNames(av.index), [av.index]);
+  const setMe = (v: string) => { setMeState(v); writeMe(v); };
+
+  // A remembered name that's no longer on the list (renamed/removed) falls back to the picker.
+  const known = !av.loading && names.includes(me);
 
   useEffect(() => {
-    if (av.saveState === 'saved') toast.show('✓ Saved for everyone', 'success');
+    // Successful saves show quietly in the card; only failures get a toast.
     if (av.saveState === 'error') toast.show('Could not save — check connection', 'error');
   }, [av.saveState]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (!me) return;
-    document.querySelector(`[data-name="${CSS.escape(me)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, [me]);
-
   return (
     <div className="preceptor">
-      <div className="page-header">
+      <header className="page-header">
         <h1><span className="title-dark">ROTATION PRECEPTOR</span> <span className="title-light">AVAILABILITY</span></h1>
-        <p>Select your name to update your availability. Changes save for everyone instantly.</p>
-      </div>
+        <p>When can you take a rotator? Set your usual week; changes reach the coordinator right away.</p>
+      </header>
 
-      <Legend />
+      <main className="pc-main">
+        {av.loadError && <div className="error-banner" role="alert">Could not load availability: {av.loadError}</div>}
 
-      <div className="selector-bar">
-        <label htmlFor="nameSelect">I am:</label>
-        <select id="nameSelect" value={me} onChange={e => setMe(e.target.value)}>
-          <option value="">— Select your name —</option>
-          {names.map(n => <option key={n} value={n}>{n}</option>)}
-        </select>
-        {me && <div className="editing-pill visible"><div className="dot" /><span>{me}</span></div>}
-      </div>
-
-      {me && <NoteBox name={me} onDone={ok => toast.show(ok ? '✓ Note submitted!' : 'Could not save note — check connection', ok ? 'success' : 'error')} />}
-
-      {av.loadError && <div className="error-banner visible">Could not load data from Supabase: {av.loadError}</div>}
-
-      <div className="grid-wrap">
-        {av.loading ? <div className="loading-state">Loading availability…</div> : orderedLocations(av.index).map(loc => {
-          const st = LOCATION_STYLES[loc] ?? { bg: '#374151', text: '#fff' };
-          return (
-            <section className="loc-section" key={loc} aria-label={loc}>
-              <div className="loc-header" style={{ background: st.bg }}>
-                <div className="loc-title" style={{ color: st.text }}>{loc}</div>
-                {DAYS.map(d => <div key={d} className="day-col-header" style={{ color: st.text }}>{DAY_LABELS[d]}</div>)}
-              </div>
-              <div className="provider-rows">
-                {sortProviderEntries(Object.entries(av.index[loc])).map(([name, info]) => {
-                  const isMe = name === me;
-                  const ts = lastUpdatedAt(av.overrides, name);
-                  return (
-                    <div key={name} className={'provider-row' + (isMe ? ' is-me' : '')} data-name={name}>
-                      <div className="provider-name">
-                        <span className="prov-name-line">{name}</span>
-                        <span className="prov-cred">{info.cred}
-                          {info.tier === 'fellow' && <span className="prov-tier-badge tier-fellow">Fellow</span>}
-                          {info.tier === 'lac' && <span className="prov-tier-badge tier-lac">Acupuncturist</span>}
-                        </span>
-                        {ts > 0 && <span className="last-updated">Updated {timeAgo(ts)}</span>}
-                      </div>
-                      {isBlocked(name) ? (
-                        <div className="day-cell blocked-cell" style={{ gridColumn: 'span 5' }}>
-                          <div className="blocked-pill">⚠ DO NOT SCHEDULE — {blockedLabel(name)}</div>
-                        </div>
-                      ) : DAYS.map(day => {
-                        if (isMe) return (
-                          <div key={day} className="day-cell" style={{ flexDirection: 'column', gap: 4 }}>
-                            {HALVES.map(half => {
-                              const v = av.slot(name, loc, day, half);
-                              const cls = ['slot-btn', v.avail ? (v.pref ? 'pref-on' : 'on') : ''].filter(Boolean).join(' ');
-                              return (
-                                <span key={half} style={{ display: 'contents' }}>
-                                  <button className={cls} aria-pressed={v.avail}
-                                    aria-label={`${DAY_LABELS[day]} ${half.toUpperCase()} at ${loc}`}
-                                    onClick={() => av.setSlot(name, loc, day, half, toggleAvail(v), name)}>
-                                    {half.toUpperCase()}
-                                  </button>
-                                  {v.avail && (
-                                    <button type="button" className="pref-toggle" style={{ background: 'none', border: 0 }}
-                                      onClick={() => av.setSlot(name, loc, day, half, togglePref(v), name)}>
-                                      {v.pref ? '★ preferred' : '☆ set preferred'}
-                                    </button>
-                                  )}
-                                </span>
-                              );
-                            })}
-                          </div>
-                        );
-                        if (!hasDayEntry(av.index, av.overrides, name, loc, day)) {
-                          return <div key={day} className="day-cell"><span className="no-avail">—</span></div>;
-                        }
-                        return (
-                          <div key={day} className="day-cell">
-                            {HALVES.map(half => {
-                              const v = av.slot(name, loc, day, half);
-                              return v.avail ? <span key={half} className={'avail-slot' + (v.pref ? ' pref' : '')}>{half.toUpperCase()}</span> : null;
-                            })}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          );
-        })}
-      </div>
-
-      <div className="notes-section">
-        <div className="notes-header">Provider Notes &amp; Constraints</div>
-        <div className="notes-body">
-          {PROVIDER_NOTES.map(g => (
-            <div key={g.loc}>
-              <div className="notes-loc-title">{g.loc}</div>
-              {g.items.map(i => <div key={i} className="notes-item">{i}</div>)}
-            </div>
-          ))}
+        <div className="pc-picker">
+          <label htmlFor="nameSelect">I am:</label>
+          <select id="nameSelect" value={known ? me : ''} onChange={e => setMe(e.target.value)} disabled={av.loading}>
+            <option value="">{av.loading ? 'Loading…' : '— Select your name —'}</option>
+            {names.map(n => <option key={n} value={n}>{n}</option>)}
+          </select>
         </div>
-      </div>
+
+        {known ? (
+          <>
+            <MyWeek name={me} av={av} onConfirm={ok => toast.show(ok ? '✓ Thanks — marked as up to date' : 'Could not save — check connection', ok ? 'success' : 'error')} />
+            <NoteBox name={me} onDone={ok => toast.show(ok ? '✓ Note sent to the coordinator' : 'Could not send note — check connection', ok ? 'success' : 'error')} />
+          </>
+        ) : !av.loading && (
+          <p className="pc-hint">Pick your name to see and update your week.</p>
+        )}
+      </main>
 
       <Link to="/planner" className="coord-link">🔐 Coordinator</Link>
-      {av.saveState === 'saving' && <div className="save-banner visible">💾 Saving…</div>}
       <Toast {...toast.state} />
     </div>
   );
 }
 
-function Legend() {
-  const sw = (bg: string, bd: string, c: string, t: string) =>
-    <div className="legend-swatch" style={{ background: bg, borderColor: bd, color: c }}>{t}</div>;
+type Av = ReturnType<typeof useAvailability>;
+
+function MyWeek({ name, av, onConfirm }: { name: string; av: Av; onConfirm: (ok: boolean) => void }) {
+  const locs = locationsFor(av.index, name);
+  const info = locs.length ? av.index[locs[0]][name] : undefined;
+  const notes = notesFor(PROVIDER_NOTES, name, locs);
+  const checked = lastCheckedAt(av.overrides, av.confirmations, name);
+  const [busy, setBusy] = useState(false);
+
+  async function confirm() {
+    setBusy(true);
+    try { await av.confirm(name); onConfirm(true); } catch { onConfirm(false); } finally { setBusy(false); }
+  }
+
   return (
-    <div className="legend">
-      <span style={{ fontSize: 11, fontWeight: 600, marginRight: 4 }}>Legend:</span>
-      <div className="legend-item">{sw('#DCFCE7', '#86EFAC', '#15803D', 'AM')} Available</div>
-      <div className="legend-item">{sw('#FEF9C3', '#FDE047', '#854D0E', 'AM')} Preferred</div>
-      <div className="legend-item">{sw('#fff', '#d1d5db', '#9ca3af', 'AM')} Not available</div>
-      <div className="legend-item">{sw('#FFF1F2', '#FECDD3', '#BE123C', '⚠')} Blocked</div>
-      <div className="legend-item">{sw('#FEF3C7', '#FCD34D', '#92400E', 'F')} Fellow</div>
-      <div className="legend-item">{sw('#F3E8FF', '#D8B4FE', '#6B21A8', 'Ac')} Acupuncturist</div>
-    </div>
+    <section className="pc-card" aria-label="My week">
+      <div className="pc-card-head">
+        <div>
+          <div className="pc-name">{name}</div>
+          <div className="pc-meta">
+            {info?.cred}
+            {info?.tier === 'fellow' && <span className="pc-badge">Fellow</span>}
+            {locs.length > 0 && <> · {locs.join(' · ')}</>}
+          </div>
+        </div>
+        <span className={'pc-save ' + av.saveState} role="status">
+          {av.saveState === 'error' ? 'Could not save' : av.saveState === 'saving' || Object.keys(av.pending).length ? 'Saving…' : av.saveState === 'saved' ? '✓ Saved' : ''}
+        </span>
+      </div>
+
+      {isBlocked(name) && (
+        <div className="pc-blocked">⚠ The coordinator currently has you as <b>do not schedule</b> — {blockedLabel(name)}.</div>
+      )}
+
+      {notes.length > 0 && (
+        <ul className="pc-notes" aria-label="What the coordinator has on file">
+          {notes.map((n, i) => <li key={i}>{locs.length > 1 && <span className="pc-note-loc">{n.loc}: </span>}{n.text}</li>)}
+        </ul>
+      )}
+
+      <p className="pc-howto">Tap a half-day to change it: <span className="pc-key off">Off</span> → <span className="pc-key on">Available</span> → <span className="pc-key pref">★ Preferred</span></p>
+
+      {locs.map(loc => (
+        <div className="pc-site" key={loc}>
+          {locs.length > 1 && <h2 className="pc-site-title">{loc}</h2>}
+          <div className="pc-grid" role="group" aria-label={loc}>
+            <div className="pc-grid-head" aria-hidden><span /><span>AM</span><span>PM</span></div>
+            {DAYS.map(day => (
+              <div className="pc-row" key={day}>
+                <span className="pc-day">{DAY_LABELS[day]}</span>
+                {HALVES.map(half => <SlotButton key={half} av={av} name={name} loc={loc} day={day} half={half} />)}
+              </div>
+            ))}
+          </div>
+        </div>
+      ))}
+
+      <div className="pc-confirm">
+        <button className="pc-confirm-btn" onClick={confirm} disabled={busy}>
+          {busy ? 'Saving…' : '✓ My availability is correct'}
+        </button>
+        <span className="pc-checked">{checked ? `Last checked ${timeAgo(checked)}` : 'Not checked yet'}</span>
+      </div>
+    </section>
+  );
+}
+
+function SlotButton({ av, name, loc, day, half }: { av: Av; name: string; loc: string; day: Day; half: Half }) {
+  const v = av.slot(name, loc, day, half);
+  const st = stateText(v);
+  return (
+    <button type="button" className={'pc-slot ' + (v.avail ? (v.pref ? 'pref' : 'on') : 'off')}
+      aria-label={`${DAY_LABELS[day]} ${half.toUpperCase()} at ${loc}: ${st}`}
+      onClick={() => av.setSlot(name, loc, day, half, cycleSlot(v), name)}>
+      {v.avail ? (v.pref ? '★ Preferred' : 'Available') : 'Off'}
+    </button>
   );
 }
 
@@ -169,17 +158,16 @@ function NoteBox({ name, onDone }: { name: string; onDone: (ok: boolean) => void
     finally { setBusy(false); }
   }
   return (
-    <div className="provider-note-box visible">
-      <div className="note-box-header">📝 Leave a Note <span>— {name}</span></div>
-      <div className="note-box-body">
-        <textarea aria-label="Note for the coordinator" value={text} onChange={e => setText(e.target.value)}
-          placeholder="Any scheduling notes or constraints for the coordinator…" />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
-          <button className="btn-submit-note" disabled={!text.trim() || busy} onClick={submit}>
-            {busy ? 'Saving…' : 'Submit Note'}
-          </button>
-        </div>
+    <section className="pc-card pc-notebox" aria-label="Note for the coordinator">
+      <h2 className="pc-card-title">Anything else?</h2>
+      <p className="pc-sub">Time off, a new limit, “max 2 sessions a month” — the coordinator will see it.</p>
+      <textarea aria-label="Note for the coordinator" value={text} onChange={e => setText(e.target.value)}
+        placeholder="e.g. Out Dec 21 – Jan 2" />
+      <div className="pc-note-actions">
+        <button className="btn-submit-note" disabled={!text.trim() || busy} onClick={submit}>
+          {busy ? 'Sending…' : 'Send note'}
+        </button>
       </div>
-    </div>
+    </section>
   );
 }

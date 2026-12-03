@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  allProviderNames, buildProviderIndex, cycleSlot, describeChange, getSlot, hasDayEntry, lastUpdatedAt,
-  orderedLocations, providersForHalfDay, sortProviderEntries, timeAgo, toggleAvail, togglePref,
+  allProviderNames, buildProviderIndex, cycleSlot, describeChange, getSlot, hasDayEntry, lastCheckedAt, lastUpdatedAt,
+  locationsFor, notesFor, orderedLocations, providersForHalfDay, sortProviderEntries, timeAgo, toggleAvail, togglePref,
   type OverrideMap,
 } from '../../src/lib/availability';
 import { overrideKey, type Schedule } from '../../src/lib/providers';
@@ -135,5 +135,39 @@ describe('ordering and display helpers', () => {
     expect(describeChange(row('Alan Chu', 'Santa Monica', 'fri', 'pm', true, true))).toEqual({
       who: 'Alan Chu', what: 'Alan Chu · Santa Monica · FRI PM → ★ preferred',
     });
+  });
+});
+
+describe('preceptor page helpers', () => {
+  it('lastCheckedAt takes the newer of the last edit and the "still correct" stamp', () => {
+    const ov: OverrideMap = { 'A||X|mon|am': { key: 'A||X|mon|am', avail: true, pref: false, updated_at: 100 } };
+    expect(lastCheckedAt(ov, {}, 'A')).toBe(100);
+    expect(lastCheckedAt(ov, { A: 250 }, 'A')).toBe(250);
+    expect(lastCheckedAt(ov, { A: 50 }, 'A')).toBe(100);
+    expect(lastCheckedAt({}, {}, 'B')).toBe(0);
+  });
+
+  it('locationsFor lists every site a provider works at, in page order', () => {
+    const idx = buildProviderIndex({
+      mon: [
+        { name: 'Pat', cred: 'MD', tier: 'md', loc: 'CSC Health', avail: { am: true, pm: false }, pref: { am: false, pm: false } },
+        { name: 'Pat', cred: 'MD', tier: 'md', loc: 'Santa Monica', avail: { am: true, pm: false }, pref: { am: false, pm: false } },
+      ], tue: [], wed: [], thu: [], fri: [],
+    });
+    expect(locationsFor(idx, 'Pat')).toEqual(['Santa Monica', 'CSC Health']);
+    expect(locationsFor(idx, 'Nobody')).toEqual([]);
+  });
+
+  it('notesFor picks the provider\'s own notes and site-wide notes for their sites', () => {
+    const notes = [
+      { loc: 'Site A', items: ['Pat Doe, MD — Fri AM only', 'Sam Roe, DO — blocked'] },
+      { loc: 'Site B', items: ['Reservation required'] },
+      { loc: 'Site C', items: ['Parking validation at front desk'] },
+    ];
+    expect(notesFor(notes, 'Pat Doe', ['Site A', 'Site B'])).toEqual([
+      { loc: 'Site A', text: 'Fri AM only' },
+      { loc: 'Site B', text: 'Reservation required' },
+    ]);
+    expect(notesFor(notes, 'Sam Roe', ['Site A'])).toEqual([{ loc: 'Site A', text: 'blocked' }]);
   });
 });

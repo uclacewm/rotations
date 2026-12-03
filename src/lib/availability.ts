@@ -149,6 +149,34 @@ export function lastUpdatedAt(overrides: OverrideMap, name: string): number {
   return max;
 }
 
+/** When a preceptor last looked at their availability: newest "still correct" stamp or edit. */
+export function lastCheckedAt(overrides: OverrideMap, confirmations: Record<string, number>, name: string): number {
+  return Math.max(lastUpdatedAt(overrides, name), confirmations[name] ?? 0);
+}
+
+/** Locations a provider works at, in page order. */
+export function locationsFor(idx: ProviderIndex, name: string): string[] {
+  return orderedLocations(idx).filter(l => idx[l]?.[name]);
+}
+
+/**
+ * Notes that apply to one provider: items that start with their name, plus
+ * site-wide items (no name) for the sites they work at.
+ */
+export function notesFor(
+  notes: { loc: string; items: string[] }[], name: string, locs: string[],
+): { loc: string; text: string }[] {
+  const out: { loc: string; text: string }[] = [];
+  for (const g of notes) {
+    for (const item of g.items) {
+      const m = /^([^,—]+),[^—]*—\s*(.*)$/.exec(item);
+      if (m) { if (m[1].trim() === name) out.push({ loc: g.loc, text: m[2] }); }
+      else if (locs.includes(g.loc)) out.push({ loc: g.loc, text: item });
+    }
+  }
+  return out;
+}
+
 export function timeAgo(ts: number | null | undefined, now: number = Date.now()): string {
   if (!ts) return '';
   const d = now - ts;

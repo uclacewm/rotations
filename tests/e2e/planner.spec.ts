@@ -34,6 +34,8 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
   };
 
   await go('Provider Availability');
+  // When each preceptor last edited or confirmed (Mary Fok confirmed 2 days ago in the mock)
+  await expect(page.getByRole('rowheader', { name: /Mary Fok/ }).first()).toContainText('checked 2d ago');
   await page.getByRole('button', { name: 'Edit grid' }).click();
   const cell = page.getByRole('button', { name: 'Katie Hu Santa Monica Wednesday PM: off' });
   await cell.click();

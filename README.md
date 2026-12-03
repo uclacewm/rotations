@@ -6,7 +6,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together and [d
 
 | Page | URL (after deploy) | Who | Sign-in |
 |---|---|---|---|
-| Preceptor availability | `https://uclacewm.github.io/rotations/` | Preceptors set their weekly AM/PM availability and leave notes | None (pick your name) |
+| Preceptor availability | `https://uclacewm.github.io/rotations/` | Preceptors pick their name, set their own weekly AM/PM availability, confirm it is current, and leave notes | None (pick your name) |
 | Rotation planner | `https://uclacewm.github.io/rotations/#/planner` | Rotation coordinator | Supabase email + password; the account must be in `rot_coordinators` |
 
 ## Hosting: no server needed
@@ -37,6 +37,7 @@ To add a panel: put its logic in `src/lib/` with unit tests, build the component
 | Provider base template (days, half-days, locations, preferred slots, do-not-schedule dates) | `src/data/providers.json`, one copy. |
 | Availability edits (preceptors and coordinator) | Supabase `overrides`, key `Name\|\|Location\|day\|am` |
 | Preceptor notes | Supabase `notes` |
+| "My availability is correct" stamps | Supabase `rot_preceptor_confirmations` (name → confirmed_at) |
 | Coordinator-added providers | Supabase `rot_docs` → `kv/ewm_custom_providers` (public) |
 | Rotators, approved schedules, tasks, faculty leave, eval-sent dates | Supabase `rot_docs` (coordinators only) |
 | Master rotator list, Cherng map, draft schedules | Supabase `rot_docs` → `private/seed`. **Never in the repo**: GitHub Pages files are public. |

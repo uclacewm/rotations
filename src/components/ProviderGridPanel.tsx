@@ -1,7 +1,7 @@
 // Coordinator view of provider availability. Same data as the preceptor page;
 // one click cycles a half-day: off → available → preferred → off.
 import { useState } from 'react';
-import { cycleSlot, hasDayEntry, orderedLocations, sortProviderEntries } from '../lib/availability';
+import { cycleSlot, hasDayEntry, lastCheckedAt, orderedLocations, sortProviderEntries, timeAgo } from '../lib/availability';
 import { blockedLabel, DAY_LABELS, DAYS, HALVES, isBlocked, TEMPLATE_SOURCE } from '../lib/providers';
 import { useAvailability } from '../lib/useAvailability';
 
@@ -18,7 +18,7 @@ export function ProviderGridPanel({ who }: { who: string }) {
           <div>
             <div className="card-title">Provider Availability</div>
             <div className="card-sub">
-              {edit ? 'Click a half-day to cycle: off → available → ★ preferred → off' : `Base template: ${TEMPLATE_SOURCE} · plus preceptors' own edits`}
+              {edit ? 'Click a half-day to cycle: off → available → ★ preferred → off' : `Base template: ${TEMPLATE_SOURCE} · plus preceptors' own edits · "checked" = last time the preceptor edited or confirmed`}
             </div>
           </div>
           <div className="card-head-actions">
@@ -42,6 +42,7 @@ export function ProviderGridPanel({ who }: { who: string }) {
                     <tr key={name}>
                       <th scope="row" className="prov">
                         {name} <span className="cred">{info.cred}{info.tier === 'fellow' ? ' · Fellow' : info.tier === 'lac' && !/LAc/i.test(info.cred) ? ' · Acupuncturist' : ''}</span>
+                        <CheckedLine ts={lastCheckedAt(av.overrides, av.confirmations, name)} />
                       </th>
                       {isBlocked(name) ? (
                         <td colSpan={5} className="blocked">⚠ Do not schedule — {blockedLabel(name)}</td>
@@ -72,6 +73,13 @@ export function ProviderGridPanel({ who }: { who: string }) {
       </div>
     </div>
   );
+}
+
+const STALE_MS = 90 * 86_400_000;
+/** When the preceptor last edited or confirmed their availability on the preceptor page. */
+function CheckedLine({ ts }: { ts: number }) {
+  const stale = !ts || Date.now() - ts > STALE_MS;
+  return <span className={'checked' + (stale ? ' stale' : '')}>{ts ? `checked ${timeAgo(ts)}` : 'never checked'}</span>;
 }
 
 function SaveStatus({ state }: { state: string }) {
