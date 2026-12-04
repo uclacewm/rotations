@@ -3,6 +3,7 @@ import type { Page, Route } from '@playwright/test';
 export interface MockState {
   overrides: { key: string; avail: boolean; pref: boolean; updated_by: string | null; updated_at: number }[];
   notes: { id: number; name: string; note: string; submitted_at: number }[];
+  confirmations: { name: string; confirmed_at: number }[];
   customProviders: { name: string; cred: string; tier: string; locs: string[] }[];
   /** Other rot_docs rows by collection → id → data. Made-up people only. */
   rotDocs: Record<string, Record<string, unknown>>;
@@ -15,6 +16,7 @@ export function defaultState(): MockState {
   return {
     overrides: [{ key: 'Alan Chu||Santa Monica|mon|pm', avail: false, pref: false, updated_by: 'Alan Chu', updated_at: Date.now() - 3_600_000 }],
     notes: [{ id: 1, name: 'Mary Fok', note: 'Out the week of 12/21', submitted_at: Date.now() - 86_400_000 }],
+    confirmations: [{ name: 'Mary Fok', confirmed_at: Date.now() - 2 * 86_400_000 }],
     customProviders: [{ name: 'Nova Newdoc', cred: 'DO', tier: 'md', locs: ['Torrance'] }],
     rotDocs: {
       private: { seed: { seed_rotators: [
@@ -73,6 +75,14 @@ export async function mockSupabase(page: Page, state: MockState = defaultState()
         return route.fulfill({ status: 201, body: '' });
       }
       return json(route, [...state.overrides].sort((a, b) => b.updated_at - a.updated_at));
+    }
+    if (table === 'rot_preceptor_confirmations') {
+      if (method === 'POST') {
+        const rows = ([] as MockState['confirmations']).concat(req.postDataJSON());
+        rows.forEach(r => { state.confirmations = state.confirmations.filter(c => c.name !== r.name).concat(r); });
+        return route.fulfill({ status: 201, body: '' });
+      }
+      return json(route, state.confirmations);
     }
     if (table === 'notes') {
       if (method === 'POST') { state.notes.unshift(req.postDataJSON()); return route.fulfill({ status: 201, body: '' }); }
