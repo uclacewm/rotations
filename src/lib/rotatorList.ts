@@ -1,9 +1,12 @@
 // Rotators panel: list labels, month calendar and the add/edit form. Pure functions;
 // ported from public/legacy/js/planner-app.js (renderRotators, renderCalendar, addRotator, saveEditModal).
-import { SEED_EDITABLE, TYPE_LABELS, type ISODate, type Rotator } from './rotators';
+import { SCHEDULE } from './providers';
+import { SEED_EDITABLE, TYPE_LABELS, type ISODate, type Preassigned, type Rotator } from './rotators';
 
 export interface BlockedDate { date: ISODate; session: '' | 'AM' | 'PM' }
 export interface SessionDate { date: ISODate; session: '' | 'AM' | 'PM' }
+/** One Cherng scholar session with its pre-assigned provider(s). */
+export interface PreassignRow { date: ISODate; am: string; pm: string }
 
 /** Types offered in the add/edit form ('fellow' and 'external' still appear in older data). */
 export const TYPE_OPTIONS: { value: string; label: string }[] = [
@@ -98,6 +101,13 @@ export const CAL_FILTERS: { id: CalFilter; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'ms4', label: 'Medical Students' }, { id: 'resident', label: 'Residents' },
   { id: 'fellow', label: 'Fellows' }, { id: 'cherng', label: 'Cherng Scholars' }, { id: 'visiting', label: 'Visiting' },
 ];
+/** Search box: every word must appear in the name, email, program, type or notes. */
+export function matchesSearch(r: Rotator, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [r.name, r.email, programLabel(r), typeLabel(r.type), r.specialty, r.affil, r.notes].filter(Boolean).join(' ').toLowerCase();
+  return words.every(w => hay.includes(w));
+}
 export const matchesFilter = (r: Rotator, f: CalFilter) => f === 'all' || typeKey(r.type) === f;
 
 /** "Jane S." style label for calendar pills: first name + last initial. */
@@ -154,11 +164,13 @@ export interface RotatorForm {
   degree: string; trainingYear: string; specialty: string; affil: string;
   sessions: SessionDate[]; blocked: BlockedDate[];
   coordName: string; coordEmail: string; gmeStatus: string; notes: string;
+  /** Cherng scholars only: pre-assigned providers by date. */
+  preassigned: PreassignRow[];
 }
 
 export const EMPTY_FORM: RotatorForm = {
   name: '', type: 'ms4', start: '', end: '', email: '', degree: '', trainingYear: '', specialty: '', affil: '',
-  sessions: [], blocked: [], coordName: '', coordEmail: '', gmeStatus: '', notes: '',
+  sessions: [], blocked: [], coordName: '', coordEmail: '', gmeStatus: '', notes: '', preassigned: [],
 };
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -171,7 +183,7 @@ export function formFromRotator(r: Rotator): RotatorForm {
     name: r.name, type: r.type || 'ms4', start: r.start || '', end: r.end || '', email: str(r.email),
     degree: r.degree || '', trainingYear: r.trainingYear || '', specialty: r.specialty || '', affil: r.affil || '',
     sessions, blocked: blockedDates(r), coordName: str(r.coordName), coordEmail: str(r.coordEmail),
-    gmeStatus: str(r.gmeStatus), notes: str(r.notes),
+    gmeStatus: str(r.gmeStatus), notes: str(r.notes), preassigned: preassignRows(r),
   };
 }
 
@@ -180,8 +192,30 @@ export function formErrors(f: RotatorForm): string[] {
   if (!f.name.trim()) errs.push('Enter a name.');
   if (!f.start || !f.end) errs.push('Enter a start and end date.');
   else if (f.end < f.start) errs.push('The end date is before the start date.');
+  // The evaluation goes out by email to everyone except MS4 (they use MyCourses).
+  if (f.type !== 'ms4' && !f.email.trim()) errs.push('Enter an email (needed for the evaluation).');
+  else if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errs.push('Enter a valid email.');
+  if (f.type === 'cherng' && f.preassigned.some(p => !p.am.trim() && !p.pm.trim())) errs.push('Each pre-assigned date needs an AM or PM provider.');
   return errs;
 }
+
+/** A rotator's pre-assignments as form rows, sorted by date. */
+export function preassignRows(r: Rotator): PreassignRow[] {
+  const pre = (r.preassigned as Record<ISODate, Preassigned> | undefined) ?? {};
+  return Object.entries(pre).filter(([, v]) => v && (v.am || v.pm))
+    .map(([date, v]) => ({ date, am: v.am || '', pm: v.pm || '' }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Adds or replaces the row for a date (one row per date, kept sorted). */
+export function setPreassign(list: PreassignRow[], row: PreassignRow): PreassignRow[] {
+  if (!row.date || (!row.am.trim() && !row.pm.trim())) return list;
+  return [...list.filter(x => x.date !== row.date), { date: row.date, am: row.am.trim(), pm: row.pm.trim() }]
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Provider names from the template, for pick lists. */
+export const PROVIDER_NAMES: string[] = [...new Set(Object.values(SCHEDULE).flat().map(p => p.name))].sort();
 
 /** Adds a date (no duplicates, kept sorted). */
 export function addDate<T extends { date: ISODate; session: string }>(list: T[], item: T): T[] {
@@ -206,6 +240,11 @@ export function rotatorFromForm(f: RotatorForm, existing: Rotator | null, newId:
     gmeStatus: isVisiting(t) ? f.gmeStatus : '',
     notes: f.notes.trim(),
   };
+  if (t === 'cherng' && f.preassigned.length) {
+    out.preassigned = Object.fromEntries(f.preassigned.map(p => [p.date, { am: p.am.trim(), pm: p.pm.trim() }]));
+  } else {
+    delete out.preassigned;
+  }
   if (f.sessions.length) {
     out.dates = [...new Set(f.sessions.map(s => s.date))];
     out.dateSessions = f.sessions.map(s => ({ date: s.date, session: s.session }));
@@ -225,4 +264,54 @@ export function seedEdit(f: RotatorForm, existing: Rotator): Rotator {
   const out: Rotator = { id: existing.id, name: existing.name };
   for (const k of SEED_EDITABLE) if (full[k] !== undefined) out[k] = full[k];
   return out;
+}
+
+// ---------- Cherng Scholar tables ----------
+export interface CherngTable {
+  id: string; name: string; sub: string;
+  /** Column headers: one per provider, in order of first session. */
+  providers: string[];
+  /** One row per month: label and, per provider, that month's dates ("8/24", "9/8 PM"). */
+  rows: { month: string; cells: string[][] }[];
+}
+
+const md = (iso: ISODate) => `${+iso.slice(5, 7)}/${+iso.slice(8, 10)}`;
+
+/**
+ * Each Cherng scholar's pre-assigned sessions: months down, providers across.
+ * A shared slot ("Katie Hu / Ka-Kit Hui") counts under each provider; a provider
+ * with only one half of a day shows AM or PM after the date.
+ */
+export function cherngTables(rotators: Rotator[]): CherngTable[] {
+  const out: CherngTable[] = [];
+  for (const r of rotators) {
+    if (r.type !== 'cherng') continue;
+    const rows = preassignRows(r);
+    if (!rows.length) continue;
+    const providers: string[] = [];
+    const byMonth = new Map<string, Map<string, string[]>>();
+    for (const p of rows) {
+      const halves = new Map<string, Set<'AM' | 'PM'>>();
+      const put = (v: string, h: 'AM' | 'PM') => v.split(' / ').map(x => x.trim()).filter(Boolean)
+        .forEach(n => (halves.get(n) ?? halves.set(n, new Set()).get(n)!).add(h));
+      put(p.am, 'AM'); put(p.pm, 'PM');
+      const ym = p.date.slice(0, 7);
+      const month = byMonth.get(ym) ?? byMonth.set(ym, new Map()).get(ym)!;
+      for (const [n, hs] of halves) {
+        if (!providers.includes(n)) providers.push(n);
+        const label = md(p.date) + (hs.size === 1 ? ' ' + [...hs][0] : '');
+        (month.get(n) ?? month.set(n, []).get(n)!).push(label);
+      }
+    }
+    // Every month from the first to the last session, so gaps show as empty rows.
+    const first = rows[0].date, last = rows[rows.length - 1].date;
+    const table: CherngTable['rows'] = [];
+    for (let y = +first.slice(0, 4), m = +first.slice(5, 7); `${y}-${pad(m)}` <= last.slice(0, 7); m === 12 ? (y++, m = 1) : m++) {
+      const month = byMonth.get(`${y}-${pad(m)}`);
+      table.push({ month: MONTHS[m - 1], cells: providers.map(n => month?.get(n) ?? []) });
+    }
+    const sub = [r.degree, r.specialty, r.start && r.end ? `${fmtDate(r.start)} – ${fmtDate(r.end)}` : ''].filter(Boolean).join(' · ');
+    out.push({ id: String(r.id), name: r.name, sub, providers, rows: table });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
 }

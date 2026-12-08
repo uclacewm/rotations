@@ -113,6 +113,49 @@ export function mergeRotators(seed: Rotator[], saved: Rotator[], tombstones: Ite
   return merged.sort((a, b) => (a.start || '').localeCompare(b.start || ''));
 }
 
+/** A Cherng scholar's pre-assigned providers for one session date. */
+export interface Preassigned { am?: string; pm?: string }
+
+/**
+ * One-time move to a single source: every rotator the planner shows today, as a
+ * full record to save in rot_docs rotators/<id>. The records match what mergeRotators
+ * shows, so nothing on screen changes; Cherng pre-assignments from the seed's
+ * provider map move onto their scholar's record as `preassigned` (date → am/pm).
+ */
+export function consolidateRotators(seed: Rotator[], saved: Rotator[], tombstones: Iterable<string>, cherng: CherngMap): Rotator[] {
+  const byRotator = new Map<string, Record<ISODate, Preassigned>>();
+  for (const [key, v] of Object.entries(cherng)) {
+    const i = key.lastIndexOf(':');
+    if (i < 1 || !v) continue;
+    const id = key.slice(0, i), date = key.slice(i + 1);
+    const map = byRotator.get(id) ?? {};
+    map[date] = { am: v.am || '', pm: v.pm || '' };
+    byRotator.set(id, map);
+  }
+  return mergeRotators(seed, saved, tombstones).map(r => {
+    const pre = byRotator.get(String(r.id));
+    return pre ? { ...r, preassigned: { ...pre, ...(r.preassigned as Record<ISODate, Preassigned> | undefined) } } : r;
+  });
+}
+
+/** The planner's rotator list once consolidated: saved records, minus deleted ones. */
+export function recordRotators(saved: Rotator[], tombstones: Iterable<string>): Rotator[] {
+  const dead = new Set([...tombstones].map(String));
+  return saved.filter(r => r && r.id != null && r.name && !dead.has(String(r.id)))
+    .sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+}
+
+/** Cherng pre-assignments keyed "rotatorId:YYYY-MM-DD", built from rotator records. */
+export function cherngMapFrom(rotators: Rotator[]): CherngMap {
+  const out: CherngMap = {};
+  for (const r of rotators) {
+    const pre = r.preassigned as Record<ISODate, Preassigned> | undefined;
+    if (!pre) continue;
+    for (const [date, v] of Object.entries(pre)) if (v && (v.am || v.pm)) out[`${r.id}:${date}`] = { am: v.am || '', pm: v.pm || '' };
+  }
+  return out;
+}
+
 /**
  * Saved schedules: this browser's drafts merged with the shared approved ones.
  * For the same key, an approved shared entry wins unless the local one is a newer

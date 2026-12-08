@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  dateDisplay, evalOptions, fmtLong, fmtMedium, fmtShortNz, isRealProvider, lastDay, mergeRotators,
-  mergeSchedHistory, rotatorOptions, splitName, todayISO, type Rotator, type SchedEntry,
+  cherngMapFrom, consolidateRotators, dateDisplay, evalOptions, fmtLong, fmtMedium, fmtShortNz, isRealProvider, lastDay, mergeRotators,
+  mergeSchedHistory, recordRotators, rotatorOptions, splitName, todayISO, type Rotator, type SchedEntry,
 } from '../../src/lib/rotators';
 
 // Made-up rotators only: real names never go in the repo.
@@ -34,6 +34,48 @@ describe('mergeRotators', () => {
   it('copies classification from a seed rotator with the same name', () => {
     const out = mergeRotators(seed, [{ id: 'y1', name: 'ben sample', type: 'other', start: '2026-12-10' }], []);
     expect(out.find(r => r.id === 'y1')).toMatchObject({ type: 'resident', specialty: 'IM', affil: 'UCLA' });
+  });
+});
+
+describe('consolidateRotators', () => {
+  it('makes full records that match what the planner shows today', () => {
+    const saved: Rotator[] = [
+      { id: 1, name: 'Renamed', type: 'resident', notes: 'prefers PM' },
+      { id: 'x9', name: 'Dee Added', type: 'fellow', start: '2026-12-01' },
+    ];
+    expect(consolidateRotators(seed, saved, ['3'], {})).toEqual(mergeRotators(seed, saved, ['3']));
+  });
+
+  it('moves Cherng pre-assignments onto their scholar', () => {
+    const scholars: Rotator[] = [{ id: 'c1', name: 'Eve Scholar', type: 'cherng', start: '2027-02-01', end: '2027-02-28' }];
+    const out = consolidateRotators(scholars, [], [], {
+      'c1:2027-02-03': { am: 'Pat Preceptor', pm: '' },
+      'c1:2027-02-10': { pm: 'Lee Preceptor' },
+      'gone:2027-02-03': { am: 'Pat Preceptor' },
+    });
+    expect(out).toHaveLength(1);
+    expect(out[0].preassigned).toEqual({
+      '2027-02-03': { am: 'Pat Preceptor', pm: '' },
+      '2027-02-10': { am: '', pm: 'Lee Preceptor' },
+    });
+  });
+
+  it('round-trips pre-assignments back to the provider map', () => {
+    const map = { 'c1:2027-02-03': { am: 'Pat Preceptor', pm: '' }, 'c1:2027-02-10': { am: '', pm: 'Lee Preceptor' } };
+    const scholars: Rotator[] = [{ id: 'c1', name: 'Eve Scholar', type: 'cherng', start: '2027-02-01' }];
+    expect(cherngMapFrom(consolidateRotators(scholars, [], [], map))).toEqual(map);
+  });
+});
+
+describe('recordRotators', () => {
+  it('uses saved records only, without seed data, minus deleted ones', () => {
+    const saved: Rotator[] = [
+      { id: 1, name: 'Ada Renamed', type: 'resident', start: '2026-12-08' },
+      { id: 2, name: 'Ben Sample', start: '2026-11-02' },
+      { id: 4, name: '' },
+    ];
+    const out = recordRotators(saved, ['2']);
+    expect(out).toEqual([{ id: 1, name: 'Ada Renamed', type: 'resident', start: '2026-12-08' }]);
   });
 });
 

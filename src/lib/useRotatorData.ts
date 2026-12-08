@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
 import type { DraftSchedules } from './schedule';
-import { mergeRotators, mergeSchedHistory, type CherngMap, type Rotator, type SchedEntry } from './rotators';
+import {
+  cherngMapFrom, consolidateRotators, mergeRotators, mergeSchedHistory, recordRotators, type CherngMap, type Rotator, type SchedEntry,
+} from './rotators';
 
 // This browser's saved drafts, written by the legacy Draft Schedule panel (same origin).
 export const LOCAL_HISTORY_KEY = 'cewm-sched-history';
@@ -25,18 +27,22 @@ export function dropLocalHistory(key: string): void {
 export interface RotatorDataState {
   /** null while loading */
   rotators: Rotator[] | null;
-  /** Rotators from the master list (rot_docs private/seed), by id */
+  /** Rotators from the master list (rot_docs private/seed), by id; empty once consolidated */
   seedIds: Set<string>;
+  /** True once every rotator is a planner record (the seed is no longer read) */
+  consolidated: boolean;
+  /** Before consolidation: the records the one-time move would save */
+  toConsolidate: Rotator[];
   /** Saved schedules, newest first */
   history: SchedEntry[];
   cherngMap: CherngMap;
-  /** Pre-built Cherng Scholar tables (HTML kept in rot_docs private/seed) */
+  /** Pre-built Cherng Scholar tables (HTML kept in rot_docs private/seed); used only before consolidation */
   cherngCardsHtml: string;
   draftSchedules: DraftSchedules;
   error: string;
 }
 
-const EMPTY: RotatorDataState = { rotators: null, seedIds: new Set(), history: [], cherngMap: {}, cherngCardsHtml: '', draftSchedules: {}, error: '' };
+const EMPTY: RotatorDataState = { rotators: null, seedIds: new Set(), consolidated: false, toConsolidate: [], history: [], cherngMap: {}, cherngCardsHtml: '', draftSchedules: {}, error: '' };
 
 export function useRotatorData(): RotatorDataState & { reload: () => Promise<void> } {
   const [s, setS] = useState<RotatorDataState>(EMPTY);
@@ -45,11 +51,15 @@ export function useRotatorData(): RotatorDataState & { reload: () => Promise<voi
     try {
       const d = await api.loadRotatorData();
       if (!live.current) return;
+      const rotators = d.consolidated ? recordRotators(d.saved, d.tombstones) : mergeRotators(d.seed, d.saved, d.tombstones);
       setS({
-        rotators: mergeRotators(d.seed, d.saved, d.tombstones),
-        seedIds: new Set(d.seed.map(r => String(r.id))),
+        rotators,
+        seedIds: d.consolidated ? new Set() : new Set(d.seed.map(r => String(r.id))),
+        consolidated: d.consolidated,
+        toConsolidate: d.consolidated ? [] : consolidateRotators(d.seed, d.saved, d.tombstones, d.cherngMap),
         history: mergeSchedHistory(readLocalHistory(), d.approvedSchedules),
-        cherngMap: d.cherngMap,
+        // Before the move, planner-added scholars' pre-assignments count too; the seed map wins for seed scholars.
+        cherngMap: d.consolidated ? cherngMapFrom(rotators) : { ...cherngMapFrom(rotators), ...d.cherngMap },
         cherngCardsHtml: d.cherngCardsHtml,
         draftSchedules: d.draftSchedules,
         error: '',

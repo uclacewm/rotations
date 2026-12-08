@@ -21,8 +21,8 @@ export function defaultState(): MockState {
     rotDocs: {
       private: { seed: { seed_rotators: [
         { id: 101, name: 'Ada Example', type: 'ms4', start: '2099-03-02', end: '2099-03-20' },
-        { id: 102, name: 'Ben Sample', type: 'resident', start: '2099-04-06', end: '2099-04-17', degree: 'MD', affil: 'UCLA', specialty: 'Internal Medicine', trainingYear: 'PGY-2' },
-        { id: 103, name: 'Cy Test', type: 'fellow', dateSessions: [{ date: '2099-05-07', session: 'pm' }, { date: '2099-05-14', session: 'am' }], start: '2099-05-07', end: '2099-05-14' },
+        { id: 102, name: 'Ben Sample', type: 'resident', email: 'ben@example.org', start: '2099-04-06', end: '2099-04-17', degree: 'MD', affil: 'UCLA', specialty: 'Internal Medicine', trainingYear: 'PGY-2' },
+        { id: 103, name: 'Cy Test', type: 'fellow', email: 'cy@example.org', dateSessions: [{ date: '2099-05-07', session: 'pm' }, { date: '2099-05-14', session: 'am' }], start: '2099-05-07', end: '2099-05-14' },
       ] } },
       approved_schedules: {
         '103-2099-05-07': { key: '103-2099-05-07', rotatorId: 103, rotatorName: 'Cy Test', startDate: '2099-05-07', approved: true,

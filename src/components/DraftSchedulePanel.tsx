@@ -5,7 +5,7 @@ import '../styles/schedule.css';
 import * as api from '../lib/api';
 import { APPROVERS } from '../data/scheduling';
 import type { LeaveEntry } from '../lib/leave';
-import { isCompleted } from '../lib/rotatorList';
+import { cherngTables, isCompleted, type CherngTable } from '../lib/rotatorList';
 import { findRotator, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
 import {
   DAY_SHORT, EDITABLE_TYPES, FIXED_OPTIONS, MS4_TYPES, RES_TYPES, WHOLE_DAY_LABELS,
@@ -33,7 +33,7 @@ interface Build { tab: Tab; rotId: string; start: string }
 
 export function DraftSchedulePanel() {
   const data = useRotatorData();
-  const { rotators, history, cherngMap, cherngCardsHtml, draftSchedules, reload } = data;
+  const { rotators, history, cherngMap, cherngCardsHtml, consolidated, draftSchedules, reload } = data;
   const avail = useAvailability();
   const [leave, setLeave] = useState<LeaveEntry[]>([]);
   useEffect(() => { api.loadFacultyLeave().then(setLeave).catch(() => setLeave([])); }, []);
@@ -165,7 +165,7 @@ export function DraftSchedulePanel() {
             (viewing.ms4Grid || viewing.resGrid || []), (viewing as { approvedBy?: string }).approvedBy, viewing.approved ? (viewing as { approvedAt?: string }).approvedAt || viewing.savedAt : undefined)}
           onDelete={() => setDeleteOpen(true)} />
       ) : tab === 'cherng' ? (
-        <CherngTab html={cherngCardsHtml} onPrintBlocked={() => toast.show('Pop-up blocked — allow pop-ups for this site, then try again.', 'error')} />
+        <CherngTab html={cherngCardsHtml} tables={consolidated ? cherngTables(list) : null} onPrintBlocked={() => toast.show('Pop-up blocked — allow pop-ups for this site, then try again.', 'error')} />
       ) : (
         <>
           <Setup tab={tab} rotators={list} today={today} build={build?.tab === tab ? build : null}
@@ -489,8 +489,10 @@ function ApproveDialog({ open, isUpdate, nextVersion, emptyDates, busy, onClose,
   );
 }
 
-// ---------- Cherng Scholar tables (pre-built HTML from rot_docs private/seed) ----------
-function CherngTab({ html, onPrintBlocked }: { html: string; onPrintBlocked: () => void }) {
+// ---------- Cherng Scholar tables ----------
+// Built from each scholar's pre-assignments once rotators are planner records;
+// before that, the pre-built HTML kept in rot_docs private/seed.
+function CherngTab({ html, tables, onPrintBlocked }: { html: string; tables: CherngTable[] | null; onPrintBlocked: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   function print() {
     const cards = [...(ref.current?.querySelectorAll('.card') ?? [])];
@@ -518,10 +520,31 @@ td { padding: 5px 8px; border-bottom: 1px solid #eee; text-align: center; } th:f
     <section className="cherng" aria-label="Cherng Scholar schedules">
       <div className="cherng-head">
         <p className="muted">Each scholar's sessions for the year, one column per provider (confirmed dates only).</p>
-        {html && <button className="btn btn-ghost btn-sm" onClick={print}>🖨 Print</button>}
+        {(tables ? tables.length > 0 : !!html) && <button className="btn btn-ghost btn-sm" onClick={print}>🖨 Print</button>}
       </div>
-      {html ? <div ref={ref} className="cherng-cards" dangerouslySetInnerHTML={{ __html: html }} />
+      {tables ? (
+        tables.length ? <div ref={ref} className="cherng-cards">{tables.map(t => <CherngCard key={t.id} t={t} />)}</div>
+          : <div className="card"><div className="empty">No pre-assigned sessions yet. Add them on a Cherng scholar in Rotators (Edit → Pre-assigned providers).</div></div>
+      ) : html ? <div ref={ref} className="cherng-cards" dangerouslySetInnerHTML={{ __html: html }} />
         : <div className="card"><div className="empty">No Cherng Scholar tables saved yet.</div></div>}
     </section>
+  );
+}
+
+function CherngCard({ t }: { t: CherngTable }) {
+  return (
+    <div className="card">
+      <div className="card-head"><div><div className="card-title">{t.name}</div>{t.sub && <div className="card-sub">{t.sub}</div>}</div></div>
+      <div className="card-body cherng-body">
+        <table className="cherng-table" aria-label={`${t.name}: pre-assigned sessions`}>
+          <thead><tr><th scope="col">Month</th>{t.providers.map(p => <th key={p} scope="col">{p}</th>)}</tr></thead>
+          <tbody>
+            {t.rows.map((r, i) => (
+              <tr key={i}><th scope="row">{r.month}</th>{r.cells.map((c, j) => <td key={j} className={c.length ? '' : 'muted'}>{c.length ? c.join(', ') : '—'}</td>)}</tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }
