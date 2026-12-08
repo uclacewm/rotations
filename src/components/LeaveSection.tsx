@@ -58,33 +58,33 @@ export function LeaveSection({ list, loadError, onSave }: { list: LeaveEntry[] |
   const { upcoming, past } = useMemo(() => splitLeave(list ?? [], today), [list, today]);
 
   return (
-    <div className="leave">
-      {loadError && <div className="leave-status warn" role="status">Could not load leave: {loadError}</div>}
-      <section className="card" aria-labelledby="lv-up-h">
-        <div className="card-head"><span aria-hidden>🏖️</span><div>
-          <div className="card-title" id="lv-up-h">Faculty leave calendar</div>
-          <div className="card-sub">Providers on leave are hidden from the Draft Schedule dropdowns for that half-day</div></div></div>
-        <div className="card-body">
+    <section className="card leave" aria-labelledby="lv-up-h">
+      <div className="card-head"><span aria-hidden>🏖️</span><div>
+        <div className="card-title" id="lv-up-h">Faculty leave</div>
+        <div className="card-sub">Upload the monthly calendar PDF, or enter dates yourself. Providers on leave are hidden from the Draft Schedule dropdowns for that half-day.</div></div></div>
+      <div className="card-body lv-body">
+        {loadError && <div className="leave-status warn lv-wide" role="status">Could not load leave: {loadError}</div>}
+        <div className="lv-add">
           <label className={'drop-zone' + (drag ? ' over' : '')}
             onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={onDrop}>
             <input type="file" accept=".pdf,application/pdf" aria-label="Upload leave calendar PDF"
               onChange={e => { void readPdf(e.target.files?.[0]); e.target.value = ''; }} />
             <span className="drop-icon" aria-hidden>📋</span>
-            <span className="drop-label">Drop the monthly calendar PDF here, or click to choose it</span>
-            <span className="drop-sub">Print the faculty calendar to PDF in <strong>detailed agenda view</strong>. “Name - Out” entries are read automatically.</span>
+            <span className="drop-text">
+              <span className="drop-label">Drop the monthly calendar PDF here, or click to choose it</span>
+              <span className="drop-sub">Print it in <strong>detailed agenda view</strong>; “Name - Out” entries are read automatically.</span>
+            </span>
           </label>
           {status.text && <div className={'leave-status ' + status.kind} role="status">{status.text}</div>}
           <ManualAdd names={names} onAdd={entries => save(l => addLeave(l, entries).list)} />
         </div>
-      </section>
-
-      <section className="card" aria-labelledby="lv-list-h">
-        <div className="card-head"><span aria-hidden>📆</span><div>
-          <div className="card-title" id="lv-list-h">Upcoming leave</div>
-          <div className="card-sub">{list === null ? 'Loading…' : `${upcoming.length} upcoming · ${past.length} past`}</div></div></div>
-        <div className="card-body">
-          {list !== null && !upcoming.length && <div className="empty">No upcoming leave.</div>}
-          <LeaveList entries={upcoming} onRemove={e => save(l => removeLeave(l, e))} />
+        <div className="lv-upcoming" aria-labelledby="lv-list-h">
+          <div className="lv-upcoming-head">
+            <span id="lv-list-h">Upcoming leave</span>
+            <span className="muted">{list === null ? 'Loading…' : `${upcoming.length} upcoming · ${past.length} past`}</span>
+          </div>
+          {list !== null && !upcoming.length && <div className="muted lv-none">No upcoming leave.</div>}
+          <LeaveList entries={upcoming} first={5} onRemove={e => save(l => removeLeave(l, e))} />
           {past.length > 0 && (
             <details className="leave-past">
               <summary>Past leave ({past.length})</summary>
@@ -92,24 +92,33 @@ export function LeaveSection({ list, loadError, onSave }: { list: LeaveEntry[] |
             </details>
           )}
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }
 
-function LeaveList({ entries, onRemove }: { entries: LeaveEntry[]; onRemove: (e: LeaveEntry) => void }) {
+function LeaveList({ entries, onRemove, first }: { entries: LeaveEntry[]; onRemove: (e: LeaveEntry) => void; first?: number }) {
+  const [all, setAll] = useState(false);
   if (!entries.length) return null;
+  const shown = all || !first ? entries : entries.slice(0, first);
   return (
-    <ul className="leave-list" aria-label="Leave entries">
-      {entries.map(e => (
-        <li key={`${e.name}|${e.date}|${e.half}`}>
-          <span className="lv-date">{fmt(e.date)}</span>
-          <span className="lv-name">{e.name}</span>
-          <span className={'lv-half h-' + e.half}>{HALF_LABEL[e.half]}</span>
-          <button className="icon-btn" onClick={() => onRemove(e)} aria-label={`Remove ${e.name} ${fmt(e.date)} ${HALF_LABEL[e.half]}`}>✕</button>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="leave-list" aria-label="Leave entries">
+        {shown.map(e => (
+          <li key={`${e.name}|${e.date}|${e.half}`}>
+            <span className="lv-date">{fmt(e.date)}</span>
+            <span className="lv-name">{e.name}</span>
+            <span className={'lv-half h-' + e.half}>{HALF_LABEL[e.half]}</span>
+            <button className="icon-btn" onClick={() => onRemove(e)} aria-label={`Remove ${e.name} ${fmt(e.date)} ${HALF_LABEL[e.half]}`}>✕</button>
+          </li>
+        ))}
+      </ul>
+      {first && entries.length > first && (
+        <button type="button" className="show-more" aria-expanded={all} onClick={() => setAll(a => !a)}>
+          {all ? 'Show fewer' : `Show all ${entries.length} upcoming`}
+        </button>
+      )}
+    </>
   );
 }
 

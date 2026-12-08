@@ -3,7 +3,6 @@
 @media (prefers-color-scheme: dark) { .planner { --av-leave: #FDA4AF; --av-leave-bg: #3B0D18; --av-leave-border: #881337; } }
 .planner .availability { display: flex; flex-direction: column; gap: 16px; }
 .planner .availability > .seg { align-self: flex-start; }
-.planner .availability .leave { display: flex; flex-direction: column; gap: 16px; }
 .planner .av-summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; border-bottom: 1px solid var(--border); }
 .planner .av-out { white-space: nowrap; }
 .planner .av-legend { margin-left: auto; font-size: 11.5px; color: var(--fg-3); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }

@@ -1,6 +1,7 @@
-// Availability: who can teach when. Opens on a dated week (usual half-days with leave,
+// Availability: who can teach when. Faculty leave (the monthly action) sits at the top;
+// below it, a dated week (usual half-days with leave,
 // date conflicts, closures and holidays marked); "Usual week" edits the shared template
-// grid. Leave upload, preceptor notes and recent edits sit below.
+// grid. Preceptor notes and recent edits (first few shown) sit at the bottom.
 // Logic lives in src/lib/availabilityWeek.ts, availability.ts and leave.ts.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import '../styles/availability.css';
@@ -40,6 +41,7 @@ export function AvailabilityPanel({ who }: { who: string }) {
 
   return (
     <div className="panel-body availability">
+      <LeaveSection list={leave} loadError={leaveErr} onSave={saveLeave} />
       <div className="seg" role="tablist" aria-label="Availability view">
         {([['week', 'Week'], ['usual', 'Usual week']] as const).map(([id, label]) => (
           <button key={id} role="tab" aria-selected={view === id} className={'seg-btn' + (view === id ? ' on' : '')}
@@ -47,7 +49,6 @@ export function AvailabilityPanel({ who }: { who: string }) {
         ))}
       </div>
       {view === 'week' ? <WeekView av={av} leave={leave ?? []} /> : <UsualWeekGrid av={av} who={who} />}
-      <LeaveSection list={leave} loadError={leaveErr} onSave={saveLeave} />
       <NotesSection changes={changes} />
     </div>
   );

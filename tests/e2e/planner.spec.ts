@@ -67,6 +67,7 @@ test('Draft Schedule builds a grid and saves a draft', async ({ page, isMobile }
 
 test('Availability week view marks leave, date conflicts and holidays', async ({ page, isMobile }) => {
   const state = defaultState();
+  state.notes.push(...[2, 3, 4].map(id => ({ id, name: 'Katie Hu', note: `Note ${id}`, submitted_at: Date.now() - id * 86_400_000 })));
   state.rotDocs.kv = { ewm_faculty_leave: { value: [
     { name: 'Mary Fok', date: '2026-12-22', half: 'pm' },
     { name: 'Katie Hu', date: '2026-12-29', half: 'both' },
@@ -74,6 +75,13 @@ test('Availability week view marks leave, date conflicts and holidays', async ({
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2026-12-21T10:00:00'));
   await openPanel(page, isMobile, 'Availability');
+
+  // Faculty leave is the first thing on the page; long lists show the newest few
+  await expect(page.locator('.availability > *').first()).toContainText('Faculty leave');
+  const notes = page.getByRole('region', { name: 'Preceptor Notes' });
+  await expect(notes.locator('.list-item')).toHaveCount(3);
+  await notes.getByRole('button', { name: 'Show all 4 notes' }).click();
+  await expect(notes.locator('.list-item')).toHaveCount(4);
 
   const grid = page.getByRole('table', { name: /Availability, Dec 21/ });
   await expect(grid.getByRole('columnheader', { name: /Thu 12\/24/ })).toContainText('Winter Holiday');
