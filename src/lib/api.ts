@@ -95,13 +95,16 @@ export interface RotatorData {
   cherngCardsHtml: string;
   /** Seeded draft rows by rotator id */
   draftSchedules: DraftSchedules;
+  /** True once rotators were moved to planner records (kv/rotators_consolidated); the seed is then ignored. */
+  consolidated: boolean;
 }
 export async function loadRotatorData(): Promise<RotatorData> {
-  const [priv, saved, tomb, approvedSchedules] = await Promise.all([
+  const [priv, saved, tomb, approvedSchedules, marker] = await Promise.all([
     getDoc<{ seed_rotators?: Rotator[]; cherng_provider_map?: CherngMap; cherng_cards_html?: string; draft_schedules?: DraftSchedules }>('private', 'seed'),
     listDocs<Rotator>('rotators'),
     listDocs<{ id?: string }>('rotator_tombstones'),
     listDocs<SchedEntry>('approved_schedules'),
+    getDoc<{ value?: { at?: string } }>('kv', CONSOLIDATED_ID),
   ]);
   return {
     seed: priv?.seed_rotators ?? [],
@@ -111,6 +114,7 @@ export async function loadRotatorData(): Promise<RotatorData> {
     cherngMap: priv?.cherng_provider_map ?? {},
     cherngCardsHtml: priv?.cherng_cards_html ?? '',
     draftSchedules: priv?.draft_schedules ?? {},
+    consolidated: !!marker?.value?.at,
   };
 }
 
@@ -125,6 +129,21 @@ async function deleteDoc(collection: string, id: string): Promise<void> {
 export async function saveRotator(r: Rotator): Promise<void> {
   await setDoc('rotators', String(r.id), r);
 }
+const CONSOLIDATED_ID = 'rotators_consolidated';
+
+/**
+ * One-time move to a single source: saves every rotator as a full planner record,
+ * then sets the marker that makes the planner ignore the seed. Safe to repeat: if a
+ * write fails the marker isn't set and the planner keeps merging as before.
+ */
+export async function saveConsolidatedRotators(records: Rotator[]): Promise<void> {
+  const by = (await supabase.auth.getSession()).data.session?.user.email ?? '';
+  if (records.length) {
+    check(await supabase.from('rot_docs').upsert(records.map(r => ({ collection: 'rotators', id: String(r.id), data: r, is_public: false }))));
+  }
+  await setDoc('kv', CONSOLIDATED_ID, { value: { at: new Date().toISOString(), by, count: records.length } });
+}
+
 /** Removes a rotator for everyone; the tombstone stops a master-list rotator from coming back. */
 export async function deleteRotator(id: string | number): Promise<void> {
   await deleteDoc('rotators', String(id));

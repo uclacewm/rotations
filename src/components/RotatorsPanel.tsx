@@ -18,13 +18,14 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function RotatorsPanel() {
-  const { rotators, seedIds, error, reload } = useRotatorData();
+  const { rotators, seedIds, consolidated, toConsolidate, error, reload } = useRotatorData();
   const list = useMemo(() => rotators ?? [], [rotators]);
   const toast = useToast();
   const [evalSent, setEvalSent] = useState<EvalSent>({});
   const [editing, setEditing] = useState<Rotator | null>(null);
   const [removing, setRemoving] = useState<Rotator | null>(null);
   const [busy, setBusy] = useState(false);
+  const [moving, setMoving] = useState(false);
 
   useEffect(() => { api.loadEvalSent().then(setEvalSent).catch(() => { /* shown as not sent */ }); }, []);
 
@@ -45,6 +46,9 @@ export function RotatorsPanel() {
     if (!removing) return;
     if (await run(() => api.deleteRotator(removing.id), `${removing.name} removed`)) setRemoving(null);
   }
+  async function consolidate() {
+    if (await run(() => api.saveConsolidatedRotators(toConsolidate), `✓ ${toConsolidate.length} rotators saved as planner records`)) setMoving(false);
+  }
   async function clearEval(id: string) {
     try { setEvalSent(await api.clearEvalSentRemote(id)); }
     catch (e) { toast.show('Could not save: ' + (e as Error).message, 'error'); }
@@ -58,6 +62,13 @@ export function RotatorsPanel() {
   return (
     <div className="panel-body rotators">
       {error && <div className="alert alert-warn" role="alert">{error}</div>}
+      {rotators !== null && !consolidated && !error && (
+        <div className="alert alert-info consolidate" role="status">
+          <div><strong>Some rotators still come from the master list,</strong> so their name, type and dates can't be edited here.
+            Save them all as planner records once, and every field becomes editable.</div>
+          <button className="btn btn-primary btn-sm" onClick={() => setMoving(true)} disabled={busy}>Save as planner records…</button>
+        </div>
+      )}
       <MonthCalendar rotators={list} today={today} />
 
       <AddRotator onAdd={add} busy={busy} />
@@ -95,6 +106,14 @@ export function RotatorsPanel() {
         </>}>
         <p>Remove <strong>{removing?.name}</strong> from the rotator list for everyone?</p>
         <p className="muted">Saved schedules for this rotator are kept.</p>
+      </Dialog>
+      <Dialog open={moving} title="Save rotators as planner records?" onClose={() => setMoving(false)}
+        actions={<>
+          <button className="btn btn-ghost btn-sm" onClick={() => setMoving(false)}>Cancel</button>
+          <button className="btn btn-primary btn-sm" onClick={() => void consolidate()} disabled={busy}>Save {toConsolidate.length} rotators</button>
+        </>}>
+        <p>This saves all <strong>{toConsolidate.length}</strong> rotators shown here, including Cherng pre-assignments, as planner records for everyone. Nothing on screen changes.</p>
+        <p className="muted">After this the planner stops reading the master list, and every field can be edited. The master list itself is kept unchanged.</p>
       </Dialog>
       <Toast {...toast.state} />
     </div>
@@ -229,7 +248,7 @@ function EditRotator({ rotator, fromSeed, busy, onSave, onClose }: {
         <button className="btn btn-ghost btn-sm" onClick={onClose}>Cancel</button>
         <button className="btn btn-primary btn-sm" onClick={save} disabled={busy}>Save</button>
       </>}>
-      {fromSeed && <div className="seed-note">From the master list: name, type, dates and training details can only be changed there.</div>}
+      {fromSeed && <div className="seed-note">From the master list: name, type, dates and training details unlock once rotators are saved as planner records (button at the top of this page).</div>}
       <RotatorFields form={form} setForm={setForm} idPrefix="edit" locked={fromSeed} />
       {errs.length > 0 && <div className="form-errors" role="alert">{errs.join(' ')}</div>}
     </Dialog>

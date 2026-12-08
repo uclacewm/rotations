@@ -180,6 +180,9 @@ export function formErrors(f: RotatorForm): string[] {
   if (!f.name.trim()) errs.push('Enter a name.');
   if (!f.start || !f.end) errs.push('Enter a start and end date.');
   else if (f.end < f.start) errs.push('The end date is before the start date.');
+  // The evaluation goes out by email to everyone except MS4 (they use MyCourses).
+  if (f.type !== 'ms4' && !f.email.trim()) errs.push('Enter an email (needed for the evaluation).');
+  else if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errs.push('Enter a valid email.');
   return errs;
 }
 

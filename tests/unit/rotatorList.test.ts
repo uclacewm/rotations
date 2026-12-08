@@ -70,6 +70,14 @@ describe('form', () => {
     expect(formErrors({ ...EMPTY_FORM, name: 'A', start: '2099-03-05', end: '2099-03-01' })).toEqual(['The end date is before the start date.']);
   });
 
+  it('requires an email for everyone except MS4', () => {
+    const ok = { ...EMPTY_FORM, name: 'A', start: '2099-03-02', end: '2099-03-06' };
+    expect(formErrors(ok)).toEqual([]);
+    expect(formErrors({ ...ok, type: 'resident' })).toEqual(['Enter an email (needed for the evaluation).']);
+    expect(formErrors({ ...ok, type: 'resident', email: 'not-an-email' })).toEqual(['Enter a valid email.']);
+    expect(formErrors({ ...ok, type: 'resident', email: 'a@example.org' })).toEqual([]);
+  });
+
   it('keeps dates sorted and unique', () => {
     const l = addDate(addDate([], { date: '2099-03-09', session: '' }), { date: '2099-03-02', session: 'AM' });
     expect(addDate(l, { date: '2099-03-02', session: 'AM' })).toEqual(l);

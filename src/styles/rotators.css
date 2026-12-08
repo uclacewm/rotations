@@ -28,6 +28,7 @@
 
 .planner .rotators { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
 .planner .rotators .alert { margin: 0; }
+.planner .rotators .consolidate { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
 
 /* month calendar */
 .planner .month-nav { gap: 6px; }
