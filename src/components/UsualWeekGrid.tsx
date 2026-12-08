@@ -1,22 +1,19 @@
-// Coordinator view of provider availability. Same data as the preceptor page;
-// one click cycles a half-day: off → available → preferred → off.
+// Availability page, "Usual week": the coordinator's copy of the preceptor grid. Same data as
+// the preceptor page; one click cycles a half-day: off → available → preferred → off.
 import { useState } from 'react';
 import { cycleSlot, hasDayEntry, lastCheckedAt, orderedLocations, sortProviderEntries, timeAgo } from '../lib/availability';
 import { blockedLabel, DAY_LABELS, DAYS, HALVES, isBlocked, TEMPLATE_SOURCE } from '../lib/providers';
-import { useAvailability } from '../lib/useAvailability';
+import type { useAvailability } from '../lib/useAvailability';
 
-export function ProviderGridPanel({ who }: { who: string }) {
-  const av = useAvailability({ saveDelayMs: 600 });
+export function UsualWeekGrid({ av, who }: { av: ReturnType<typeof useAvailability>; who: string }) {
   const [edit, setEdit] = useState(false);
-
-
   return (
-    <div className="panel-body">
+    <div>
       <div className="card">
         <div className="card-head">
           <span aria-hidden>🏥</span>
           <div>
-            <div className="card-title">Provider Availability</div>
+            <div className="card-title">Usual week</div>
             <div className="card-sub">
               {edit ? 'Click a half-day to cycle: off → available → ★ preferred → off' : `Base template: ${TEMPLATE_SOURCE} · plus preceptors' own edits · "checked" = last time the preceptor edited or confirmed`}
             </div>
@@ -75,14 +72,14 @@ export function ProviderGridPanel({ who }: { who: string }) {
   );
 }
 
-const STALE_MS = 90 * 86_400_000;
+export const STALE_MS = 90 * 86_400_000;
 /** When the preceptor last edited or confirmed their availability on the preceptor page. */
-function CheckedLine({ ts }: { ts: number }) {
+export function CheckedLine({ ts }: { ts: number }) {
   const stale = !ts || Date.now() - ts > STALE_MS;
   return <span className={'checked' + (stale ? ' stale' : '')}>{ts ? `checked ${timeAgo(ts)}` : 'never checked'}</span>;
 }
 
-function SaveStatus({ state }: { state: string }) {
+export function SaveStatus({ state }: { state: string }) {
   const text = state === 'saving' ? 'Saving…' : state === 'saved' ? '✓ Saved for everyone' : state === 'error' ? 'Could not save' : '';
   return <span role="status" className={'save-status ' + state}>{text}</span>;
 }

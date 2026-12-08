@@ -12,8 +12,8 @@ export type GuideStep = {
 export const GUIDE_STEPS: GuideStep[] = [
   {
     title: 'Sync faculty leave',
-    panel: 'upload',
-    body: <>Go to Faculty Leave → print the monthly faculty calendar to PDF (detailed agenda view) and upload it. Confirm leave dates are parsed correctly, and use manual entry to add or correct anything the auto-parser missed.</>,
+    panel: 'availability',
+    body: <>Go to Availability → under Faculty leave calendar, print the monthly faculty calendar to PDF (detailed agenda view) and upload it. Confirm leave dates are parsed correctly, and use manual entry to add or correct anything the auto-parser missed.</>,
   },
   {
     title: 'Add or verify rotators',
@@ -23,7 +23,7 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     title: 'Build the Draft Schedule',
     panel: 'schedule',
-    body: <>Go to Draft Schedule → select each rotator and assign providers for each session → click 💾 Save Draft. Use Provider Availability to adjust availability preferences as needed.</>,
+    body: <>Go to Draft Schedule → select each rotator and assign providers for each session → click 💾 Save Draft. Use Availability to check who is out that week, and its Usual week tab to adjust availability as needed.</>,
   },
   {
     title: 'Approve and print schedules',

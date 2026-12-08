@@ -52,8 +52,8 @@ describe('RulesGuidePanel', () => {
   it('Open buttons switch to the step’s panel', () => {
     const onOpen = vi.fn();
     render(<RulesGuidePanel onOpen={onOpen} panelLabel={label} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Open Faculty Leave (step 1)' }));
-    expect(onOpen).toHaveBeenCalledWith('upload');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Availability (step 1)' }));
+    expect(onOpen).toHaveBeenCalledWith('availability');
     fireEvent.click(screen.getByRole('button', { name: 'Open Weekly Email (step 6)' }));
     expect(onOpen).toHaveBeenLastCalledWith('weekly');
     expect(screen.getAllByRole('button')).toHaveLength(GUIDE_STEPS.length);

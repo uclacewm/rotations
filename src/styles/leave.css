@@ -1,4 +1,4 @@
-/* Faculty Leave panel (src/components/FacultyLeavePanel.tsx). Uses the .planner tokens. */
+/* Availability page, leave section (src/components/LeaveSection.tsx). Uses the .planner tokens. */
 .planner .leave { display: flex; flex-direction: column; gap: 16px; max-width: 900px; }
 .planner .leave .card-body { display: flex; flex-direction: column; gap: 12px; }
 .planner .drop-zone { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 22px 16px; border: 2px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-2); text-align: center; cursor: pointer; }

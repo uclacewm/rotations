@@ -1,9 +1,9 @@
-// Faculty Leave: upload the monthly faculty calendar (PDF, agenda view) or add leave by hand.
-// Leave hides providers in the Draft Schedule dropdowns. Logic lives in src/lib/leave.ts.
-import { useEffect, useMemo, useState, type DragEvent, type FormEvent } from 'react';
+// Availability page, leave section: upload the monthly faculty calendar (PDF, agenda view)
+// or add leave by hand. Leave hides providers in the Draft Schedule dropdowns and shows on
+// the week view. The page loads and saves the list; logic lives in src/lib/leave.ts.
+import { useMemo, useState, type DragEvent, type FormEvent } from 'react';
 import '../styles/emails.css';
 import '../styles/leave.css';
-import * as api from '../lib/api';
 import { allProviderNames, buildProviderIndex } from '../lib/availability';
 import { SCHEDULE } from '../lib/providers';
 import { addLeave, leaveRange, parseLeaveText, removeLeave, splitLeave, type LeaveEntry, type LeaveHalf } from '../lib/leave';
@@ -15,22 +15,17 @@ const fmt = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-
 
 type Status = { kind: '' | 'busy' | 'ok' | 'warn'; text: string };
 
-export function FacultyLeavePanel() {
-  const [list, setList] = useState<LeaveEntry[] | null>(null);
+/** Saves a change to the shared leave list and returns the new list (throws on failure). */
+export type LeaveSave = (change: (l: LeaveEntry[]) => LeaveEntry[]) => Promise<LeaveEntry[]>;
+
+export function LeaveSection({ list, loadError, onSave }: { list: LeaveEntry[] | null; loadError: string; onSave: LeaveSave }) {
   const [status, setStatus] = useState<Status>({ kind: '', text: '' });
   const [drag, setDrag] = useState(false);
   const names = useMemo(() => allProviderNames(buildProviderIndex(SCHEDULE)), []);
 
-  useEffect(() => {
-    api.loadFacultyLeave().then(setList).catch(e => {
-      setList([]); setStatus({ kind: 'warn', text: 'Could not load leave: ' + (e as Error).message });
-    });
-  }, []);
-
   async function save(change: (l: LeaveEntry[]) => LeaveEntry[], done?: (next: LeaveEntry[]) => void) {
     try {
-      const next = await api.updateFacultyLeave(change);
-      setList(next);
+      const next = await onSave(change);
       done?.(next);
     } catch (e) {
       setStatus({ kind: 'warn', text: 'Could not save leave: ' + (e as Error).message });
@@ -63,7 +58,8 @@ export function FacultyLeavePanel() {
   const { upcoming, past } = useMemo(() => splitLeave(list ?? [], today), [list, today]);
 
   return (
-    <div className="panel-body leave">
+    <div className="leave">
+      {loadError && <div className="leave-status warn" role="status">Could not load leave: {loadError}</div>}
       <section className="card" aria-labelledby="lv-up-h">
         <div className="card-head"><span aria-hidden>🏖️</span><div>
           <div className="card-title" id="lv-up-h">Faculty leave calendar</div>

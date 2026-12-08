@@ -30,12 +30,13 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
 
   const go = async (label: string) => {
     if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label });
-    else await page.getByRole('button', { name: label }).click();
+    else await page.getByRole('button', { name: label, exact: true }).click();
   };
 
-  await go('Provider Availability');
+  await go('Availability');
   // When each preceptor last edited or confirmed (Mary Fok confirmed 2 days ago in the mock)
   await expect(page.getByRole('rowheader', { name: /Mary Fok/ }).first()).toContainText('checked 2d ago');
+  await page.getByRole('tab', { name: 'Usual week' }).click();
   await page.getByRole('button', { name: 'Edit grid' }).click();
   const cell = page.getByRole('button', { name: 'Katie Hu Santa Monica Wednesday PM: off' });
   await cell.click();
@@ -44,7 +45,7 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
   expect(state.writes.find(w => w.table === 'overrides')?.body)
     .toEqual([expect.objectContaining({ key: 'Katie Hu||Santa Monica|wed|pm', avail: true, updated_by: 'coord@example.edu' })]);
 
-  await go('Notes & Changes');
+  // Preceptor notes and recent edits are on the same page
   await expect(page.getByText('Out the week of 12/21')).toBeVisible();
   await expect(page.getByText(/Katie Hu · Santa Monica · WED PM → ✓ available/)).toBeVisible();
 });
@@ -62,4 +63,26 @@ test('Draft Schedule builds a grid and saves a draft', async ({ page, isMobile }
   await page.getByRole('button', { name: '💾 Save draft' }).click();
   await expect.poll(() => (state.rotDocs.approved_schedules?.['101-2099-03-02'] as { ms4Grid?: { date: string; am: string }[] })
     ?.ms4Grid?.find(r => r.date === '2099-03-04')?.am).toBe('__out__');
+});
+
+test('Availability week view marks leave, date conflicts and holidays', async ({ page, isMobile }) => {
+  const state = defaultState();
+  state.rotDocs.kv = { ewm_faculty_leave: { value: [
+    { name: 'Mary Fok', date: '2026-12-22', half: 'pm' },
+    { name: 'Katie Hu', date: '2026-12-29', half: 'both' },
+  ] } };
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2026-12-21T10:00:00'));
+  await openPanel(page, isMobile, 'Availability');
+
+  const grid = page.getByRole('table', { name: /Availability, Dec 21/ });
+  await expect(grid.getByRole('columnheader', { name: /Thu 12\/24/ })).toContainText('Winter Holiday');
+  await expect(grid.getByLabel('Mary Fok Tue 12/22 PM: On leave').first()).toBeVisible();
+  await expect(grid.getByLabel('Mary Fok Tue 12/22 AM: available').first()).toBeVisible();
+  await expect(page.getByLabel('Out this week')).toContainText('Mary Fok (Tue PM)');
+  await expect(page.getByLabel('Out this week')).not.toContainText('Katie Hu');
+
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(page.getByLabel('Out this week')).toContainText('Katie Hu (Tue)');
+  await expect(page.getByRole('table', { name: /Availability, Dec 28/ }).getByLabel('Katie Hu Tue 12/29 AM: On leave').first()).toBeVisible();
 });

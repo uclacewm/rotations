@@ -1,16 +1,15 @@
-// Preceptor notes (from the preceptor page) and the latest availability edits.
+// Availability page: preceptor notes (from the preceptor page) and the latest availability edits.
 import { useEffect, useState } from 'react';
 import * as api from '../lib/api';
 import { describeChange, timeAgo, type OverrideRow } from '../lib/availability';
 
-export function NotesPanel() {
+/** `changes`: the latest availability edits, newest first (from the page's loaded overrides, so new edits show at once). */
+export function NotesSection({ changes }: { changes: OverrideRow[] | null }) {
   const [notes, setNotes] = useState<api.Note[] | null>(null);
-  const [changes, setChanges] = useState<OverrideRow[] | null>(null);
   const [err, setErr] = useState('');
 
   useEffect(() => {
     api.loadNotes().then(setNotes).catch(e => setErr((e as Error).message));
-    api.recentOverrides(50).then(setChanges).catch(e => setErr((e as Error).message));
   }, []);
 
   async function remove(id: number) {
@@ -20,7 +19,7 @@ export function NotesPanel() {
   }
 
   return (
-    <div className="panel-body two-col">
+    <div className="two-col">
       {err && <div className="alert alert-warn" style={{ gridColumn: '1 / -1' }}>{err}</div>}
       <section className="card" aria-labelledby="notes-h">
         <div className="card-head"><span aria-hidden>📝</span><div>

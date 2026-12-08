@@ -4,12 +4,10 @@ import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import '../styles/planner.css';
 import * as api from '../lib/api';
-import { ProviderGridPanel } from '../components/ProviderGridPanel';
-import { NotesPanel } from '../components/NotesPanel';
+import { AvailabilityPanel } from '../components/AvailabilityPanel';
 import { RulesGuidePanel } from '../components/RulesGuidePanel';
 import { RotatorEmailsPanel } from '../components/RotatorEmailsPanel';
 import { WeeklyEmailPanel } from '../components/WeeklyEmailPanel';
-import { FacultyLeavePanel } from '../components/FacultyLeavePanel';
 import { RotatorsPanel } from '../components/RotatorsPanel';
 import { PlanningPanel } from '../components/PlanningPanel';
 import { VisitingPanel } from '../components/VisitingPanel';
@@ -22,21 +20,20 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
     { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker' },
   ] },
   { section: 'Scheduling', items: [
-    { id: 'upload', label: 'Faculty Leave', icon: '🏖️', sub: 'Upload monthly leave calendar' },
+    { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },
     { id: 'rotators', label: 'Rotators', icon: '👤', sub: 'MS4s, Fellows, Residents & Cherng Scholars' },
     { id: 'schedule', label: 'Draft Schedule', icon: '📅', sub: 'Build and approve schedules' },
     { id: 'weekly', label: 'Weekly Email', icon: '✉️', sub: 'Draft for preceptors' },
     { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates' },
-  ] },
-  { section: 'Preceptors', items: [
-    { id: 'providers', label: 'Provider Availability', icon: '🏥', sub: 'Shared with the preceptor page' },
-    { id: 'notes', label: 'Notes & Changes', icon: '🗒️', sub: 'Preceptor notes and recent availability edits' },
   ] },
   { section: 'Reference', items: [
     { id: 'rules', label: 'Rules & Guide', icon: '📋', sub: 'How to use this system' },
   ] },
 ];
 const ALL = PANELS.flatMap(s => s.items);
+/** Panels merged into another one; a saved or linked old id opens its new home. */
+const MOVED: Record<string, string> = { upload: 'availability', providers: 'availability', notes: 'availability' };
+const panelId = (id: string | null) => (id && MOVED[id]) || id;
 
 export default function PlannerPage() {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
@@ -104,7 +101,8 @@ function SignIn({ message, signOutFirst }: { message?: string; signOutFirst?: bo
 function PlannerShell({ email }: { email: string }) {
   const [active, setActive] = useState(() => {
     const saved = (() => { try { return localStorage.getItem('rot-planner-panel'); } catch { return null; } })();
-    return ALL.some(p => p.id === saved) ? saved! : 'planning';
+    const id = panelId(saved);
+    return ALL.some(p => p.id === id) ? id! : 'planning';
   });
   const panel = ALL.find(p => p.id === active)!;
 
@@ -148,11 +146,9 @@ function PlannerShell({ email }: { email: string }) {
           </div>
         </header>
         <div className="content">
-          {panel.id === 'providers' && <ProviderGridPanel who={email} />}
-          {panel.id === 'notes' && <NotesPanel />}
+          {panel.id === 'availability' && <AvailabilityPanel who={email} />}
           {panel.id === 'planning' && <PlanningPanel />}
           {panel.id === 'visiting' && <VisitingPanel />}
-          {panel.id === 'upload' && <FacultyLeavePanel />}
           {panel.id === 'rotators' && <RotatorsPanel />}
           {panel.id === 'schedule' && <DraftSchedulePanel />}
           {panel.id === 'weekly' && <WeeklyEmailPanel />}

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers';
 import { defaultState, mockSupabase } from './mock-supabase';
 
-test('Faculty Leave adds leave by hand, reads a PDF and removes entries', async ({ page, isMobile }) => {
+test('Availability adds leave by hand, reads a PDF and removes entries', async ({ page, isMobile }) => {
   const state = defaultState();
   state.rotDocs.kv = { ewm_faculty_leave: { value: [{ name: 'Katie Hu', date: '2099-02-03', half: 'pm' }] } };
   await mockSupabase(page, state);
@@ -17,7 +17,7 @@ test('Faculty Leave adds leave by hand, reads a PDF and removes entries', async 
       }) }),
     };
   });
-  await openPanel(page, isMobile, 'Faculty Leave');
+  await openPanel(page, isMobile, 'Availability');
 
   const list = page.getByRole('list', { name: 'Leave entries' });
   await expect(list).toContainText('Katie Hu');

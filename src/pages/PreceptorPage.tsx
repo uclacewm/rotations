@@ -1,8 +1,8 @@
 // Preceptor availability page. No sign-in: a preceptor picks their name (remembered
 // on this device), sees only their own week across all their sites, taps half-days
 // to cycle off → available → preferred, confirms it's still correct, and can leave
-// a note. The coordinator sees everyone in the planner (Provider Availability,
-// Notes & Changes); this page deliberately shows no one else's availability.
+// a note. The coordinator sees everyone in the planner (Availability page),
+// and this page deliberately shows no one else's availability.
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import '../styles/preceptor.css';
