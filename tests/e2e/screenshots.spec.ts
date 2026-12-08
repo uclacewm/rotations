@@ -23,8 +23,10 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.locator('.topbar-title').getByText('Planning').waitFor();
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${dir}/planner-${tag}.png` });
-    if (info.project.name === 'phone') await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Provider Availability' });
-    else await page.getByRole('button', { name: 'Provider Availability' }).click();
+    if (info.project.name === 'phone') await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Availability' });
+    else await page.getByRole('button', { name: 'Availability', exact: true }).click();
+    await page.screenshot({ path: `${dir}/planner-week-${tag}.png` });
+    await page.getByRole('tab', { name: 'Usual week' }).click();
     await page.getByRole('button', { name: 'Edit grid' }).click();
     await page.screenshot({ path: `${dir}/planner-grid-${tag}.png` });
   });

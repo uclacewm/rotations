@@ -8,10 +8,15 @@ test('Rotators shows the calendar and adds, edits and removes rotators', async (
   await page.clock.setFixedTime(new Date('2099-03-04T10:00:00'));
   await openPanel(page, isMobile, 'Rotators');
 
+  // Evaluations stays folded when nobody finishes this week
+  await expect(page.getByRole('button', { name: /Evaluations/ })).toHaveAttribute('aria-expanded', 'false');
   // Calendar is folded away; it opens on the current month, Ada (MS4, March 2–20) on weekdays
   await expect(page.getByRole('grid')).toHaveCount(0);
+  // Folded cards first, then "Add a rotator" right above the list
+  const titles = await page.locator('.rotators > section .card-title').allInnerTexts();
+  expect(titles).toEqual(['Monthly calendar', 'Evaluations', 'Add a rotator', 'Rotators']);
   await page.getByRole('button', { name: /Monthly calendar/ }).click();
-  await expect(page.locator('.month-label').last()).toHaveText('March 2099');
+  await expect(page.locator('section:has(#rot-cal-h) .month-label')).toHaveText('March 2099');
   await expect(page.getByRole('gridcell', { name: 'Mar 4: Ada E' })).toBeVisible();
   await page.getByRole('button', { name: 'Residents' }).click();
   await expect(page.getByRole('gridcell', { name: 'Mar 4', exact: true })).toBeVisible();
@@ -149,6 +154,8 @@ test('Rotators: search, details and the evaluation file', async ({ page, isMobil
   await page.getByRole('dialog', { name: 'Edit Cy Test' }).getByRole('button', { name: 'Cancel' }).click();
 
   // Evaluations: Cy finishes this week (May 14); Ada is MS4 and Ben finished in April
+  // The card opens by itself because someone finishes this week
+  await expect(page.getByRole('button', { name: /Evaluations/ })).toHaveAttribute('aria-expanded', 'true');
   const evals = page.getByRole('list', { name: 'Finishing this week' });
   await expect(evals.locator('li')).toHaveCount(1);
   await expect(evals).toContainText('Cy Test');

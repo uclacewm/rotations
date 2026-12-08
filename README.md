@@ -20,12 +20,11 @@ Everything is React. The planner shell (sign-in, navigation, top bar) is `src/pa
 | Panel | Component | Logic |
 |---|---|---|
 | Planning, Visiting Rotators | `PlanningPanel`, `VisitingPanel` | `src/lib/tasks.ts` |
-| Faculty Leave | `FacultyLeavePanel` | `src/lib/leave.ts`, `pdfText.ts` |
+| Availability (week view, usual week, leave, preceptor notes) | `AvailabilityPanel` with `UsualWeekGrid`, `LeaveSection`, `NotesSection` | `src/lib/availabilityWeek.ts`, `availability.ts`, `leave.ts`, `pdfText.ts` |
 | Rotators | `RotatorsPanel` | `src/lib/rotatorList.ts`, `rotators.ts` |
 | Draft Schedule | `DraftSchedulePanel` | `src/lib/schedule.ts`, `schedulePrint.ts`, rules data in `src/data/scheduling.ts` |
 | Weekly Email | `WeeklyEmailPanel` | `src/lib/weekly.ts` |
 | Rotator Emails | `RotatorEmailsPanel` | `src/lib/rotatorEmails.ts` |
-| Provider Availability, Notes & Changes | `ProviderGridPanel`, `NotesPanel` | `src/lib/availability.ts` |
 | Rules & Guide | `RulesGuidePanel` | `src/data/guide.tsx` |
 
 To add a panel: put its logic in `src/lib/` with unit tests, build the component, add it to `PANELS`, and add a Playwright check. The original planner artifact (`public/legacy/`) was removed once every panel was ported; it is in git history before commit b78e92c.

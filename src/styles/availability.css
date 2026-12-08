@@ -1,0 +1,13 @@
+/* Availability page (src/components/AvailabilityPanel.tsx). Uses the .planner tokens. */
+.planner { --av-leave: #BE123C; --av-leave-bg: #FFE4E6; --av-leave-border: #FDA4AF; }
+@media (prefers-color-scheme: dark) { .planner { --av-leave: #FDA4AF; --av-leave-bg: #3B0D18; --av-leave-border: #881337; } }
+.planner .availability { display: flex; flex-direction: column; gap: 16px; }
+.planner .availability > .seg { align-self: flex-start; }
+.planner .av-summary { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 13px; border-bottom: 1px solid var(--border); }
+.planner .av-out { white-space: nowrap; }
+.planner .av-legend { margin-left: auto; font-size: 11.5px; color: var(--fg-3); display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.planner .av-day-note { display: block; font-size: 10px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--warn); }
+.planner .av-week td.av-holiday, .planner .av-week th.av-holiday { background: var(--surface-2); }
+.planner .chip.leave { background: var(--av-leave-bg); color: var(--av-leave); border-color: var(--av-leave-border); text-decoration: line-through; }
+.planner .chip.conflict { background: var(--warn-light); color: var(--warn); border-color: var(--warn); text-decoration: line-through; }
+.planner .chip.closed { background: transparent; color: var(--fg-3); border-color: var(--border-strong); border-style: dashed; text-decoration: line-through; }

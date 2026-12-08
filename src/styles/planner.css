@@ -141,3 +141,5 @@
   .planner .panel-body { padding: 16px; }
   .planner .two-col { grid-template-columns: 1fr; }
 }
+.planner .show-more { align-self: flex-start; margin-top: 6px; background: none; border: 0; padding: 2px 0; color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.planner .show-more:hover { text-decoration: underline; }

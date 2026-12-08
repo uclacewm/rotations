@@ -80,6 +80,11 @@ export function RotatorsPanel() {
           <button className="btn btn-primary btn-sm" onClick={() => setMoving(true)} disabled={busy}>Save as planner records…</button>
         </div>
       )}
+      {/* Folded cards first, so the top stays short; "Add a rotator" sits right above the list it adds to. */}
+      <MonthCalendar rotators={list} today={today} />
+      <EvaluationsCard rotators={list} history={history} today={today} />
+      <AddRotator onAdd={add} busy={busy} />
+
       <section className="card" aria-labelledby="rot-list-h">
         <div className="card-head"><span aria-hidden>📋</span><div>
           <div className="card-title" id="rot-list-h">Rotators</div>
@@ -90,7 +95,7 @@ export function RotatorsPanel() {
           </div>
         </div>
         <div className="card-body">
-          {rotators !== null && !list.length && <div className="empty">No rotators yet. Use “Add a rotator” below.</div>}
+          {rotators !== null && !list.length && <div className="empty">No rotators yet. Use “Add a rotator” above.</div>}
           {list.length > 0 && !shown.length && <div className="empty">No rotators match “{query}”.</div>}
           {(active.length > 0 || !query) && (
             <ul className="rot-list" aria-label="Active rotators">
@@ -107,10 +112,6 @@ export function RotatorsPanel() {
           )}
         </div>
       </section>
-
-      <EvaluationsCard rotators={list} history={history} today={today} />
-      <AddRotator onAdd={add} busy={busy} />
-      <MonthCalendar rotators={list} today={today} />
 
       {viewing && (
         <RotatorDetails r={viewing} history={history} today={today} evalDate={evalSent[String(viewing.id)]}
@@ -245,7 +246,7 @@ function AddRotator({ onAdd, busy }: { onAdd: (f: RotatorForm) => Promise<boolea
       <button className="card-head card-toggle" aria-expanded={open} aria-controls="rot-add-body" onClick={() => setOpen(o => !o)}>
         <span aria-hidden>➕</span>
         <div><div className="card-title" id="rot-add-h">Add a rotator</div>
-          <div className="card-sub">For rotators not on the master list</div></div>
+          <div className="card-sub">Enter a new rotator by hand</div></div>
         <span className="toggle-arrow" aria-hidden>{open ? '▾' : '▸'}</span>
       </button>
       {open && (

@@ -11,6 +11,12 @@ export function EvaluationsCard({ rotators, history, today }: { rotators: Rotato
   const rows = useMemo(() => finishingInWeek(monday, rotators, history), [monday, rotators, history]);
   const ready = rows.filter(r => r.email);
   const label = weekOptionLabel(monday);
+  // Folded unless someone finishes this week (the weekly action), so it stays out of the way.
+  // null until the coordinator toggles it: then it follows whether anyone finishes this week (once rotators load).
+  const [toggled, setToggled] = useState<boolean | null>(null);
+  const thisWeek = useMemo(() => finishingInWeek(mondayOf(today), rotators, history).length, [today, rotators, history]);
+  const open = toggled ?? thisWeek > 0;
+  const summary = rows.length ? `${rows.length} finishing ${monday === mondayOf(today) ? 'this week' : label}` : 'Nobody finishing this week';
 
   function download() {
     const blob = new Blob([evaluationCsv(ready)], { type: 'text/csv;charset=utf-8' });
@@ -25,16 +31,20 @@ export function EvaluationsCard({ rotators, history, today }: { rotators: Rotato
 
   return (
     <section className="card" aria-labelledby="rot-eval-h">
-      <div className="card-head"><span aria-hidden>📋</span><div>
-        <div className="card-title" id="rot-eval-h">Evaluations</div>
-        <div className="card-sub">Residents, fellows and visiting rotators finishing this week, for the Qualtrics mailing list</div></div>
-        <div className="card-head-actions month-nav">
+      <div className="card-head">
+        <button className="card-toggle-inline" aria-expanded={open} aria-controls="rot-eval-body" onClick={() => setToggled(!open)}>
+          <span aria-hidden>📋</span>
+          <div><div className="card-title" id="rot-eval-h">Evaluations</div>
+            <div className="card-sub">{summary} · CSV for the Qualtrics mailing list</div></div>
+          <span className="toggle-arrow" aria-hidden>{open ? '▾' : '▸'}</span>
+        </button>
+        {open && <div className="card-head-actions month-nav">
           <button className="btn btn-ghost btn-sm" onClick={() => setMonday(addDays(monday, -7))} aria-label="Previous week">‹</button>
           <span className="month-label" aria-live="polite">{label}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => setMonday(addDays(monday, 7))} aria-label="Next week">›</button>
-        </div>
+        </div>}
       </div>
-      <div className="card-body">
+      {open && <div className="card-body" id="rot-eval-body">
         {rows.length === 0 ? <div className="empty">Nobody finishes this week.</div> : (
           <ul className="eval-list" aria-label="Finishing this week">
             {rows.map(r => (
@@ -56,7 +66,7 @@ export function EvaluationsCard({ rotators, history, today }: { rotators: Rotato
           </button>
           <span className="hint">Import into Qualtrics: Contacts → “EWM rotator evaluations” → Import contacts. Then send with an individual link on the last clinical day.</span>
         </div>
-      </div>
+      </div>}
     </section>
   );
 }
