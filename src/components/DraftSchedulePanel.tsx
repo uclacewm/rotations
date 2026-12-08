@@ -14,6 +14,7 @@ import {
   othersByWeek, providerGroups, restoreRows, scheduleStatus, selectionDates, setCell, setRowType, tabFor,
   weekGridDates, weeksFor, type DayType, type GridRow, type OptionContext, type SaveTarget, type Tab,
 } from '../lib/schedule';
+import { othersBySession, scheduleIssues, type Issue } from '../lib/scheduleRules';
 import { esc, openPrintWindow, printFileTitle, printHtml } from '../lib/schedulePrint';
 import { useAvailability } from '../lib/useAvailability';
 import { dropLocalHistory, useRotatorData } from '../lib/useRotatorData';
@@ -173,6 +174,8 @@ export function DraftSchedulePanel() {
           {build?.tab === tab && rot && rows && (
             <GridCard rot={rot} build={build} rows={rows} setRows={setRows} status={status} busy={busy}
               ctx={{ index: avail.index, overrides: avail.overrides, leave, today }}
+              issues={scheduleIssues(rows, { index: avail.index, overrides: avail.overrides, leave, today, tab: build.tab,
+                sessions: othersBySession(history, list, cherngMap, String(rot.id)) })}
               others={othersByWeek(history, list, cherngMap, String(rot.id))}
               onSave={() => void saveDraft()} onApprove={() => setApproveOpen(true)}
               onPrint={() => {
@@ -247,9 +250,9 @@ function Setup({ tab, rotators, today, build, onRotator, onStart }: {
 }
 
 // ---------- the editable grid ----------
-function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, onSave, onApprove, onPrint }: {
+function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues, onSave, onApprove, onPrint }: {
   rot: Rotator; build: Build; rows: GridRow[]; setRows: (r: GridRow[]) => void; status: { approved: boolean; version: number };
-  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; onSave: () => void; onApprove: () => void; onPrint: () => void;
+  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; issues: Issue[]; onSave: () => void; onApprove: () => void; onPrint: () => void;
 }) {
   if (build.tab === 'ms4' && !isMonday(build.start)) {
     return <div className="alert alert-warn" role="alert">Pick a Monday as the start date (week 1 begins on Monday).</div>;
@@ -259,6 +262,7 @@ function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, onSave
   const clinical = rows.filter(r => r.type === 'clinical').length;
   const conflicts = rows.filter(r => r.type === 'blocked' || r.conflict).length;
   const weeks = new Set(rows.map(r => r.week).filter(Boolean)).size;
+  const blocks = issues.filter(x => x.level === 'block').length;
   return (
     <section className="card" aria-labelledby="sched-grid-h">
       <div className="card-head"><span aria-hidden>📅</span><div>
@@ -288,13 +292,38 @@ function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, onSave
           </tbody>
         </table>
       </div>
+      <RuleChecks issues={issues} />
       <div className="card-actions">
         <button className="btn btn-ghost btn-sm" onClick={onSave} disabled={busy || status.approved}
           title={status.approved ? 'Approved — use Update to save changes as a new version' : undefined}>💾 Save draft</button>
-        <button className="btn btn-primary btn-sm" onClick={onApprove} disabled={busy}>{status.approved ? '✏️ Update' : '✅ Approve'}</button>
+        <button className="btn btn-primary btn-sm" onClick={onApprove} disabled={busy || blocks > 0}
+          title={blocks ? 'Fix the ⛔ items above before approving' : undefined}>{status.approved ? '✏️ Update' : '✅ Approve'}</button>
         <button className="btn btn-ghost btn-sm" onClick={onPrint}>🖨 Print</button>
       </div>
     </section>
+  );
+}
+
+/** Scheduling rules for this grid: ⛔ items block approval, ⚠ items are advice. */
+function RuleChecks({ issues }: { issues: Issue[] }) {
+  const blocks = issues.filter(x => x.level === 'block');
+  const warns = issues.filter(x => x.level === 'warn');
+  return (
+    <div className={'rule-checks' + (blocks.length ? ' has-block' : warns.length ? ' has-warn' : ' ok')} role="region" aria-label="Rule checks">
+      {!issues.length ? <div className="rc-ok">✓ No rule problems found.</div> : (
+        <>
+          <div className="rc-head">
+            {blocks.length > 0 && <strong>⛔ {blocks.length} to fix before approving</strong>}
+            {blocks.length > 0 && warns.length > 0 && ' · '}
+            {warns.length > 0 && <span>⚠ {warns.length} warning{warns.length > 1 ? 's' : ''}</span>}
+          </div>
+          <ul>
+            {blocks.map((x, i) => <li key={'b' + i} className="rc-block">⛔ {x.text}</li>)}
+            {warns.map((x, i) => <li key={'w' + i} className="rc-warn">⚠ {x.text}</li>)}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -356,7 +385,8 @@ function HalfCell({ row: r, i, half, rows, setRows, ctx, others }: {
   const locked = half === 'am' ? r.lockAM : r.lockPM;
   if (locked) return <><td className="sg-locked" aria-label={`${md(r.date)} ${half.toUpperCase()}: not coming`}>—</td><td className="sg-locked" /></>;
   const value = r[half];
-  const groups = providerGroups(ctx, r.date, half, value, assignedFor(rows, i, half, others));
+  const other = half === 'am' ? (r.lockPM ? '' : r.pm) : (r.lockAM ? '' : r.am);
+  const groups = providerGroups(ctx, r.date, half, value, assignedFor(rows, i, half, others), other);
   const loc = cellLoc(value, r.date);
   return (
     <>

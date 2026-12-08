@@ -94,3 +94,44 @@ test('Availability week view marks leave, date conflicts and holidays', async ({
   await expect(page.getByLabel('Out this week')).toContainText('Katie Hu (Tue)');
   await expect(page.getByRole('table', { name: /Availability, Dec 28/ }).getByLabel('Katie Hu Tue 12/29 AM: On leave').first()).toBeVisible();
 });
+
+test('Draft Schedule checks the scheduling rules as you assign', async ({ page, isMobile }) => {
+  const state = defaultState();
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2099-02-20T10:00:00'));
+  await openPanel(page, isMobile, 'Draft Schedule');
+  await page.getByLabel('Rotator', { exact: true }).selectOption({ label: 'Ada Example' });
+  const checks = page.getByRole('region', { name: 'Rule checks' });
+
+  // An acupuncturist in the morning greys out acupuncturists for the afternoon
+  await page.getByLabel('3/4 AM provider').selectOption('Sallie Hong');
+  const pm = page.getByLabel('3/4 PM provider');
+  await expect(pm.locator('option[value="Sandi Chiu"]')).toBeDisabled();
+  await expect(pm.locator('option[value="Sandi Chiu"]')).toContainText('acupuncturist already this day');
+
+  // MS4's first clinical session away from Santa Monica is a warning, not a block
+  await page.getByLabel('3/4 AM provider').selectOption('Andrew Shubov');
+  await expect(checks).toContainText("an MS4's first clinical session should be at Santa Monica");
+  await expect(page.getByRole('button', { name: '✅ Approve' })).toBeEnabled();
+});
+
+test('Draft Schedule holds Approve while a saved schedule breaks a hard rule', async ({ page, isMobile }) => {
+  const state = defaultState();
+  state.rotDocs.approved_schedules['101-2099-03-02'] = {
+    key: '101-2099-03-02', rotatorId: 101, rotatorName: 'Ada Example', startDate: '2099-03-02', approved: false, savedAt: '2099-02-19T10:00:00Z',
+    ms4Grid: [{ date: '2099-03-04', dayType: 'clinical', am: 'Sallie Hong', pm: 'Sandi Chiu' }],
+  };
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2099-02-20T10:00:00'));
+  await openPanel(page, isMobile, 'Draft Schedule');
+  await page.getByLabel('Rotator', { exact: true }).selectOption({ label: 'Ada Example' });
+  await expect(page.getByLabel('3/4 PM provider')).toHaveValue('Sandi Chiu');
+  const checks = page.getByRole('region', { name: 'Rule checks' });
+  await expect(checks).toContainText('1 to fix before approving');
+  await expect(checks).toContainText('3/4: two acupuncturists the same day (Sallie Hong, Sandi Chiu)');
+  await expect(page.getByRole('button', { name: '✅ Approve' })).toBeDisabled();
+
+  await page.getByLabel('3/4 PM provider').selectOption('Ed Hui');
+  await expect(checks).not.toContainText('to fix before approving');
+  await expect(page.getByRole('button', { name: '✅ Approve' })).toBeEnabled();
+});
