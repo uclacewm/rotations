@@ -1,14 +1,15 @@
 // Rotators: month calendar, add/edit/remove rotators. Logic lives in src/lib/rotatorList.ts.
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import '../styles/emails.css';
 import '../styles/rotators.css';
 import * as api from '../lib/api';
 import type { EvalSent } from '../lib/rotatorEmails';
 import { todayISO, type Rotator } from '../lib/rotators';
 import {
-  CAL_FILTERS, EMPTY_FORM, GME_STATUS, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
+  CAL_FILTERS, EMPTY_FORM, GME_STATUS, PROVIDER_NAMES, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
   fmtMonthDay, formErrors, formFromRotator, hasCoordinator, isCompleted, isVisiting, monthGrid, programLabel,
-  rotatorFromForm, seedEdit, typeKey, typeLabel, type BlockedDate, type CalFilter, type RotatorForm, type SessionDate,
+  rotatorFromForm, seedEdit, setPreassign, typeKey, typeLabel, type BlockedDate, type CalFilter, type PreassignRow, type RotatorForm,
+  type SessionDate,
 } from '../lib/rotatorList';
 import { useRotatorData } from '../lib/useRotatorData';
 import { Dialog } from './Dialog';
@@ -303,6 +304,10 @@ function RotatorFields({ form, setForm, idPrefix, locked }: {
         sessionLabels={{ '': 'All day', AM: 'AM blocked', PM: 'PM blocked' }} addLabel="Add block"
         onChange={v => set('blocked', v)} />
 
+      {form.type === 'cherng' && !locked && (
+        <PreassignEditor idPrefix={id('pre')} list={form.preassigned} onChange={v => set('preassigned', v)} />
+      )}
+
       {hasCoordinator(form.type) && (
         <div className="fields two">
           {text('coordName', 'Program coordinator', { placeholder: 'e.g. Angela Yim' })}
@@ -361,6 +366,43 @@ function DateChips<T extends { date: string; session: '' | 'AM' | 'PM' }>({ titl
         ))}
       </ul>
       <div className="hint">{hint}</div>
+    </fieldset>
+  );
+}
+
+/** Cherng scholars: which provider each session is with, set ahead for the year. */
+function PreassignEditor({ idPrefix, list, onChange }: { idPrefix: string; list: PreassignRow[]; onChange: (v: PreassignRow[]) => void }) {
+  const [row, setRow] = useState<PreassignRow>({ date: '', am: '', pm: '' });
+  const ready = !!row.date && !!(row.am.trim() || row.pm.trim());
+  const add = () => { if (!ready) return; onChange(setPreassign(list, row)); setRow({ date: '', am: '', pm: '' }); };
+  const enter = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
+  const listId = idPrefix + '-providers';
+  return (
+    <fieldset className="date-chips preassign">
+      <legend>Pre-assigned providers</legend>
+      <datalist id={listId}>{PROVIDER_NAMES.map(n => <option key={n} value={n} />)}</datalist>
+      <div className="chip-add">
+        <input type="date" aria-label="Pre-assigned: date" value={row.date} onChange={e => setRow({ ...row, date: e.target.value })} onKeyDown={enter} />
+        <input list={listId} aria-label="Pre-assigned: AM provider" placeholder="AM provider" value={row.am}
+          onChange={e => setRow({ ...row, am: e.target.value })} onKeyDown={enter} />
+        <input list={listId} aria-label="Pre-assigned: PM provider" placeholder="PM provider" value={row.pm}
+          onChange={e => setRow({ ...row, pm: e.target.value })} onKeyDown={enter} />
+        <button type="button" className="btn btn-ghost btn-sm" onClick={add} disabled={!ready}>
+          {list.some(x => x.date === row.date) ? 'Replace' : 'Add session'}
+        </button>
+      </div>
+      <ul className="chips" aria-label="Pre-assigned providers">
+        {list.length === 0 && <li className="muted">None</li>}
+        {list.map(x => (
+          <li key={x.date} className="date-chip">
+            <button type="button" className="chip-edit" aria-label={`Change ${fmtMonthDay(x.date)}`} onClick={() => setRow(x)}>
+              {fmtMonthDay(x.date)} {x.date.slice(0, 4)}: {x.am === x.pm ? x.am : [x.am && 'AM ' + x.am, x.pm && 'PM ' + x.pm].filter(Boolean).join(', ')}
+            </button>
+            <button type="button" aria-label={`Remove ${fmtMonthDay(x.date)}`} onClick={() => onChange(list.filter(y => y.date !== x.date))}>×</button>
+          </li>
+        ))}
+      </ul>
+      <div className="hint">Shown on Draft Schedule (Cherng tab) and in the weekly email. Click a session to change it; the same provider in AM and PM means a full day.</div>
     </fieldset>
   );
 }

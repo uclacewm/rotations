@@ -93,4 +93,30 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   expect(state.rotDocs.rotators['102']).toEqual(expect.objectContaining({ name: 'Ben Sample', end: '2099-04-24', email: 'ben@example.org' }));
+  // Cherng pre-assignments are edited on the scholar and drive the Cherng tables
+  await page.getByRole('button', { name: 'Edit Eve Scholar' }).click();
+  const eve = page.getByRole('dialog', { name: 'Edit Eve Scholar' });
+  const pre = eve.getByRole('list', { name: 'Pre-assigned providers' });
+  await expect(pre).toContainText('Mar 10 2099: AM Mary Fok');
+  await eve.getByLabel('Pre-assigned: date').fill('2099-03-10');
+  await eve.getByLabel('Pre-assigned: PM provider').fill('Katie Hu');
+  await eve.getByRole('button', { name: 'Replace' }).click();
+  await eve.getByLabel('Pre-assigned: date').fill('2099-04-14');
+  await eve.getByLabel('Pre-assigned: AM provider').fill('Alan Chu');
+  await eve.getByLabel('Pre-assigned: PM provider').fill('Alan Chu');
+  await eve.getByRole('button', { name: 'Add session' }).click();
+  await expect(pre.locator('li')).toHaveCount(2);
+  await eve.getByRole('button', { name: 'Save' }).click();
+  await expect(eve).toBeHidden();
+  expect(state.rotDocs.rotators['104']).toEqual(expect.objectContaining({ preassigned: {
+    '2099-03-10': { am: '', pm: 'Katie Hu' }, '2099-04-14': { am: 'Alan Chu', pm: 'Alan Chu' },
+  } }));
+
+  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Draft Schedule' });
+  else await page.getByRole('button', { name: 'Draft Schedule', exact: true }).click();
+  await page.getByRole('tab', { name: 'Cherng Scholar' }).click();
+  const table = page.getByRole('table', { name: 'Eve Scholar: pre-assigned sessions' });
+  await expect(table.getByRole('columnheader')).toHaveText(['Month', 'Katie Hu', 'Alan Chu']);
+  await expect(table.getByRole('row', { name: /Mar/ })).toContainText('3/10 PM');
+  await expect(table.getByRole('row', { name: /Apr/ })).toContainText('4/14');
 });

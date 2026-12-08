@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Rotator } from '../../src/lib/rotators';
 import {
-  EMPTY_FORM, activeInMonth, activeOn, addDate, durationLabel, formErrors, formFromRotator, isCompleted, monthGrid,
-  pillLabel, programLabel, rotatorFromForm, seedEdit, typeKey,
+  EMPTY_FORM, activeInMonth, activeOn, addDate, cherngTables, durationLabel, formErrors, formFromRotator, isCompleted, monthGrid,
+  pillLabel, preassignRows, programLabel, rotatorFromForm, seedEdit, setPreassign, typeKey,
 } from '../../src/lib/rotatorList';
 
 // Made-up rotators only.
@@ -104,5 +104,63 @@ describe('form', () => {
   it('saves only editable fields for master-list rotators', () => {
     const out = seedEdit({ ...formFromRotator(block), name: 'Changed', notes: 'n', blocked: [{ date: '2099-03-03', session: 'AM' }] }, block);
     expect(out).toEqual({ id: 1, name: 'Ada Example', email: '', notes: 'n', coordName: '', coordEmail: '', gmeStatus: '', blockedDates: [{ date: '2099-03-03', session: 'AM' }] });
+  });
+});
+
+describe('Cherng pre-assignments', () => {
+  const scholar: Rotator = {
+    id: 9, name: 'Eve Scholar', type: 'cherng', email: 'eve@example.org', degree: 'MD', specialty: 'Hospitalist',
+    start: '2099-08-24', end: '2099-11-30',
+    preassigned: {
+      '2099-09-08': { am: 'Mary Fok', pm: '' },
+      '2099-08-24': { am: 'Mary Fok', pm: 'Mary Fok' },
+      '2099-08-25': { am: 'Katie Hu / Alan Chu', pm: '' },
+      '2099-10-06': { am: '', pm: '' },
+    },
+  };
+
+  it('reads rows sorted by date, skipping empty ones', () => {
+    expect(preassignRows(scholar).map(r => r.date)).toEqual(['2099-08-24', '2099-08-25', '2099-09-08']);
+  });
+
+  it('adds or replaces one row per date', () => {
+    const rows = preassignRows(scholar);
+    expect(setPreassign(rows, { date: '2099-09-08', am: '', pm: ' Alan Chu ' }).find(r => r.date === '2099-09-08')).toEqual({ date: '2099-09-08', am: '', pm: 'Alan Chu' });
+    expect(setPreassign(rows, { date: '2099-08-01', am: '', pm: '' })).toBe(rows);
+    expect(setPreassign(rows, { date: '2099-08-01', am: 'Mary Fok', pm: '' })[0].date).toBe('2099-08-01');
+  });
+
+  it('round-trips through the form and is dropped for other types', () => {
+    const f = formFromRotator(scholar);
+    expect(f.preassigned).toHaveLength(3);
+    const saved = rotatorFromForm(f, scholar, 0);
+    expect(saved.preassigned).toEqual({
+      '2099-08-24': { am: 'Mary Fok', pm: 'Mary Fok' },
+      '2099-08-25': { am: 'Katie Hu / Alan Chu', pm: '' },
+      '2099-09-08': { am: 'Mary Fok', pm: '' },
+    });
+    expect(rotatorFromForm({ ...f, type: 'resident' }, scholar, 0)).not.toHaveProperty('preassigned');
+    expect(rotatorFromForm({ ...f, preassigned: [] }, scholar, 0)).not.toHaveProperty('preassigned');
+  });
+
+  it('requires a provider on each pre-assigned date', () => {
+    const f = { ...formFromRotator(scholar), preassigned: [{ date: '2099-09-01', am: ' ', pm: '' }] };
+    expect(formErrors(f)).toEqual(['Each pre-assigned date needs an AM or PM provider.']);
+  });
+
+  it('builds a months × providers table', () => {
+    const [t] = cherngTables([scholar, { ...block, preassigned: { '2099-03-02': { am: 'Mary Fok' } } }]);
+    expect(t).toMatchObject({ id: '9', name: 'Eve Scholar', sub: 'MD · Hospitalist · Aug 24, 2099 – Nov 30, 2099' });
+    expect(t.providers).toEqual(['Mary Fok', 'Katie Hu', 'Alan Chu']);
+    expect(t.rows).toEqual([
+      { month: 'Aug', cells: [['8/24'], ['8/25 AM'], ['8/25 AM']] },
+      { month: 'Sep', cells: [['9/8 AM'], [], []] },
+    ]);
+    expect(cherngTables([{ ...scholar, preassigned: {} }])).toEqual([]);
+  });
+
+  it('keeps empty months between sessions and crosses the year', () => {
+    const [t] = cherngTables([{ ...scholar, preassigned: { '2099-11-03': { am: 'Mary Fok' }, '2100-01-05': { pm: 'Mary Fok' } } }]);
+    expect(t.rows.map(r => [r.month, r.cells[0]])).toEqual([['Nov', ['11/3 AM']], ['Dec', []], ['Jan', ['1/5 PM']]]);
   });
 });

@@ -36,7 +36,7 @@ export interface RotatorDataState {
   /** Saved schedules, newest first */
   history: SchedEntry[];
   cherngMap: CherngMap;
-  /** Pre-built Cherng Scholar tables (HTML kept in rot_docs private/seed) */
+  /** Pre-built Cherng Scholar tables (HTML kept in rot_docs private/seed); used only before consolidation */
   cherngCardsHtml: string;
   draftSchedules: DraftSchedules;
   error: string;
@@ -58,7 +58,8 @@ export function useRotatorData(): RotatorDataState & { reload: () => Promise<voi
         consolidated: d.consolidated,
         toConsolidate: d.consolidated ? [] : consolidateRotators(d.seed, d.saved, d.tombstones, d.cherngMap),
         history: mergeSchedHistory(readLocalHistory(), d.approvedSchedules),
-        cherngMap: d.consolidated ? cherngMapFrom(rotators) : d.cherngMap,
+        // Before the move, planner-added scholars' pre-assignments count too; the seed map wins for seed scholars.
+        cherngMap: d.consolidated ? cherngMapFrom(rotators) : { ...cherngMapFrom(rotators), ...d.cherngMap },
         cherngCardsHtml: d.cherngCardsHtml,
         draftSchedules: d.draftSchedules,
         error: '',
