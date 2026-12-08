@@ -1,25 +1,27 @@
 // Rotators: month calendar, add/edit/remove rotators. Logic lives in src/lib/rotatorList.ts.
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
 import '../styles/emails.css';
 import '../styles/rotators.css';
 import * as api from '../lib/api';
+import { preceptorsFor } from '../lib/evaluations';
 import type { EvalSent } from '../lib/rotatorEmails';
-import { todayISO, type Rotator } from '../lib/rotators';
+import { todayISO, type Rotator, type SchedEntry } from '../lib/rotators';
 import {
   CAL_FILTERS, EMPTY_FORM, GME_STATUS, PROVIDER_NAMES, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
-  fmtMonthDay, formErrors, formFromRotator, hasCoordinator, isCompleted, isVisiting, monthGrid, programLabel,
+  fmtMonthDay, formErrors, formFromRotator, hasCoordinator, isCompleted, isVisiting, matchesSearch, monthGrid, preassignRows, programLabel,
   rotatorFromForm, seedEdit, setPreassign, typeKey, typeLabel, type BlockedDate, type CalFilter, type PreassignRow, type RotatorForm,
   type SessionDate,
 } from '../lib/rotatorList';
 import { useRotatorData } from '../lib/useRotatorData';
 import { Dialog } from './Dialog';
+import { EvaluationsCard } from './EvaluationsCard';
 import { Toast, useToast } from './Toast';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function RotatorsPanel() {
-  const { rotators, seedIds, consolidated, toConsolidate, error, reload } = useRotatorData();
+  const { rotators, seedIds, consolidated, toConsolidate, history, error, reload } = useRotatorData();
   const list = useMemo(() => rotators ?? [], [rotators]);
   const toast = useToast();
   const [evalSent, setEvalSent] = useState<EvalSent>({});
@@ -27,6 +29,8 @@ export function RotatorsPanel() {
   const [removing, setRemoving] = useState<Rotator | null>(null);
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [viewing, setViewing] = useState<Rotator | null>(null);
 
   useEffect(() => { api.loadEvalSent().then(setEvalSent).catch(() => { /* shown as not sent */ }); }, []);
 
@@ -57,8 +61,14 @@ export function RotatorsPanel() {
 
   const today = todayISO();
   const byStart = (a: Rotator, b: Rotator) => (a.start || '').localeCompare(b.start || '');
-  const active = list.filter(r => !isCompleted(r, today)).sort(byStart);
-  const done = list.filter(r => isCompleted(r, today)).sort(byStart);
+  const shown = list.filter(r => matchesSearch(r, query));
+  const active = shown.filter(r => !isCompleted(r, today)).sort(byStart);
+  // Most recent first: the completed list is mostly searched for someone who just finished.
+  const done = shown.filter(r => isCompleted(r, today)).sort((a, b) => byStart(b, a));
+  const rowProps = (r: Rotator) => ({
+    r, today, evalDate: evalSent[String(r.id)], onOpen: () => setViewing(r),
+    onEdit: () => setEditing(r), onRemove: () => setRemoving(r), onClearEval: () => void clearEval(String(r.id)),
+  });
 
   return (
     <div className="panel-body rotators">
@@ -70,32 +80,42 @@ export function RotatorsPanel() {
           <button className="btn btn-primary btn-sm" onClick={() => setMoving(true)} disabled={busy}>Save as planner records…</button>
         </div>
       )}
-      <MonthCalendar rotators={list} today={today} />
-
-      <AddRotator onAdd={add} busy={busy} />
-
       <section className="card" aria-labelledby="rot-list-h">
         <div className="card-head"><span aria-hidden>📋</span><div>
-          <div className="card-title" id="rot-list-h">Current rotators</div>
-          <div className="card-sub">{rotators === null ? 'Loading…' : `${active.length} active · ${done.length} completed`}</div></div></div>
+          <div className="card-title" id="rot-list-h">Rotators</div>
+          <div className="card-sub">{rotators === null ? 'Loading…' : `${active.length} current or upcoming · ${done.length} completed`}</div></div>
+          <div className="card-head-actions">
+            <input type="search" className="rot-search" aria-label="Search rotators" placeholder="Search name, email, program…"
+              value={query} onChange={e => setQuery(e.target.value)} />
+          </div>
+        </div>
         <div className="card-body">
-          {rotators !== null && !list.length && <div className="empty">No rotators yet. Use “Add a rotator” above.</div>}
-          <ul className="rot-list" aria-label="Active rotators">
-            {active.map(r => <RotatorRow key={String(r.id)} r={r} today={today} evalDate={evalSent[String(r.id)]}
-              onEdit={() => setEditing(r)} onRemove={() => setRemoving(r)} onClearEval={() => void clearEval(String(r.id))} />)}
-          </ul>
+          {rotators !== null && !list.length && <div className="empty">No rotators yet. Use “Add a rotator” below.</div>}
+          {list.length > 0 && !shown.length && <div className="empty">No rotators match “{query}”.</div>}
+          {(active.length > 0 || !query) && (
+            <ul className="rot-list" aria-label="Active rotators">
+              {active.map(r => <RotatorRow key={String(r.id)} {...rowProps(r)} />)}
+            </ul>
+          )}
           {done.length > 0 && (
-            <details className="rot-done">
+            <details className="rot-done" open={!!query}>
               <summary>Completed ({done.length})</summary>
               <ul className="rot-list" aria-label="Completed rotators">
-                {done.map(r => <RotatorRow key={String(r.id)} r={r} today={today} evalDate={evalSent[String(r.id)]}
-                  onEdit={() => setEditing(r)} onRemove={() => setRemoving(r)} onClearEval={() => void clearEval(String(r.id))} />)}
+                {done.map(r => <RotatorRow key={String(r.id)} {...rowProps(r)} />)}
               </ul>
             </details>
           )}
         </div>
       </section>
 
+      <EvaluationsCard rotators={list} history={history} today={today} />
+      <AddRotator onAdd={add} busy={busy} />
+      <MonthCalendar rotators={list} today={today} />
+
+      {viewing && (
+        <RotatorDetails r={viewing} history={history} today={today} evalDate={evalSent[String(viewing.id)]}
+          onEdit={() => { setEditing(viewing); setViewing(null); }} onClose={() => setViewing(null)} />
+      )}
       {editing && (
         <EditRotator key={String(editing.id)} rotator={editing} fromSeed={seedIds.has(String(editing.id))} busy={busy}
           onSave={f => void saveEdit(f)} onClose={() => setEditing(null)} />
@@ -121,8 +141,8 @@ export function RotatorsPanel() {
   );
 }
 
-function RotatorRow({ r, today, evalDate, onEdit, onRemove, onClearEval }: {
-  r: Rotator; today: string; evalDate?: string; onEdit: () => void; onRemove: () => void; onClearEval: () => void;
+function RotatorRow({ r, today, evalDate, onOpen, onEdit, onRemove, onClearEval }: {
+  r: Rotator; today: string; evalDate?: string; onOpen: () => void; onEdit: () => void; onRemove: () => void; onClearEval: () => void;
 }) {
   const done = isCompleted(r, today);
   const blocks = blockedDates(r).length;
@@ -132,7 +152,9 @@ function RotatorRow({ r, today, evalDate, onEdit, onRemove, onClearEval }: {
       <div className="rot-main">
         <div className="rot-name-line">
           <span className={`rot-tag t-${done ? 'done' : typeKey(r.type)}`}>{done ? 'Done' : typeLabel(r.type)}</span>
-          <span className="rot-name">{r.name}{r.degree && <span className="rot-degree">, {r.degree}</span>}</span>
+          <button className="rot-name rot-open" onClick={onOpen} aria-label={`Details for ${r.name}`}>
+            {r.name}{r.degree && <span className="rot-degree">, {r.degree}</span>}
+          </button>
         </div>
         <div className="rot-meta">
           {parts.join(' · ')}
@@ -158,17 +180,23 @@ function MonthCalendar({ rotators, today }: { rotators: Rotator[]; today: string
   const cells = useMemo(() => monthGrid(ym.y, ym.m, rotators, filter), [ym, rotators, filter]);
   const legend = useMemo(() => activeInMonth(ym.y, ym.m, rotators), [ym, rotators]);
   const label = `${MONTH_NAMES[ym.m]} ${ym.y}`;
+  const [open, setOpen] = useState(false);
   return (
     <section className="card" aria-labelledby="rot-cal-h">
-      <div className="card-head"><span aria-hidden>📅</span><div>
-        <div className="card-title" id="rot-cal-h">Monthly calendar</div>
-        <div className="card-sub">Who is rotating each weekday</div></div>
-        <div className="card-head-actions month-nav">
+      <div className="card-head">
+        <button className="card-toggle-inline" aria-expanded={open} aria-controls="rot-cal-body" onClick={() => setOpen(o => !o)}>
+          <span aria-hidden>📅</span>
+          <div><div className="card-title" id="rot-cal-h">Monthly calendar</div>
+            <div className="card-sub">Who is rotating each weekday</div></div>
+          <span className="toggle-arrow" aria-hidden>{open ? '▾' : '▸'}</span>
+        </button>
+        {open && <div className="card-head-actions month-nav">
           <button className="btn btn-ghost btn-sm" onClick={() => nav(-1)} aria-label="Previous month">‹</button>
           <span className="month-label" aria-live="polite">{label}</span>
           <button className="btn btn-ghost btn-sm" onClick={() => nav(1)} aria-label="Next month">›</button>
-        </div>
+        </div>}
       </div>
+      {open && <div id="rot-cal-body">
       <div className="cal-filters" role="group" aria-label="Show rotator type">
         {CAL_FILTERS.map(f => (
           <button key={f.id} className={'btn btn-sm ' + (filter === f.id ? 'btn-primary' : 'btn-ghost')}
@@ -196,6 +224,7 @@ function MonthCalendar({ rotators, today }: { rotators: Rotator[]; today: string
           </span>
         ))}
       </div>
+      </div>}
     </section>
   );
 }
@@ -404,5 +433,41 @@ function PreassignEditor({ idPrefix, list, onChange }: { idPrefix: string; list:
       </ul>
       <div className="hint">Shown on Draft Schedule (Cherng tab) and in the weekly email. Click a session to change it; the same provider in AM and PM means a full day.</div>
     </fieldset>
+  );
+}
+
+/** One rotator at a glance: who, when, schedule and evaluation status. */
+function RotatorDetails({ r, history, today, evalDate, onEdit, onClose }: {
+  r: Rotator; history: SchedEntry[]; today: string; evalDate?: string; onEdit: () => void; onClose: () => void;
+}) {
+  const mine = history.filter(h => String(h.rotatorId) === String(r.id));
+  const approved = mine.filter(h => h.approved);
+  const { preceptors } = preceptorsFor(r, history);
+  const blocks = blockedDates(r);
+  const pre = preassignRows(r);
+  const sched = approved.length ? `Approved (v${Math.max(...approved.map(h => h.version || 1))})` : mine.length ? 'Draft saved, not approved' : 'Not built yet';
+  const rows: [string, ReactNode][] = [
+    ['Program', programLabel(r) || typeLabel(r.type)],
+    ['Dates', `${fmtDate(r.start)} → ${fmtDate(r.end)}${durationLabel(r) ? ' · ' + durationLabel(r) : ''}${isCompleted(r, today) ? ' · completed' : ''}`],
+    ['Email', r.email ? <a href={`mailto:${String(r.email)}`}>{String(r.email)}</a> : <span className="eval-warn">None</span>],
+  ];
+  if (hasCoordinator(r.type) && (r.coordName || r.coordEmail)) rows.push(['Program coordinator', [r.coordName, r.coordEmail].filter(Boolean).join(' · ')]);
+  if (isVisiting(r.type)) rows.push(['GME onboarding', GME_STATUS.find(g => g.value === (r.gmeStatus ?? ''))?.label ?? String(r.gmeStatus)]);
+  rows.push(['Schedule', sched]);
+  if (preceptors.length) rows.push(['Preceptors', preceptors.join(', ')]);
+  if (pre.length) rows.push(['Pre-assigned sessions', `${pre.length} (${fmtMonthDay(pre[0].date)} – ${fmtMonthDay(pre[pre.length - 1].date)})`]);
+  if (blocks.length) rows.push(['Blocked dates', blocks.map(b => fmtMonthDay(b.date) + (b.session ? ' ' + b.session : '')).join(', ')]);
+  if (r.type !== 'ms4') rows.push(['Evaluation', evalDate ? `Sent ${fmtDate(evalDate)}` : 'Not sent']);
+  if (r.notes) rows.push(['Notes', String(r.notes)]);
+  return (
+    <Dialog open title={r.name} onClose={onClose}
+      actions={<>
+        <button className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
+        <button className="btn btn-primary btn-sm" onClick={onEdit}>Edit</button>
+      </>}>
+      <dl className="rot-details">
+        {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+    </Dialog>
   );
 }

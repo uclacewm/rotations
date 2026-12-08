@@ -101,6 +101,13 @@ export const CAL_FILTERS: { id: CalFilter; label: string }[] = [
   { id: 'all', label: 'All' }, { id: 'ms4', label: 'Medical Students' }, { id: 'resident', label: 'Residents' },
   { id: 'fellow', label: 'Fellows' }, { id: 'cherng', label: 'Cherng Scholars' }, { id: 'visiting', label: 'Visiting' },
 ];
+/** Search box: every word must appear in the name, email, program, type or notes. */
+export function matchesSearch(r: Rotator, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = [r.name, r.email, programLabel(r), typeLabel(r.type), r.specialty, r.affil, r.notes].filter(Boolean).join(' ').toLowerCase();
+  return words.every(w => hay.includes(w));
+}
 export const matchesFilter = (r: Rotator, f: CalFilter) => f === 'all' || typeKey(r.type) === f;
 
 /** "Jane S." style label for calendar pills: first name + last initial. */

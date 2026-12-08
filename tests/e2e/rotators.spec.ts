@@ -8,8 +8,10 @@ test('Rotators shows the calendar and adds, edits and removes rotators', async (
   await page.clock.setFixedTime(new Date('2099-03-04T10:00:00'));
   await openPanel(page, isMobile, 'Rotators');
 
-  // Calendar opens on the current month; Ada (MS4, March 2–20) is on weekdays
-  await expect(page.locator('.month-label')).toHaveText('March 2099');
+  // Calendar is folded away; it opens on the current month, Ada (MS4, March 2–20) on weekdays
+  await expect(page.getByRole('grid')).toHaveCount(0);
+  await page.getByRole('button', { name: /Monthly calendar/ }).click();
+  await expect(page.locator('.month-label').last()).toHaveText('March 2099');
   await expect(page.getByRole('gridcell', { name: 'Mar 4: Ada E' })).toBeVisible();
   await page.getByRole('button', { name: 'Residents' }).click();
   await expect(page.getByRole('gridcell', { name: 'Mar 4', exact: true })).toBeVisible();
@@ -119,4 +121,43 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await expect(table.getByRole('columnheader')).toHaveText(['Month', 'Katie Hu', 'Alan Chu']);
   await expect(table.getByRole('row', { name: /Mar/ })).toContainText('3/10 PM');
   await expect(table.getByRole('row', { name: /Apr/ })).toContainText('4/14');
+});
+
+test('Rotators: search, details and the evaluation file', async ({ page, isMobile }) => {
+  const state = defaultState();
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2099-05-12T10:00:00'));
+  await openPanel(page, isMobile, 'Rotators');
+
+  // Search covers current and completed rotators
+  const search = page.getByLabel('Search rotators');
+  await search.fill('ben');
+  await expect(page.getByRole('list', { name: 'Completed rotators' }).locator('li')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'Active rotators' })).toHaveCount(0);
+  await search.fill('nobody');
+  await expect(page.getByText('No rotators match “nobody”.')).toBeVisible();
+  await search.fill('');
+
+  // Details: schedule status and preceptors from the approved schedule
+  await page.getByRole('button', { name: 'Details for Cy Test' }).click();
+  const details = page.getByRole('dialog', { name: 'Cy Test' });
+  await expect(details).toContainText('Approved (v1)');
+  await expect(details).toContainText('Mary Fok, Katie Hu');
+  await expect(details).toContainText('cy@example.org');
+  await details.getByRole('button', { name: 'Edit' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit Cy Test' })).toBeVisible();
+  await page.getByRole('dialog', { name: 'Edit Cy Test' }).getByRole('button', { name: 'Cancel' }).click();
+
+  // Evaluations: Cy finishes this week (May 14); Ada is MS4 and Ben finished in April
+  const evals = page.getByRole('list', { name: 'Finishing this week' });
+  await expect(evals.locator('li')).toHaveCount(1);
+  await expect(evals).toContainText('Cy Test');
+  await expect(evals).toContainText('Mary Fok, Katie Hu');
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV (1)' }).click()]);
+  expect(download.suggestedFilename()).toBe('evaluations-2099-05-11.csv');
+  const csv = await (await download.createReadStream()).toArray();
+  expect(Buffer.concat(csv).toString()).toBe('FirstName,LastName,Email,RotatorType,EndDate,Preceptors\r\nCy,Test,cy@example.org,Fellow,2099-05-14,Mary Fok; Katie Hu\r\n');
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(page.getByText('Nobody finishes this week.')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Download CSV/ })).toBeDisabled();
 });

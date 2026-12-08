@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rotator } from '../../src/lib/rotators';
 import {
-  EMPTY_FORM, activeInMonth, activeOn, addDate, cherngTables, durationLabel, formErrors, formFromRotator, isCompleted, monthGrid,
+  EMPTY_FORM, activeInMonth, activeOn, addDate, cherngTables, durationLabel, formErrors, formFromRotator, isCompleted, matchesSearch, monthGrid,
   pillLabel, preassignRows, programLabel, rotatorFromForm, seedEdit, setPreassign, typeKey,
 } from '../../src/lib/rotatorList';
 
@@ -162,5 +162,16 @@ describe('Cherng pre-assignments', () => {
   it('keeps empty months between sessions and crosses the year', () => {
     const [t] = cherngTables([{ ...scholar, preassigned: { '2099-11-03': { am: 'Mary Fok' }, '2100-01-05': { pm: 'Mary Fok' } } }]);
     expect(t.rows.map(r => [r.month, r.cells[0]])).toEqual([['Nov', ['11/3 AM']], ['Dec', []], ['Jan', ['1/5 PM']]]);
+  });
+});
+
+describe('search', () => {
+  it('matches every word against name, email, program and notes', () => {
+    const r: Rotator = { ...block, type: 'resident', affil: 'UCLA', specialty: 'IM', email: 'ada@example.org', notes: 'Prefers afternoons' };
+    expect(matchesSearch(r, '')).toBe(true);
+    expect(matchesSearch(r, 'ada ucla')).toBe(true);
+    expect(matchesSearch(r, 'EXAMPLE.ORG')).toBe(true);
+    expect(matchesSearch(r, 'afternoons resident')).toBe(true);
+    expect(matchesSearch(r, 'ada fellow')).toBe(false);
   });
 });
