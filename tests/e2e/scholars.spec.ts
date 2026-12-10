@@ -49,3 +49,38 @@ test('the old #/scholars address opens the Cherng scholars page', async ({ page 
   await expect(page).toHaveURL(/#\/cherngscholars$/);
   await expect(page.getByRole('heading', { name: /Cherng Scholar Curriculum & Calendar/ })).toBeVisible();
 });
+
+test('branded header with the next session, and a scholar can show only their own clinic days', async ({ page }) => {
+  const state = defaultState();
+  state.rotDocs.public = { scholar_calendar: { updatedAt: '2026-12-01T00:00:00Z', scholars: [
+    { initials: 'YT', cohort: '2026–2027', color: 0, days: ['2026-12-08', '2026-12-15'] },
+    { initials: 'GL', cohort: '2026–2027', color: 1, days: ['2026-12-15', '2026-12-16'] },
+  ] } };
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
+  await page.goto('./#/cherngscholars');
+
+  await expect(page.getByRole('img', { name: 'UCLA Health Center for East-West Medicine' })).toBeVisible();
+  await expect(page.getByText('Curriculum developed by Xiuling Ma, PhD, OMD, LAc')).toBeVisible();
+  const next = page.getByRole('region', { name: 'Next session' });
+  await expect(next).toContainText('Case review 2');
+  await expect(next).toContainText('5:30–7:30 PM · 💻 Zoom');
+
+  await page.getByRole('button', { name: '▦ Calendar' }).click();
+  await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Only GL' }).click();
+  await expect(page).toHaveURL(/#\/cherngscholars\?s=GL$/);
+  await expect(page.getByText("Showing GL's clinical training days.")).toBeVisible();
+  const day = page.getByRole('region', { name: 'Selected day' });
+  await expect(day.locator('.sc-clinic .sc-chip')).toHaveText(['GL']);
+  await expect(day).toContainText('Case review 2'); // sessions for everyone stay
+  await expect(page.getByRole('button', { name: /^December 8$/ })).toBeVisible(); // YT's day no longer marked
+
+  // The choice is remembered on this device, and the link opens already filtered
+  await page.goto('./#/cherngscholars');
+  await expect(page.getByRole('button', { name: 'Only GL' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Show all scholars' }).click();
+  await expect(page.getByRole('button', { name: 'December 8; clinical training YT' })).toBeVisible();
+  await page.goto('./#/cherngscholars?s=yt');
+  await expect(page.getByRole('button', { name: 'Only YT' })).toHaveAttribute('aria-pressed', 'true');
+});
