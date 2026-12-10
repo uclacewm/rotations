@@ -164,3 +164,10 @@ button.sc-chip.sc-pick.dim { opacity: .35; }
 .sc-status.cancelled { color: #B3261E; background: #FCE8E6; border-radius: 999px; padding: 1px 9px; }
 .sc-event.cancelled h3 { text-decoration: line-through; color: var(--fg-3); }
 .sc-update { margin: 8px 0 0; padding: 8px 12px; border-left: 3px solid #FFD100; background: #FFF8DB; border-radius: 0 8px 8px 0; font-size: 14px; color: var(--fg); }
+
+/* ?embed=1 inside Bruin Learn: no logo or title, white to match the course page, less padding */
+.scholars.embed { --bg: #FFFFFF; min-height: 0; }
+.scholars.embed .sc-head, .scholars.embed .sc-main { padding-left: 12px; padding-right: 12px; }
+.scholars.embed .sc-head { padding-top: 12px; }
+.scholars.embed .sc-sub-2 { margin-top: 4px; }
+.scholars.embed .sc-main { padding-top: 16px; }
