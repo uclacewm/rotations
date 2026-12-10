@@ -108,3 +108,7 @@
 .planner .rot-details dt { color: var(--fg-3); font-size: 12.5px; }
 .planner .rot-details dd { margin: 0; }
 @media (max-width: 760px) { .planner .rot-details > div { grid-template-columns: 1fr; gap: 0; } .planner .rot-search { width: 100%; } }
+
+/* Cherng Scholar fields in the add/edit form */
+.planner .cherng-fields .check-field { display: flex; align-items: center; gap: 8px; align-self: end; font-size: 13.5px; padding-bottom: 8px; cursor: pointer; }
+.planner .cherng-fields .chip-add { margin-top: 8px; }

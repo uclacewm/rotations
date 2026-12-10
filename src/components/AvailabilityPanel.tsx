@@ -42,11 +42,15 @@ export function AvailabilityPanel({ who }: { who: string }) {
   return (
     <div className="panel-body availability">
       <LeaveSection list={leave} loadError={leaveErr} onSave={saveLeave} />
-      <div className="seg" role="tablist" aria-label="Availability view">
-        {([['week', 'Week'], ['usual', 'Usual week']] as const).map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={view === id} className={'seg-btn' + (view === id ? ' on' : '')}
-            onClick={() => setView(id)}>{label}</button>
-        ))}
+      <div className="av-toolbar">
+        <div className="seg" role="tablist" aria-label="Availability view">
+          {([['week', 'Week'], ['usual', 'Usual week']] as const).map(([id, label]) => (
+            <button key={id} role="tab" aria-selected={view === id} className={'seg-btn' + (view === id ? ' on' : '')}
+              onClick={() => setView(id)}>{label}</button>
+          ))}
+        </div>
+        <a className="btn btn-ghost btn-sm" href="#/" target="_blank" rel="noreferrer"
+          title="The page where preceptors enter their availability (no sign-in)">Preceptor page ↗</a>
       </div>
       {view === 'week' ? <WeekView av={av} leave={leave ?? []} /> : <UsualWeekGrid av={av} who={who} />}
       <NotesSection changes={changes} />

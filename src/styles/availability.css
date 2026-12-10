@@ -11,3 +11,5 @@
 .planner .chip.leave { background: var(--av-leave-bg); color: var(--av-leave); border-color: var(--av-leave-border); text-decoration: line-through; }
 .planner .chip.conflict { background: var(--warn-light); color: var(--warn); border-color: var(--warn); text-decoration: line-through; }
 .planner .chip.closed { background: transparent; color: var(--fg-3); border-color: var(--border-strong); border-style: dashed; text-decoration: line-through; }
+.planner .availability .av-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.planner .availability .av-toolbar .seg { margin: 0; }
