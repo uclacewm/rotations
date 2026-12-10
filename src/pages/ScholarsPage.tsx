@@ -1,15 +1,16 @@
 // Public Cherng Scholar page (#/cherngscholars), in the UCLA CEWM look of the fellowship page: the cohort's acupuncture workshops and case
 // review discussions, plus each scholar's clinic days as coloured initials (no names,
 // preceptors or times; details reach scholars by calendar invitation). No sign-in.
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import '../styles/scholars.css';
 import logo from '../assets/cewm-logo.png';
 import * as api from '../lib/api';
-import { BRUIN_LEARN_URL, COHORTS, INSTRUCTOR, type Cohort } from '../data/scholars';
+import { BRUIN_LEARN_URL, INSTRUCTOR, type Cohort } from '../data/scholars';
+import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { todayISO, type ISODate } from '../lib/rotators';
 import {
-  clinicByDate, cohortEvents, cohortMonths, defaultDay, type CalEvent, type PublicScholar, type PublicScholarCalendar,
+  clinicByDate, cohortEvents, cohortMonths, type CalEvent, type PublicScholar, type PublicScholarCalendar,
 } from '../lib/scholars';
 
 type View = 'list' | 'calendar';
@@ -17,6 +18,7 @@ type Filter = 'upcoming' | 'all' | 'past';
 const VIEW_KEY = 'scholars-view';
 const MINE_KEY = 'cherng-scholar'; // initials a scholar picked on this device
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const CONTACT = 'cewm@mednet.ucla.edu';
 
 const at = (iso: ISODate) => new Date(iso + 'T00:00:00');
 const longDate = (iso: ISODate) => at(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -28,12 +30,15 @@ const readView = (): View => { try { return localStorage.getItem(VIEW_KEY) === '
 
 export default function ScholarsPage() {
   const today = todayISO();
-  const [cohortIdx, setCohortIdx] = useState(() => Math.max(0, COHORTS.findIndex(c => today >= c.start && today <= c.end)));
-  const cohort = COHORTS[cohortIdx];
+  // Program years: the coordinators' saved copy, else the built-in list; opens on the year today falls in
+  const { cohorts } = useCherngCohorts();
+  const [pickedYear, setPickedYear] = useState('');
+  const cohort = cohorts.find(c => c.label === pickedYear) ?? cohorts.find(c => today >= c.start && today <= c.end) ?? cohorts[0];
   const [cal, setCal] = useState<PublicScholarCalendar | null>(null);
   const [calError, setCalError] = useState(false);
   const [view, setView] = useState<View>(readView);
-  useEffect(() => { document.title = 'Cherng Scholar Curriculum & Calendar · CEWM'; }, []);
+  const [filter, setFilter] = useState<Filter>('upcoming');
+  useEffect(() => { document.title = 'Cherng Scholar Training Calendar · CEWM'; }, []);
   useEffect(() => { api.loadScholarCalendar().then(setCal).catch(() => setCalError(true)); }, []);
   useEffect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode */ } }, [view]);
 
@@ -55,7 +60,7 @@ export default function ScholarsPage() {
   const urlMine = params.get('s');
   useEffect(() => { if (urlMine !== null) setMine(urlMine.toUpperCase()); }, [urlMine]);
   const selected = scholars.some(s => s.initials === mine) ? mine : '';
-  const next = cohortEvents(cohort).find(e => e.date >= today);
+  const next = cohortEvents(cohort).find(e => e.date >= today && !e.cancelled);
 
   return (
     <div className="scholars">
@@ -64,16 +69,19 @@ export default function ScholarsPage() {
           <img className="sc-logo" src={logo} alt="UCLA Health Center for East-West Medicine" />
           <a className="sc-btn sc-btn-outline" href={BRUIN_LEARN_URL} target="_blank" rel="noreferrer">Online course on Bruin Learn ↗</a>
         </div>
-        <div className="sc-eyebrow">Cherng Scholars Program</div>
-        <h1><span className="k1">Cherng Scholar</span> <span className="k2">Curriculum &amp; Calendar <span className="sc-year">{cohort.label}</span></span></h1>
-        <p className="sc-credit">Curriculum developed by {INSTRUCTOR.credit} · <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">Learn more about Dr. Ma</a></p>
+        <div className="sc-eyebrow">Cherng Scholars Program · {cohort.label}</div>
+        <h1><span className="k1">Cherng Scholar</span> <span className="k2">Training Calendar</span></h1>
         <p className="sc-sub">In-person acupuncture workshops, Zoom case review discussions, and each scholar's clinical training days.</p>
-        {next && <NextCard e={next} today={today} />}
+        <p className="sc-credit">Curriculum developed by {INSTRUCTOR.credit} · <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">Learn more about Dr. Ma</a></p>
+        <p className="sc-sub sc-sub-2">
+          {view === 'list' && <>Clinical training days are in the <button className="sc-more" onClick={() => setView('calendar')}>Calendar view</button>. </>}
+          Locations and Zoom links are in your calendar invitations. Questions? Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
+        </p>
         <div className="sc-links">
-          {COHORTS.length > 1 && (
+          {cohorts.length > 1 && (
             <label className="sc-cohort">Year
-              <select value={cohortIdx} onChange={e => setCohortIdx(+e.target.value)}>
-                {COHORTS.map((c, i) => <option key={c.label} value={i}>{c.label}</option>)}
+              <select value={cohort.label} onChange={e => setPickedYear(e.target.value)}>
+                {cohorts.map(c => <option key={c.label} value={c.label}>{c.label}</option>)}
               </select>
             </label>
           )}
@@ -82,19 +90,23 @@ export default function ScholarsPage() {
 
       <main className="sc-main">
         <div className="sc-toolbar">
-          <div className="sc-seg" role="group" aria-label="View">
+          {view === 'list' && (
+            <div className="sc-seg" role="group" aria-label="Show">
+              {(['upcoming', 'all', 'past'] as Filter[]).map(f => (
+                <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{cap(f)}</button>
+              ))}
+            </div>
+          )}
+          <div className="sc-seg sc-view" role="group" aria-label="View">
             <button className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>☰ List</button>
             <button className={view === 'calendar' ? 'on' : ''} aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>▦ Calendar</button>
           </div>
         </div>
+        {next && !(view === 'list' && filter === 'past') && <NextCard e={next} today={today} />}
         {view === 'list'
-          ? <ListView cohort={cohort} today={today} />
+          ? <ListView cohort={cohort} filter={filter} today={today} skip={next} />
           : <CalendarView cohort={cohort} scholars={scholars} mine={selected} onMine={pickMine} today={today} calError={calError} />}
       </main>
-
-      <footer className="sc-foot">
-        Clinical training days show scholars' initials only. Times, preceptors and locations come in each scholar's calendar invitation.
-      </footer>
     </div>
   );
 }
@@ -119,29 +131,25 @@ function NextCard({ e, today }: { e: CalEvent; today: ISODate }) {
 }
 
 // ---------- list: workshops and case reviews ----------
-function ListView({ cohort, today }: { cohort: Cohort; today: ISODate }) {
-  const [filter, setFilter] = useState<Filter>('upcoming');
+// skip: the session already on the blue card, left out of Upcoming so it isn't listed twice
+function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Filter; today: ISODate; skip?: CalEvent }) {
   const events = cohortEvents(cohort);
-  const shown = events.filter(e => (filter === 'all' ? true : filter === 'past' ? e.date < today : e.date >= today));
+  const shown = events.filter(e => (filter === 'all' ? true : filter === 'past' ? e.date < today : e.date >= today && !(skip && e.kind === skip.kind && e.n === skip.n)));
   return (
     <>
-      <div className="sc-filter sc-seg" role="group" aria-label="Show">
-        {(['upcoming', 'all', 'past'] as Filter[]).map(f => (
-          <button key={f} className={filter === f ? 'on' : ''} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f[0].toUpperCase() + f.slice(1)}</button>
-        ))}
-      </div>
       {shown.length === 0
-        ? <div className="sc-card sc-empty">{filter === 'upcoming' ? 'No more sessions this year.' : 'No sessions yet.'}</div>
-        : <ol className="sc-list">{shown.map(e => <li key={e.kind + e.n}><EventCard e={e} today={today} withDate /></li>)}</ol>}
+        ? <div className="sc-card sc-empty">{filter === 'upcoming' ? (skip ? 'No other sessions this year.' : 'No more sessions this year.') : 'No sessions yet.'}</div>
+        : <ol className="sc-list">{shown.map(e => <li key={e.kind + e.n}><EventCard e={e} today={today} withDate status={filter === 'all'} /></li>)}</ol>}
     </>
   );
 }
 
-function EventCard({ e, today, withDate }: { e: CalEvent; today: ISODate; withDate?: boolean }) {
+// status: the Upcoming/Completed tag, left off where the tab already says it
+function EventCard({ e, today, withDate, status = true }: { e: CalEvent; today: ISODate; withDate?: boolean; status?: boolean }) {
   const [open, setOpen] = useState(false);
   const past = e.date < today;
   return (
-    <article className={`sc-event k-${e.kind}${past ? ' past' : ''}`} aria-label={`${kindLabel(e)}, ${longDate(e.date)}`}>
+    <article className={`sc-event k-${e.kind}${past ? ' past' : ''}${e.cancelled ? ' cancelled' : ''}`} aria-label={`${kindLabel(e)}, ${longDate(e.date)}${e.cancelled ? ', cancelled' : ''}`}>
       {withDate && (
         <div className="sc-event-date" aria-hidden>
           <span className="m">{at(e.date).toLocaleDateString('en-US', { month: 'short' })}</span>
@@ -154,9 +162,12 @@ function EventCard({ e, today, withDate }: { e: CalEvent; today: ISODate; withDa
           <span className={`sc-kind k-${e.kind}`}>{e.kind === 'workshop' ? `Workshop ${e.n}` : `Case review ${e.n}`}</span>
           <span>{withDate ? shortDate(e.date) + ' · ' : ''}{e.time}</span>
           <span className={`sc-format f-${e.format}`}>{e.format === 'zoom' ? '💻 Zoom' : '📍 In person'}</span>
-          <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>
+          {e.cancelled
+            ? <span className="sc-status cancelled">Cancelled</span>
+            : status && <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>}
         </div>
         <h3>{e.kind === 'workshop' ? cap(e.title.replace(/^Acupuncture workshop \d+:\s*/, '')) : e.title}</h3>
+        {e.note && <p className="sc-update" role="note">{e.note}</p>}
         {!!e.topics?.length && (
           <>
             <button className="sc-more" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? '− Hide syllabus' : '+ Syllabus topics'}</button>
@@ -208,25 +219,54 @@ function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
   // Workshops and case reviews are for everyone; only clinic days follow the scholar picked
   const clinic = useMemo(() => clinicByDate(mine ? scholars.filter(s => s.initials === mine) : scholars), [scholars, mine]);
   const months = useMemo(() => cohortMonths(cohort, scholars), [cohort, scholars]);
+  // Start at this month; months already over sit behind a button (all of them show once the year is over)
+  const [early, setEarly] = useState(false);
+  const fromNow = months.filter(ym => ym >= today.slice(0, 7));
+  const shown = early || !fromNow.length ? months : fromNow;
+  const hidden = months.length - fromNow.length;
+  // No day card until a date is tapped; tapping the same date again closes it
   const [picked, setPicked] = useState<ISODate>('');
-  const day = picked || defaultDay([...eventsOn.keys(), ...clinic.keys()], today);
+  const day = picked;
+  const pick = (d: ISODate) => setPicked(p => (p === d ? '' : d));
+  // The day's details sit right under its month, and come into view when a date is tapped
+  const dayRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!picked) return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    dayRef.current?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+  }, [picked]);
+  const dayCard = day && <DayCard ref={dayRef} day={day} events={eventsOn.get(day) ?? []} clinic={clinic.get(day) ?? []} today={today} onClose={() => setPicked('')} />;
+  const dayInView = !!day && shown.includes(day.slice(0, 7));
   return (
     <>
       <Legend scholars={scholars} mine={mine} onMine={onMine} />
+      {scholars.length > 0 && !mine && <p className="sc-hint">Tap your initials to see only your clinical training days. Tap a date for details.</p>}
       {mine && <div className="sc-note sc-mine" role="status">Showing {mine}'s clinical training days. <button className="sc-more" onClick={() => onMine('')}>Show all scholars</button></div>}
       {calError && <div className="sc-note" role="status">Clinical training days couldn't be loaded right now; workshops and case reviews are shown.</div>}
-      <DayCard day={day} events={eventsOn.get(day) ?? []} clinic={clinic.get(day) ?? []} today={today} />
+      {day && !dayInView && dayCard}
+      {hidden > 0 && fromNow.length > 0 && (
+        <button className="sc-more sc-earlier" aria-expanded={early} onClick={() => setEarly(o => !o)}>
+          {early ? '− Hide earlier months' : `+ Show earlier months (${hidden})`}
+        </button>
+      )}
       <div className="sc-months">
-        {months.map(ym => <Month key={ym} ym={ym} eventsOn={eventsOn} clinic={clinic} today={today} day={day} onPick={setPicked} />)}
+        {shown.map(ym => (
+          <Fragment key={ym}>
+            <Month ym={ym} eventsOn={eventsOn} clinic={clinic} today={today} day={day} onPick={pick} />
+            {dayInView && ym === day.slice(0, 7) && dayCard}
+          </Fragment>
+        ))}
       </div>
     </>
   );
 }
 
-function DayCard({ day, events, clinic, today }: { day: ISODate; events: CalEvent[]; clinic: PublicScholar[]; today: ISODate }) {
+function DayCard({ day, events, clinic, today, onClose, ref }: {
+  day: ISODate; events: CalEvent[]; clinic: PublicScholar[]; today: ISODate; onClose: () => void; ref?: Ref<HTMLElement>;
+}) {
   return (
-    <section className="sc-card sc-day" aria-live="polite" aria-label="Selected day">
-      <h2>{longDate(day)}</h2>
+    <section ref={ref} className="sc-card sc-day" aria-live="polite" aria-label="Selected day">
+      <div className="sc-day-head"><h2>{longDate(day)}</h2><button className="sc-close" aria-label="Close" onClick={onClose}>×</button></div>
       {!events.length && !clinic.length && <p className="sc-muted">Nothing scheduled this day.</p>}
       {events.map(e => <EventCard key={e.kind + e.n} e={e} today={today} />)}
       {clinic.length > 0 && (
@@ -246,7 +286,7 @@ function Month({ ym, eventsOn, clinic, today, day, onPick }: {
   const first = at(ym + '-01');
   const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
   const dates = Array.from({ length: n }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
-  const ev = dates.flatMap(d => eventsOn.get(d) ?? []);
+  const ev = dates.flatMap(d => eventsOn.get(d) ?? []).filter(e => !e.cancelled);
   const clinicDays = dates.filter(d => clinic.has(d)).length;
   const summary = [
     ev.filter(e => e.kind === 'workshop').length && `${ev.filter(e => e.kind === 'workshop').length} workshop${ev.filter(e => e.kind === 'workshop').length > 1 ? 's' : ''}`,
@@ -262,8 +302,9 @@ function Month({ ym, eventsOn, clinic, today, day, onPick }: {
         {dates.map(d => {
           const e = eventsOn.get(d) ?? [];
           const c = clinic.get(d) ?? [];
-          const kind = e.find(x => x.kind === 'workshop') ? 'k-workshop' : e.length ? 'k-case' : '';
-          const label = [monthName(ym).split(' ')[0] + ' ' + +d.slice(8), ...e.map(kindLabel), c.length ? 'clinical training ' + c.map(s => s.initials).join(', ') : ''].filter(Boolean).join('; ');
+          const live = e.filter(x => !x.cancelled); // a cancelled session doesn't colour the day
+          const kind = live.find(x => x.kind === 'workshop') ? 'k-workshop' : live.length ? 'k-case' : '';
+          const label = [monthName(ym).split(' ')[0] + ' ' + +d.slice(8), ...e.map(x => kindLabel(x) + (x.cancelled ? ' (cancelled)' : '')), c.length ? 'clinical training ' + c.map(s => s.initials).join(', ') : ''].filter(Boolean).join('; ');
           const weekend = [0, 6].includes(at(d).getDay());
           return (
             <button key={d} className={`sc-cell ${kind}${d === today ? ' today' : ''}${d === day ? ' on' : ''}${weekend ? ' we' : ''}${d < today ? ' past' : ''}`}

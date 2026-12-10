@@ -1,0 +1,66 @@
+/* Training Hours panel (Cherng Scholars) */
+.planner .hours .hrs-wrap { overflow-x: auto; }
+.planner .hrs-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.planner .hrs-table th, .planner .hrs-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.planner .hrs-table thead th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-3); font-weight: 600; }
+.planner .hrs-table tbody th { font-weight: 600; white-space: nowrap; }
+.planner .hrs-sub { font-weight: 400; font-size: 11.5px; color: var(--fg-3); }
+.planner .hrs-num { white-space: nowrap; }
+.planner .hrs-num b { font-size: 15px; }
+.planner .hrs-num.strong b { color: var(--accent); font-size: 16px; }
+.planner .hrs-of { color: var(--fg-3); }
+.planner .hrs-missed-n { color: #B3261E; font-weight: 600; }
+.planner .hrs-detail > td { background: var(--surface-2); padding: 12px 14px; }
+.planner .hrs-help { margin: 0 0 10px; font-size: 12.5px; color: var(--fg-2); }
+.planner .hrs-help:last-child { margin: 10px 0 0; }
+.planner .btn-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.planner .hrs-items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 4px 16px; }
+.planner .hrs-items label { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border-radius: var(--radius-sm); cursor: pointer; }
+.planner .hrs-items label:hover { background: var(--surface); }
+.planner .hrs-items .off .hrs-kind, .planner .hrs-items .off .hrs-h, .planner .hrs-items .off .hrs-date { text-decoration: line-through; color: var(--fg-3); }
+.planner .hrs-date { width: 92px; flex-shrink: 0; color: var(--fg-2); }
+.planner .hrs-kind { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planner .hrs-kind.k-workshop { color: #6B3FA0; }
+.planner .hrs-kind.k-case { color: #8A5A00; }
+.planner .hrs-h { color: var(--fg-3); white-space: nowrap; }
+.planner .hrs-tag { font-size: 11px; font-weight: 600; color: #B3261E; background: #FCE8E6; border-radius: 999px; padding: 1px 8px; }
+@media (prefers-color-scheme: dark) {
+  .planner .hrs-kind.k-workshop { color: #C9A8F0; }
+  .planner .hrs-kind.k-case { color: #E8C170; }
+  .planner .hrs-missed-n, .planner .hrs-tag { color: #F2B8B5; }
+  .planner .hrs-tag { background: #4A1F1C; }
+}
+/* Phone: each scholar becomes a stacked block instead of a wide table */
+@media (max-width: 640px) {
+  .planner .hrs-table thead { display: none; }
+  .planner .hrs-table, .planner .hrs-table tbody, .planner .hrs-table tr, .planner .hrs-table th, .planner .hrs-table td { display: block; width: auto; }
+  .planner .hrs-table tbody tr:not(.hrs-detail) { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--border); padding: 6px 0; }
+  .planner .hrs-table tbody tr:not(.hrs-detail) > * { border: 0; padding: 5px 4px; }
+  .planner .hrs-table tbody th, .planner .hrs-table td.hrs-act { grid-column: 1 / -1; }
+  .planner .hrs-num::before { content: attr(data-label); display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-3); }
+  .planner .hrs-items { grid-template-columns: minmax(0, 1fr); }
+  .planner .hrs-date { width: 78px; }
+}
+.planner .hrs-req { font-size: 11px; color: var(--fg-3); margin-top: 2px; white-space: normal; }
+.planner .hrs-req.met { color: var(--ok); font-weight: 600; }
+.planner .hrs-req.short { color: #B3261E; }
+@media (prefers-color-scheme: dark) { .planner .hrs-req.short { color: #F2B8B5; } }
+
+/* Cherng Scholars panel: tab bar and Sessions editor */
+.planner .cherng { display: flex; flex-direction: column; gap: 14px; }
+.planner .cherng-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.planner .cherng-links { font-size: 12.5px; color: var(--fg-3); }
+.planner .cs-add { display: flex; gap: 8px; margin-bottom: 10px; }
+.planner .cs-table .cs-date, .planner .cs-table .cs-time { white-space: nowrap; }
+.planner .cs-table tr.past td { color: var(--fg-3); }
+.planner .cs-table tr.cancelled .cs-title { text-decoration: line-through; color: var(--fg-3); }
+.planner .cs-table .hrs-tag { margin-left: 8px; }
+.planner .cs-meta { font-size: 12px; color: var(--fg-3); }
+.planner .cs-note { margin-top: 4px; font-size: 12px; color: var(--fg-2); }
+.planner .cs-fields { grid-template-columns: 180px 1fr 1fr; }
+.planner .cs-hint { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--fg-3); }
+.planner .cs-check { display: flex; align-items: baseline; gap: 8px; font-size: 13px; flex-wrap: wrap; }
+@media (max-width: 640px) {
+  .planner .cs-fields { grid-template-columns: 1fr; }
+  .planner .cs-table tbody tr:not(.hrs-detail) > td:last-child { grid-column: 1 / -1; }
+}

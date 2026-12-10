@@ -1,7 +1,8 @@
 // Cherng Scholar cohort sessions shown on the public #/scholars page: acupuncture
 // workshops and case review discussions, all taught by Dr. Xiuling Ma. Cleared for
 // public use; no scholar names here (their clinic days come from Supabase, as initials).
-// Add next year's cohort as a new entry at the top of COHORTS.
+// These are the built-in dates: once a coordinator saves in Planner → Cherng Scholars → Sessions,
+// the saved copy (rot_docs public/cherng_sessions) is used instead and this list is only a fallback.
 
 export interface CohortSession {
   date: string; // YYYY-MM-DD
@@ -12,6 +13,12 @@ export interface CohortSession {
   title: string;
   /** Syllabus topics; each may have sub-points */
   topics?: { text: string; points?: string[] }[];
+  /** Stable id (kept when the date moves); set by the planner's session editor */
+  id?: string;
+  /** Shown as cancelled on the public page; not counted in training hours */
+  cancelled?: boolean;
+  /** Update note shown highlighted on the session (room change, speaker, etc.) */
+  note?: string;
 }
 
 export interface Cohort {

@@ -20,7 +20,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await page.getByLabel('Password').fill('correct-horse');
     await page.screenshot({ path: `${dir}/signin-${tag}.png` });
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await page.locator('.topbar-title').getByText('Planning').waitFor();
+    await page.locator('.topbar-title').getByText('Checklist').waitFor();
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${dir}/planner-${tag}.png` });
     if (info.project.name === 'phone') await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Availability' });

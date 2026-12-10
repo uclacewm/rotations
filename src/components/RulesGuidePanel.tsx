@@ -39,7 +39,7 @@ export function RulesGuidePanel({ onOpen, panelLabel }: Props) {
         </ol>
       </section>
 
-      <RuleCard icon="🗓" title="Using the Planning Tab" id="guide-planning-h" items={PLANNING_TIPS} />
+      <RuleCard icon="🗓" title="Using the Checklist" id="guide-planning-h" items={PLANNING_TIPS} />
       <RuleCard icon="⚠️" title="Universal Hard Rules — All Rotator Types" id="guide-hard-h" items={HARD_RULES} warn />
 
       <div className="two-col">

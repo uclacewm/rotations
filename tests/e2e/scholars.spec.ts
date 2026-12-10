@@ -11,14 +11,17 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
   await page.goto('./#/cherngscholars');
 
-  await expect(page.getByRole('heading', { name: 'Cherng Scholar Curriculum & Calendar 2026–2027' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cherng Scholar Training Calendar' })).toBeVisible();
+  await expect(page.getByText('Cherng Scholars Program · 2026–2027')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Online course on Bruin Learn ↗' })).toHaveAttribute('href', 'https://bruinlearn.ucla.edu/courses/196496');
 
-  // Calendar: legend with initials; the next day with something on is open (case review + clinic)
+  // Calendar: legend with initials; no day card until a date is tapped (case review + clinic)
   const legend = page.getByLabel('Legend');
   await expect(legend).toContainText('Clinical training:');
   await expect(legend.locator('.sc-chip')).toHaveText(['YT', 'GL']);
   const day = page.getByRole('region', { name: 'Selected day' });
+  await expect(day).toHaveCount(0);
+  await page.getByRole('button', { name: /^December 15;/ }).click();
   await expect(day.getByRole('heading', { level: 2 })).toHaveText('Tuesday, December 15, 2026');
   await expect(day).toContainText('Case review 2');
   await expect(day).toContainText('💻 Zoom');
@@ -33,11 +36,11 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   await expect(day).toContainText('Battlefield acupuncture');
   await expect(page.getByRole('button', { name: 'December 8; clinical training YT' })).toBeVisible();
 
-  // List: workshops and case reviews only, upcoming by default
+  // List: workshops and case reviews only, upcoming by default; the next one (12/15) is on the blue card, not repeated
   await page.getByRole('button', { name: '☰ List' }).click();
   const items = page.locator('.sc-list > li');
-  await expect(items).toHaveCount(6); // 12/15, 2/22, 3/30, 4/19, 6/15, 6/26
-  await expect(items.first()).toContainText('Case review 2');
+  await expect(items).toHaveCount(5); // 2/22, 3/30, 4/19, 6/15, 6/26
+  await expect(items.first()).toContainText('Workshop 4');
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(items).toHaveCount(10);
   await expect(page.locator('.sc-list')).not.toContainText('YT');
@@ -47,7 +50,7 @@ test('the old #/scholars address opens the Cherng scholars page', async ({ page 
   await mockSupabase(page);
   await page.goto('./#/scholars');
   await expect(page).toHaveURL(/#\/cherngscholars$/);
-  await expect(page.getByRole('heading', { name: /Cherng Scholar Curriculum & Calendar/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cherng Scholar Training Calendar' })).toBeVisible();
 });
 
 test('branded header with the next session, and a scholar can show only their own clinic days', async ({ page }) => {
@@ -71,6 +74,7 @@ test('branded header with the next session, and a scholar can show only their ow
   await page.getByRole('button', { name: 'Only GL' }).click();
   await expect(page).toHaveURL(/#\/cherngscholars\?s=GL$/);
   await expect(page.getByText("Showing GL's clinical training days.")).toBeVisible();
+  await page.getByRole('button', { name: /^December 15;/ }).click();
   const day = page.getByRole('region', { name: 'Selected day' });
   await expect(day.locator('.sc-clinic .sc-chip')).toHaveText(['GL']);
   await expect(day).toContainText('Case review 2'); // sessions for everyone stay
@@ -83,4 +87,58 @@ test('branded header with the next session, and a scholar can show only their ow
   await expect(page.getByRole('button', { name: 'December 8; clinical training YT' })).toBeVisible();
   await page.goto('./#/cherngscholars?s=yt');
   await expect(page.getByRole('button', { name: 'Only YT' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('first-time visitor: initials explained, calendar starts this month, details by the date, tidy list', async ({ page }) => {
+  const state = defaultState();
+  state.rotDocs.public = { scholar_calendar: { updatedAt: '2026-12-01T00:00:00Z', scholars: [
+    { initials: 'YT', cohort: '2026–2027', color: 0, days: ['2026-09-08', '2026-12-15', '2027-01-14'] },
+  ] } };
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
+  await page.goto('./#/cherngscholars');
+
+  // Where to go, how to join, and whom to ask
+  await expect(page.getByText('Locations and Zoom links are in your calendar invitations.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'cewm@mednet.ucla.edu' }).first()).toHaveAttribute('href', 'mailto:cewm@mednet.ucla.edu');
+
+  // Calendar: initials explained; months already over wait behind a button
+  await page.getByRole('button', { name: '▦ Calendar' }).click();
+  await expect(page.getByText('Tap your initials to see only your clinical training days. Tap a date for details.')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Selected day' })).toHaveCount(0);
+  const months = page.locator('.sc-month h3');
+  await expect(months.first()).toHaveText('December 2026');
+  await expect(page.getByRole('region', { name: 'September 2026' })).toHaveCount(0);
+  await page.getByRole('button', { name: '+ Show earlier months (5)' }).click();
+  await expect(months.first()).toHaveText('July 2026');
+  await expect(page.getByRole('button', { name: /^September 8;.*clinical training YT$/ })).toBeVisible();
+  await page.getByRole('button', { name: '− Hide earlier months' }).click();
+  await expect(months.first()).toHaveText('December 2026');
+
+  // A tapped date's details sit right after its month
+  await page.getByRole('button', { name: 'January 14; clinical training YT' }).click();
+  const day = page.getByRole('region', { name: 'Selected day' });
+  await expect(day.getByRole('heading', { level: 2 })).toHaveText('Thursday, January 14, 2027');
+  await expect(day).toBeInViewport();
+  await expect(page.locator('.sc-months > section')).toContainText(['December 2026', 'January 2027', 'Thursday, January 14, 2027']);
+  await page.getByRole('button', { name: 'Close' }).click();
+  await expect(day).toHaveCount(0);
+  await page.getByRole('button', { name: 'January 14; clinical training YT' }).click();
+  await page.getByRole('button', { name: 'January 14; clinical training YT' }).click(); // the same date again closes it
+  await expect(day).toHaveCount(0);
+
+  // List: the next-session card sits under the tabs; status tags only where the tab doesn't already say it
+  await page.getByRole('button', { name: '☰ List' }).click();
+  await expect(page.getByRole('region', { name: 'Next session' })).toBeVisible();
+  await expect(page.locator('.sc-list')).not.toContainText('Upcoming');
+  await page.getByRole('button', { name: 'Past', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Next session' })).toHaveCount(0);
+  await expect(page.locator('.sc-list')).not.toContainText('Completed');
+  await page.getByRole('button', { name: 'All', exact: true }).click();
+  await expect(page.locator('.sc-list')).toContainText('Completed');
+  await expect(page.locator('.sc-list')).toContainText('Upcoming');
+  await expect(page.locator('.sc-list')).toContainText('Case review 2'); // All still lists the next session
+  await expect(page.locator('footer')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Calendar view' }).click();
+  await expect(page.getByRole('button', { name: '▦ Calendar' })).toHaveAttribute('aria-pressed', 'true');
 });

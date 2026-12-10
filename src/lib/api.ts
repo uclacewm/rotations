@@ -7,6 +7,9 @@ import { sameCalendar, scholarCalendar, withCherngDays, type PublicScholarCalend
 import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
+import type { MissedMap } from './trainingHours';
+import type { Cohort } from '../data/scholars';
+import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSessions';
 
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://ujinmvuodyvgatzdnvjz.supabase.co';
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -273,4 +276,34 @@ export async function loadClinicPagers(): Promise<Record<string, string>> {
 }
 export async function saveClinicPagers(value: Record<string, string>): Promise<void> {
   await setDoc('kv', 'clinic_pagers', { value }, false);
+}
+
+// ---------- Cherng Scholar attendance (rot_docs kv/cherng_missed; coordinators only, never public) ----------
+/** Sessions marked missed: rotator id → item key ("2026-12-08:am", "ws:2026-12-03", "cr:…") → true. */
+export async function loadCherngMissed(): Promise<MissedMap> {
+  const d = await getDoc<{ value?: MissedMap }>('kv', 'cherng_missed');
+  return d?.value && typeof d.value === 'object' ? d.value : {};
+}
+/** Marks one session missed or attended, on top of the latest saved copy (other edits are kept). */
+export async function setCherngMissed(rotatorId: string, key: string, missed: boolean): Promise<MissedMap> {
+  const all = await loadCherngMissed();
+  const mine = { ...(all[rotatorId] ?? {}) };
+  if (missed) mine[key] = true; else delete mine[key];
+  const next = { ...all, [rotatorId]: mine };
+  if (!Object.keys(mine).length) delete next[rotatorId];
+  await setDoc('kv', 'cherng_missed', { value: next }, false);
+  return next;
+}
+
+// ---------- Cherng Scholar workshops and case reviews (rot_docs public/cherng_sessions; public read, coordinators write) ----------
+/** The saved program years, or null before the first save (the built-in list is used then). */
+export async function loadCherngSessions(): Promise<Cohort[] | null> {
+  const d = await getDoc<CherngSessionsDoc>('public', 'cherng_sessions');
+  return d && Array.isArray(d.cohorts) && d.cohorts.length ? normalizeCohorts(d.cohorts) : null;
+}
+/** Saves one program year on top of the latest saved copy (other years are kept). */
+export async function saveCherngCohort(c: Cohort, fallback: Cohort[]): Promise<Cohort[]> {
+  const next = putCohort((await loadCherngSessions()) ?? fallback, c);
+  await setDoc('public', 'cherng_sessions', { updatedAt: new Date().toISOString(), cohorts: next } satisfies CherngSessionsDoc, true);
+  return next;
 }
