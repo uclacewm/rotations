@@ -63,6 +63,15 @@ test('Draft Schedule builds a grid and saves a draft', async ({ page, isMobile }
   await page.getByRole('button', { name: '💾 Save draft' }).click();
   await expect.poll(() => (state.rotDocs.approved_schedules?.['101-2099-03-02'] as { ms4Grid?: { date: string; am: string }[] })
     ?.ms4Grid?.find(r => r.date === '2099-03-04')?.am).toBe('__out__');
+
+  // Week overview: one folded line above the grid that follows the row being edited
+  const week = page.locator('details.week-fold');
+  await expect(week).not.toHaveAttribute('open');
+  await expect(week.locator('summary')).toContainText('Week of 3/2:');
+  await page.getByLabel('3/10 AM provider').focus();
+  await expect(week.locator('summary')).toContainText('Week of 3/9:');
+  await week.locator('summary').click();
+  await expect(week.getByText("All rotators that week, with this draft's unsaved changes")).toBeVisible();
 });
 
 test('Availability week view marks leave, date conflicts and holidays', async ({ page, isMobile }) => {

@@ -1,0 +1,129 @@
+// Cherng Scholar schedule: a year of session dates (July–June), built, checked and
+// approved like the other Draft Schedule tabs. On approval the sessions are also
+// written to the scholar's record (`preassigned`), which the weekly email, the week
+// overview and other rotators' rule checks read. Pure functions only.
+import { buildRows, restoreRows, type GridRow } from './schedule';
+import type { ISODate, Preassigned, Rotator, SchedEntry } from './rotators';
+
+/** Cherng scholars are a one-year program ending June 30 unless a later last day is set. */
+export function cherngDefaultEnd(start: ISODate): ISODate {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(start)) return '';
+  const y = +start.slice(0, 4), m = +start.slice(5, 7);
+  return `${m >= 7 ? y + 1 : y}-06-30`;
+}
+
+/** Saved-schedule key for a scholar's year (one schedule per scholar). */
+export const cherngKey = (r: Rotator) => `${r.id}-${r.start || 'cherng'}`;
+
+/** A saved entry that belongs to the Cherng tab. */
+export const isCherngEntry = (h: SchedEntry) => h.rotatorType === 'cherng';
+
+const isWeekday = (iso: ISODate) => { const d = new Date(iso + 'T00:00:00').getDay(); return d >= 1 && d <= 5; };
+const OUT = new Set(['__out__', '__locked__', '__conflict__', '__blocked__', 'Online Curriculum']);
+const clean = (v?: string) => (v && !OUT.has(v) ? v : '');
+
+function rowFor(r: Rotator, date: ISODate): GridRow {
+  return buildRows(r, [{ date, week: null }])[0];
+}
+
+/**
+ * The scholar's grid: dates from the newest saved schedule, else from the record's
+ * pre-assigned sessions, with their providers filled in.
+ */
+export function cherngRows(r: Rotator, entry?: SchedEntry): GridRow[] {
+  const grid = entry?.resGrid || entry?.ms4Grid;
+  if (grid?.length) {
+    const dates = [...new Set(grid.map(g => g.date).filter(isWeekday))].sort();
+    return restoreRows(buildRows(r, dates.map(date => ({ date, week: null }))), entry, 'res');
+  }
+  const pre = (r.preassigned as Record<ISODate, Preassigned> | undefined) ?? {};
+  const dates = Object.keys(pre).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && isWeekday(d)).sort();
+  return buildRows(r, dates.map(date => ({ date, week: null }))).map(row => {
+    if (row.type !== 'clinical') return row;
+    const p = pre[row.date] ?? {};
+    return { ...row, am: row.lockAM ? '' : clean(p.am), pm: row.lockPM ? '' : clean(p.pm) };
+  });
+}
+
+export type DateProblem = 'invalid' | 'weekend' | 'duplicate' | 'outside';
+export const DATE_PROBLEM_TEXT: Record<DateProblem, string> = {
+  invalid: 'Pick a date first.',
+  weekend: 'Clinic sessions are on weekdays. Pick a Monday–Friday date.',
+  duplicate: 'That date is already on the schedule.',
+  outside: "That date is outside the scholar's start and last day.",
+};
+
+function dateProblem(rows: GridRow[], r: Rotator, date: ISODate, ignore = -1): DateProblem | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'invalid';
+  if (!isWeekday(date)) return 'weekend';
+  if (rows.some((x, j) => j !== ignore && x.date === date)) return 'duplicate';
+  if ((r.start && date < r.start) || (r.end && date > r.end)) return 'outside';
+  return null;
+}
+
+const sorted = (rows: GridRow[]) => [...rows].sort((a, b) => a.date.localeCompare(b.date));
+
+/** Adds an empty session date (kept in date order). */
+export function addCherngDate(rows: GridRow[], r: Rotator, date: ISODate): { rows: GridRow[]; problem: DateProblem | null } {
+  const problem = dateProblem(rows, r, date);
+  return problem ? { rows, problem } : { rows: sorted([...rows, rowFor(r, date)]), problem: null };
+}
+
+/**
+ * Moves a session to another date, keeping its providers. The providers are then
+ * checked again for the new date (rule checks and dropdown).
+ */
+export function moveCherngDate(rows: GridRow[], i: number, r: Rotator, date: ISODate): { rows: GridRow[]; problem: DateProblem | null } {
+  const problem = dateProblem(rows, r, date, i);
+  if (problem) return { rows, problem };
+  const old = rows[i];
+  const base = rowFor(r, date);
+  const moved = base.type === 'clinical' && old.type === 'clinical'
+    ? { ...base, am: base.lockAM ? '' : old.am, pm: base.lockPM ? '' : old.pm }
+    : base;
+  return { rows: sorted([...rows.filter((_, j) => j !== i), moved]), problem: null };
+}
+
+export function removeCherngDate(rows: GridRow[], i: number): GridRow[] {
+  return rows.filter((_, j) => j !== i);
+}
+
+/** Session dates where neither half has a provider (warned about before approving). */
+export function emptyCherngDates(rows: GridRow[]): ISODate[] {
+  return rows.filter(r => r.type === 'clinical' && !clean(r.am) && !clean(r.pm)).map(r => r.date);
+}
+
+/** The approved sessions as the record's `preassigned` field (date → am/pm). */
+export function preassignedFromRows(rows: GridRow[]): Record<ISODate, Preassigned> {
+  const out: Record<ISODate, Preassigned> = {};
+  for (const r of rows) {
+    if (r.type !== 'clinical') continue;
+    const am = r.lockAM ? '' : clean(r.am), pm = r.lockPM ? '' : clean(r.pm);
+    if (am || pm) out[r.date] = { am, pm };
+  }
+  return out;
+}
+
+/** Rows grouped by month for display: [{ ym: '2026-09', label: 'September 2026', items: [{ row, i }] }]. */
+export function byMonth(rows: GridRow[]): { ym: string; label: string; items: { row: GridRow; i: number }[] }[] {
+  const out: { ym: string; label: string; items: { row: GridRow; i: number }[] }[] = [];
+  rows.forEach((row, i) => {
+    const ym = row.date.slice(0, 7);
+    let g = out[out.length - 1];
+    if (!g || g.ym !== ym) {
+      const label = new Date(ym + '-01T00:00:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+      g = { ym, label, items: [] };
+      out.push(g);
+    }
+    g.items.push({ row, i });
+  });
+  return out;
+}
+
+/** "Grace Liu" → "GL"; "Mary-Ann de la Cruz" → "MC". Used when no calendar initials are set. */
+export function scholarInitials(name: string): string {
+  const parts = name.split(',')[0].replace(/\(.*?\)/g, ' ').split(/[\s,]+/).map(p => p.replace(/[^A-Za-z]/g, '')).filter(Boolean);
+  if (!parts.length) return '';
+  const first = parts[0], last = parts.length > 1 ? parts[parts.length - 1] : '';
+  return (first[0] + (last[0] ?? '')).toUpperCase();
+}

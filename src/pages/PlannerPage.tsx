@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import type { Session } from '@supabase/supabase-js';
 import '../styles/planner.css';
 import * as api from '../lib/api';
+import { onOpenPanel } from '../lib/plannerNav';
 import { AvailabilityPanel } from '../components/AvailabilityPanel';
 import { RulesGuidePanel } from '../components/RulesGuidePanel';
 import { RotatorEmailsPanel } from '../components/RotatorEmailsPanel';
@@ -109,6 +110,7 @@ function PlannerShell({ email }: { email: string }) {
   useEffect(() => {
     try { localStorage.setItem('rot-planner-panel', active); } catch { /* private mode */ }
   }, [active]);
+  useEffect(() => onOpenPanel(id => { if (ALL.some(p => p.id === id)) setActive(id); }), []);
 
   return (
     <div className="planner shell">

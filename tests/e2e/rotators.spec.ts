@@ -100,32 +100,59 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await edit.getByRole('button', { name: 'Save' }).click();
   await expect(edit).toBeHidden();
   expect(state.rotDocs.rotators['102']).toEqual(expect.objectContaining({ name: 'Ben Sample', end: '2099-04-24', email: 'ben@example.org' }));
-  // Cherng pre-assignments are edited on the scholar and drive the Cherng tables
+  // Cherng scholars: calendar initials and the hide switch live on the record
   await page.getByRole('button', { name: 'Edit Eve Scholar' }).click();
   const eve = page.getByRole('dialog', { name: 'Edit Eve Scholar' });
-  const pre = eve.getByRole('list', { name: 'Pre-assigned providers' });
-  await expect(pre).toContainText('Mar 10 2099: AM Mary Fok');
-  await eve.getByLabel('Pre-assigned: date').fill('2099-03-10');
-  await eve.getByLabel('Pre-assigned: PM provider').fill('Katie Hu');
-  await eve.getByRole('button', { name: 'Replace' }).click();
-  await eve.getByLabel('Pre-assigned: date').fill('2099-04-14');
-  await eve.getByLabel('Pre-assigned: AM provider').fill('Alan Chu');
-  await eve.getByLabel('Pre-assigned: PM provider').fill('Alan Chu');
-  await eve.getByRole('button', { name: 'Add session' }).click();
-  await expect(pre.locator('li')).toHaveCount(2);
+  await expect(eve.getByLabel('Calendar initials')).toHaveAttribute('placeholder', 'ES (from the name)');
+  await eve.getByLabel('End date').fill('2099-06-30');
+  await eve.getByLabel('Calendar initials').fill('ev');
+  await eve.getByLabel('Hide from public calendar').check();
   await eve.getByRole('button', { name: 'Save' }).click();
   await expect(eve).toBeHidden();
-  expect(state.rotDocs.rotators['104']).toEqual(expect.objectContaining({ preassigned: {
-    '2099-03-10': { am: '', pm: 'Katie Hu' }, '2099-04-14': { am: 'Alan Chu', pm: 'Alan Chu' },
-  } }));
+  expect(state.rotDocs.rotators['104']).toEqual(expect.objectContaining({
+    end: '2099-06-30', calendarInitials: 'EV', hidePublic: true, preassigned: { '2099-03-10': { am: 'Mary Fok', pm: '' } },
+  }));
 
-  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Draft Schedule' });
-  else await page.getByRole('button', { name: 'Draft Schedule', exact: true }).click();
-  await page.getByRole('tab', { name: 'Cherng Scholar' }).click();
+  // Sessions are edited in Draft Schedule → Cherng Scholar
+  await page.getByRole('button', { name: 'Edit Eve Scholar' }).click();
+  await page.getByRole('dialog', { name: 'Edit Eve Scholar' }).getByRole('button', { name: '📅 Edit sessions in Schedule' }).click();
+  await expect(page.getByRole('tab', { name: 'Cherng Scholar' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByLabel('Scholar', { exact: true })).toHaveValue('104');
+  const grid = page.getByRole('table', { name: 'Cherng session grid' });
+  await expect(grid.getByLabel('3/10 AM provider')).toHaveValue('Mary Fok');
+
+  await page.getByLabel('Add a date', { exact: true }).fill('2099-04-14');
+  await page.getByRole('button', { name: '➕ Add a date' }).click();
+  await grid.getByLabel('4/14 PM provider').selectOption('Katie Hu');
+  await expect(grid.getByRole('row', { name: /April 2099/ })).toBeVisible();
+
+  // Moving a session keeps the provider and checks it again on the new day
+  const checks = page.getByRole('region', { name: 'Rule checks' });
+  await grid.getByRole('button', { name: 'Move 3/10', exact: true }).click();
+  await grid.getByLabel('Move 3/10 to').fill('2099-03-11');
+  await expect(checks).toContainText("3/11 AM: Mary Fok isn't in clinic Wednesday AM");
+  await expect(page.getByRole('button', { name: '✅ Approve' })).toBeDisabled();
+  await grid.getByRole('button', { name: 'Move 3/11', exact: true }).click();
+  await grid.getByLabel('Move 3/11 to').fill('2099-03-12');
+  await expect(checks).toContainText('No rule problems found');
+
+  // Approving saves a version and writes the sessions back to the scholar
+  await page.getByRole('button', { name: '✅ Approve' }).click();
+  const approveDlg = page.getByRole('dialog', { name: 'Approve schedule' });
+  await approveDlg.getByLabel('Angela Ling').check();
+  await approveDlg.getByRole('button', { name: 'Approve' }).click();
+  await expect(approveDlg).toBeHidden();
+  await expect.poll(() => (state.rotDocs.rotators['104'] as { preassigned?: unknown } | undefined)?.preassigned).toEqual({
+    '2099-03-12': { am: 'Mary Fok', pm: '' }, '2099-04-14': { am: '', pm: 'Katie Hu' },
+  });
+  expect(state.rotDocs.approved_schedules?.['104-2099-03-10']).toEqual(expect.objectContaining({ approved: true, version: 1, rotatorType: 'cherng' }));
+
+  // Year view: the printable table
+  await page.getByRole('button', { name: 'Year view' }).click();
   const table = page.getByRole('table', { name: 'Eve Scholar: pre-assigned sessions' });
-  await expect(table.getByRole('columnheader')).toHaveText(['Month', 'Katie Hu', 'Alan Chu']);
-  await expect(table.getByRole('row', { name: /Mar/ })).toContainText('3/10 PM');
-  await expect(table.getByRole('row', { name: /Apr/ })).toContainText('4/14');
+  await expect(table.getByRole('columnheader')).toHaveText(['Month', 'Mary Fok', 'Katie Hu']);
+  await expect(table.getByRole('row', { name: /^Mar / })).toContainText('3/12 AM');
+  await expect(table.getByRole('row', { name: /^Apr / })).toContainText('4/14 PM');
 });
 
 test('Rotators: search, details and the evaluation file', async ({ page, isMobile }) => {

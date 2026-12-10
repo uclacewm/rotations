@@ -123,9 +123,12 @@ export function collectWeek(monday: ISODate, rotators: Rotator[], history: Sched
   }
   const rows: WeekRow[] = [];
   for (const r of rotators) {
-    const active = activeDatesInWeek(r, dates);
-    if (!active.size) continue;
     const id = String(r.id);
+    // Cherng scholars come only on their session dates, not every day of the year.
+    const active = r.type === 'cherng'
+      ? new Set(dates.filter(d => saved.has(`${id}:${d}`) || cherng[`${id}:${d}`]))
+      : activeDatesInWeek(r, dates);
+    if (!active.size) continue;
     const locks = new Map((r.dateSessions ?? []).filter(s => s.date && s.session).map(s => [s.date, s.session!.toLowerCase()]));
     const days: Record<ISODate, DayInfo | null> = {};
     for (const d of dates) {

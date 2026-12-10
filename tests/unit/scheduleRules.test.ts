@@ -80,3 +80,27 @@ describe('dropdown', () => {
       expect.objectContaining({ value: 'Ping Wang', disabled: true, label: expect.stringContaining('acupuncturist already this day') }));
   });
 });
+
+describe('Cherng Scholar tab', () => {
+  const c = ctx({ tab: 'cherng' });
+  it('skips once-per-rotation; warns when one preceptor takes a large share of the year', () => {
+    // Mary Fok works Mon/Tue/Thu at Santa Monica
+    const dates: [string, GridRow['dow']][] = [['2099-03-02', 'mon'], ['2099-03-03', 'tue'], ['2099-03-05', 'thu'], ['2099-03-09', 'mon'], ['2099-03-10', 'tue'], ['2099-03-12', 'thu']];
+    const heavy = dates.map(([d, w], i) => row(d, w, i < 3 ? 'Mary Fok' : 'Katie Hu', '', null));
+    const t = texts(heavy, c);
+    expect(t.some(x => x.includes('is with this rotator'))).toBe(false);
+    expect(t).toContain('warn: Mary Fok has 3 of 6 sessions (50%). Spread the year across more preceptors.');
+    const spread = dates.map(([d, w], i) => row(d, w, ['Mary Fok', 'Katie Hu', 'Ed Hui'][i % 3], '', null));
+    expect(texts(spread, c).filter(x => x.includes('sessions ('))).toEqual([]);
+    // Under 6 sessions the share isn't judged
+    expect(texts(heavy.slice(0, 3), c).filter(x => x.includes('sessions ('))).toEqual([]);
+  });
+  it('blocks a provider who is not in clinic that weekday/half (e.g. after a move)', () => {
+    expect(texts([row('2099-03-04', 'wed', 'Mary Fok', '', null)], c)).toContain("block: 3/4 AM: Mary Fok isn't in clinic Wednesday AM. Pick another provider or date.");
+    expect(texts([row('2099-03-04', 'wed', 'Mary Fok', '', null)]).filter(x => x.includes("isn't in clinic"))).toEqual([]);
+  });
+  it('blocks a session date that is a holiday or a full-day block', () => {
+    const hol = { ...row('2099-03-04', 'wed', '', '', null), type: 'holiday' as const };
+    expect(texts([hol], c)).toContainEqual(expect.stringMatching(/^block: 3\/4: holiday, no clinic/));
+  });
+});

@@ -8,6 +8,9 @@
 // location in a session (Dr. Ma and Dr. Ka-Kit Hui may take 2, 3 at the site); a week
 // short of 2–3 acupuncturist sessions when acupuncturists were free; an MS4's first
 // clinical session away from Santa Monica.
+// Cherng Scholar tab (a year of single sessions): no once-per-rotation or weekly
+// acupuncturist target; instead a provider who doesn't work that weekday/half (e.g.
+// after a session is moved) blocks, and one preceptor taking a large share warns.
 import { MA_FELLOWSHIP_DATES, MULTI_OK } from '../data/scheduling';
 import { providersForHalfDay, type ProviderIndex } from './availability';
 import { isOnLeave } from './leave';
@@ -104,7 +107,7 @@ export function scheduleIssues(rows: GridRow[], ctx: RuleContext): Issue[] {
       seen.set(n, d);
     }
   }
-  for (const [n, dates] of seen) if (dates.length > 1) {
+  if (ctx.tab !== 'cherng') for (const [n, dates] of seen) if (dates.length > 1) {
     issues.push({ level: 'warn', text: `${n} is with this rotator ${dates.length} times (${dates.map(md).join(', ')}). Aim for once per rotation; if unavoidable, use fellows and avoid consecutive weeks.` });
   }
 
@@ -140,6 +143,14 @@ export function scheduleIssues(rows: GridRow[], ctx: RuleContext): Issue[] {
     }
   }
 
+  if (ctx.tab === 'cherng') {
+    // A session date that became a holiday or a full-day block has to move or go.
+    for (const r of rows) if (r.type === 'holiday' || r.type === 'blocked') {
+      issues.push({ level: 'block', date: r.date, text: `${md(r.date)}: ${r.type === 'holiday' ? 'holiday, no clinic' : 'the scholar is blocked that day'}. Move or remove this date.` });
+    }
+    issues.push(...cherngIssues(cells, seen, ctx));
+  }
+
   // MS4: first clinical session at Santa Monica
   if (ctx.tab === 'ms4') {
     const first = cells.find(c => isProvider(c.v));
@@ -150,3 +161,33 @@ export function scheduleIssues(rows: GridRow[], ctx: RuleContext): Issue[] {
   }
   return issues;
 }
+
+/** Above this share of a scholar's sessions, one preceptor gets a warning (from 6 sessions up). */
+export const CHERNG_SHARE_LIMIT = 0.4;
+const CHERNG_SHARE_MIN = 6;
+
+function cherngIssues(cells: { r: GridRow; h: Half; v: string }[], seen: Map<string, ISODate[]>, ctx: RuleContext): Issue[] {
+  const out: Issue[] = [];
+  // Provider not in clinic that weekday/half (the dropdown never offers this, but a moved session keeps its provider)
+  for (const { r, h, v } of cells) {
+    if (!isProvider(v)) continue;
+    const here = providersForHalfDay(ctx.index, ctx.overrides, dowOf(r.date), h, () => false, SCHEDULE);
+    for (const n of names(v)) {
+      const maOk = n !== 'Xiuling Ma' || MA_FELLOWSHIP_DATES.has(r.date);
+      if (!maOk || !here.some(p => p.name === n)) {
+        out.push({ level: 'block', date: r.date, half: h, text: `${md(r.date)} ${H(h)}: ${n} isn't in clinic ${DAY_NAMES[dowOf(r.date)]} ${H(h)}. Pick another provider or date.` });
+      }
+    }
+  }
+  // One preceptor with a large share of the year's sessions
+  const sessions = new Set(cells.filter(c => isProvider(c.v)).map(c => c.r.date)).size;
+  if (sessions >= CHERNG_SHARE_MIN) {
+    for (const [n, dates] of seen) {
+      if (dates.length / sessions > CHERNG_SHARE_LIMIT) {
+        out.push({ level: 'warn', text: `${n} has ${dates.length} of ${sessions} sessions (${Math.round((dates.length / sessions) * 100)}%). Spread the year across more preceptors.` });
+      }
+    }
+  }
+  return out;
+}
+const DAY_NAMES: Record<string, string> = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday' };

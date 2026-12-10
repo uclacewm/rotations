@@ -124,3 +124,22 @@
   .planner .rule-checks.has-block { border-color: #FDA4AF; background: #3B0D18; }
   .planner .rule-checks .rc-block { color: #FDA4AF; }
 }
+
+/* Week overview: folded to one line above the grid */
+.planner .week-fold > summary { list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 16px; cursor: pointer; font-weight: 600; font-size: 14px; }
+.planner .week-fold > summary::-webkit-details-marker { display: none; }
+.planner .week-fold > summary:hover { background: var(--surface-2); }
+.planner .week-fold[open] > summary { border-bottom: 1px solid var(--border); }
+.planner .week-fold-title { min-width: 0; }
+.planner .week-fold-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+
+/* Cherng Scholar sessions */
+.planner .seg-sm .seg-btn { padding: 6px 12px; font-size: 12.5px; }
+.planner .sched-setup .seg-sm { align-self: flex-end; }
+.planner .cherng-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.planner .cherng-add label { font-weight: 600; }
+.planner .cherng-grid tr.sg-month th { background: var(--surface-2); text-align: left; font-size: 12.5px; font-weight: 700; color: var(--fg-2); padding: 6px 10px; }
+.planner .cherng-grid .sg-actions { white-space: nowrap; text-align: right; }
+.planner .cherng-grid .sg-actions .btn + .btn { margin-left: 4px; }
+.planner .cherng-grid .sg-move { width: 140px; font: inherit; font-size: 12.5px; }
+.planner .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

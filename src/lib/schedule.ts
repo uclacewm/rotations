@@ -253,12 +253,12 @@ export function emptyClinicalDates(rows: GridRow[]): ISODate[] {
 
 export interface SaveTarget { key: string; rotator: Rotator; startDate: string; tab: Tab }
 
-/** Draft for the active tab only (legacy also stored whatever the other tab's grid held). */
+/** Draft for the active tab only (legacy also stored whatever the other tab's grid held). Cherng grids are kept in resGrid. */
 export function draftEntry(t: SaveTarget, rows: GridRow[], now: Date): SchedEntry {
   const grid = toSchedRows(rows);
   return {
     key: t.key, rotatorName: t.rotator.name, rotatorId: String(t.rotator.id), startDate: t.startDate,
-    rotatorType: t.rotator.type || '', ms4Grid: t.tab === 'ms4' ? grid : null, resGrid: t.tab === 'res' ? grid : null,
+    rotatorType: t.rotator.type || '', ms4Grid: t.tab === 'ms4' ? grid : null, resGrid: t.tab !== 'ms4' ? grid : null,
     approved: false, savedAt: now.toISOString(),
   };
 }

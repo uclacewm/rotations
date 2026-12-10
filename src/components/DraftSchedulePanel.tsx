@@ -1,16 +1,20 @@
 // Draft Schedule: build a rotator's half-day schedule, save it as a draft, approve it,
 // print it, and browse saved schedules. Logic lives in src/lib/schedule.ts.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type SyntheticEvent } from 'react';
 import '../styles/schedule.css';
 import * as api from '../lib/api';
 import { APPROVERS } from '../data/scheduling';
 import type { LeaveEntry } from '../lib/leave';
+import {
+  addCherngDate, byMonth, cherngKey, cherngRows, DATE_PROBLEM_TEXT, emptyCherngDates, moveCherngDate, preassignedFromRows, removeCherngDate,
+} from '../lib/cherngSchedule';
+import { takeIntent } from '../lib/plannerNav';
 import { cherngTables, isCompleted, type CherngTable } from '../lib/rotatorList';
-import { findRotator, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
+import { findRotator, isRealProvider, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
 import {
   DAY_SHORT, EDITABLE_TYPES, FIXED_OPTIONS, MS4_TYPES, RES_TYPES, WHOLE_DAY_LABELS,
   approvedEntry, assignedFor, buildRows, cellLoc, dateOptions, defaultDateOption, didacticsFor, didacticsOn,
-  draftEntry, emptyClinicalDates, entryToRestore, historyLabel, isMonday, locClass, locLabel, md,
+  draftEntry, emptyClinicalDates, entryToRestore, familyEntries, historyLabel, isMonday, locClass, locLabel, md,
   othersByWeek, providerGroups, restoreRows, scheduleStatus, selectionDates, setCell, setRowType, tabFor,
   weekGridDates, weeksFor, type DayType, type GridRow, type OptionContext, type SaveTarget, type Tab,
 } from '../lib/schedule';
@@ -34,7 +38,9 @@ interface Build { tab: Tab; rotId: string; start: string }
 
 export function DraftSchedulePanel() {
   const data = useRotatorData();
-  const { rotators, history, cherngMap, cherngCardsHtml, consolidated, draftSchedules, reload } = data;
+  const { rotators, history: msHistory, cherngHistory, cherngMap, cherngCardsHtml, consolidated, draftSchedules, reload } = data;
+  /** Every saved schedule (all tabs), newest first; msHistory alone feeds other rotators' checks. */
+  const history = useMemo(() => [...msHistory, ...cherngHistory].sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || '')), [msHistory, cherngHistory]);
   const avail = useAvailability();
   const [leave, setLeave] = useState<LeaveEntry[]>([]);
   useEffect(() => { api.loadFacultyLeave().then(setLeave).catch(() => setLeave([])); }, []);
@@ -49,10 +55,12 @@ export function DraftSchedulePanel() {
   const [approveOpen, setApproveOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [focusDate, setFocusDate] = useState('');
+  const [cherngView, setCherngView] = useState<'edit' | 'year'>('edit');
 
   const rot = build ? findRotator(list, build.rotId) : undefined;
-  const key = build && build.start ? `${build.rotId}-${build.start}` : '';
-  const target: SaveTarget | null = rot && build && key && build.tab !== 'cherng' ? { key, rotator: rot, startDate: build.start, tab: build.tab } : null;
+  const key = build?.tab === 'cherng' ? (rot ? cherngKey(rot) : '') : build && build.start ? `${build.rotId}-${build.start}` : '';
+  const target: SaveTarget | null = rot && build && key ? { key, rotator: rot, startDate: build.tab === 'cherng' ? rot.start || '' : build.start, tab: build.tab } : null;
   const status = scheduleStatus(history, key);
   const viewing = viewKey ? history.find(h => h.key === viewKey) : undefined;
 
@@ -60,7 +68,13 @@ export function DraftSchedulePanel() {
   function load(b: Build | null, from?: SchedEntry) {
     setBuild(b);
     setViewKey('');
-    if (!b || !b.rotId || !b.start || b.tab === 'cherng') { setRows(null); return; }
+    setFocusDate('');
+    if (b?.tab === 'cherng') {
+      const r = b.rotId ? findRotator(list, b.rotId) : undefined;
+      setRows(r ? cherngRows(r, from ?? familyEntries(history, cherngKey(r))[0]) : null);
+      return;
+    }
+    if (!b || !b.rotId || !b.start) { setRows(null); return; }
     const r = findRotator(list, b.rotId);
     if (!r) { setRows(null); return; }
     let dates: { date: ISODate; week: number | null }[];
@@ -73,6 +87,7 @@ export function DraftSchedulePanel() {
 
   function pickRotator(t: Tab, id: string) {
     const r = findRotator(list, id);
+    if (t === 'cherng') { load({ tab: t, rotId: r ? id : '', start: '' }); return; }
     if (!r) { load(id ? null : { tab: t, rotId: '', start: '' }); return; }
     const opts = t === 'res' ? dateOptions(r, today) : null;
     load({ tab: t, rotId: id, start: opts ? defaultDateOption(opts) : r.start || '' });
@@ -81,9 +96,11 @@ export function DraftSchedulePanel() {
   function editEntry(h: SchedEntry) {
     const r = h.rotatorId != null ? findRotator(list, String(h.rotatorId)) : undefined;
     const t = tabFor(r, h);
-    if (!r || t === 'cherng') { toast.show('That rotator is no longer on the list, so this schedule can only be viewed.', 'error'); return; }
+    if (!r) { toast.show('That rotator is no longer on the list, so this schedule can only be viewed.', 'error'); return; }
+    if (t === 'cherng' && !consolidated) { toast.show('Cherng schedules can be edited once rotators are saved as planner records (Rotators page).', 'error'); return; }
     setTab(t);
-    load({ tab: t, rotId: String(r.id), start: h.startDate || r.start || '' }, h);
+    if (t === 'cherng') setCherngView('edit');
+    load({ tab: t, rotId: String(r.id), start: t === 'cherng' ? '' : h.startDate || r.start || '' }, h);
     toast.show(`Loaded ${h.rotatorName}'s schedule for editing.`, 'success');
   }
 
@@ -105,6 +122,8 @@ export function DraftSchedulePanel() {
     try {
       const entry = approvedEntry(target, rows, history, by, reason, new Date());
       await api.saveSchedule(entry as SchedEntry & { key: string });
+      // The scholar's record carries the approved sessions for the weekly email and other rotators' checks.
+      if (target.tab === 'cherng') await api.saveRotator({ ...target.rotator, preassigned: preassignedFromRows(rows) });
       dropLocalHistory(entry.key!);
       await reload();
       setApproveOpen(false);
@@ -138,7 +157,33 @@ export function DraftSchedulePanel() {
     if (!openPrintWindow(html)) toast.show('Pop-up blocked — allow pop-ups for this site, then try again.', 'error');
   }
 
+  // Opened from Rotators → "Edit sessions in Schedule"
+  useEffect(() => {
+    if (rotators === null) return;
+    const intent = takeIntent('schedule');
+    if (!intent?.tab) return;
+    setTab(intent.tab);
+    if (intent.tab === 'cherng') setCherngView('edit');
+    if (intent.rotId) pickRotator(intent.tab, intent.rotId);
+  }, [rotators === null]);
+
   if (rotators === null) return <div className="panel-body sched"><div className="empty">Loading…</div></div>;
+
+  const othersWeek = rot ? othersByWeek(msHistory, list, cherngMap, String(rot.id)) : new Map<ISODate, Set<string>>();
+  const issues = build?.tab === tab && rot && rows ? scheduleIssues(rows, {
+    index: avail.index, overrides: avail.overrides, leave, today, tab: build.tab,
+    sessions: othersBySession(msHistory, list, cherngMap, String(rot.id)),
+  }) : [];
+  const weekCard = build?.tab === tab && rot && rows && target && rows.length > 0 && (
+    <WeekOverview rows={rows} focusDate={focusDate} rotId={String(rot.id)} rotators={list}
+      history={[draftEntry(target, rows, new Date(8.64e15)), ...msHistory]} cherngMap={cherngMap} />
+  );
+  const printDraft = () => {
+    if (!rot || !rows || !target) return;
+    const fam = familyEntries(history, key).find(h => h.approved) as (SchedEntry & { approvedBy?: string; approvedAt?: string }) | undefined;
+    const d = draftEntry(target, rows, new Date());
+    print(rot.name, rot.type || '', d.ms4Grid || d.resGrid || [], fam?.approvedBy, fam?.approvedAt);
+  };
 
   return (
     <div className="panel-body sched">
@@ -166,32 +211,36 @@ export function DraftSchedulePanel() {
             (viewing.ms4Grid || viewing.resGrid || []), (viewing as { approvedBy?: string }).approvedBy, viewing.approved ? (viewing as { approvedAt?: string }).approvedAt || viewing.savedAt : undefined)}
           onDelete={() => setDeleteOpen(true)} />
       ) : tab === 'cherng' ? (
-        <CherngTab html={cherngCardsHtml} tables={consolidated ? cherngTables(list) : null} onPrintBlocked={() => toast.show('Pop-up blocked — allow pop-ups for this site, then try again.', 'error')} />
+        <>
+          <CherngSetup rotators={list} today={today} rotId={build?.tab === 'cherng' ? build.rotId : ''} view={cherngView}
+            editable={consolidated} onView={setCherngView} onRotator={id => pickRotator('cherng', id)} />
+          {cherngView === 'year' || !consolidated ? (
+            <CherngTab html={cherngCardsHtml} tables={consolidated ? cherngTables(list) : null} onPrintBlocked={() => toast.show('Pop-up blocked — allow pop-ups for this site, then try again.', 'error')} />
+          ) : build?.tab === 'cherng' && rot && rows && (
+            <>
+              {weekCard}
+              <CherngGrid rot={rot} rows={rows} setRows={setRows} status={status} busy={busy} issues={issues} others={othersWeek}
+                ctx={{ index: avail.index, overrides: avail.overrides, leave, today }} onFocusDate={setFocusDate}
+                onProblem={t => toast.show(t, 'error')}
+                onSave={() => void saveDraft()} onApprove={() => setApproveOpen(true)} onPrint={printDraft} />
+            </>
+          )}
+        </>
       ) : (
         <>
           <Setup tab={tab} rotators={list} today={today} build={build?.tab === tab ? build : null}
             onRotator={id => pickRotator(tab, id)} onStart={start => build && load({ ...build, start })} />
+          {weekCard}
           {build?.tab === tab && rot && rows && (
             <GridCard rot={rot} build={build} rows={rows} setRows={setRows} status={status} busy={busy}
-              ctx={{ index: avail.index, overrides: avail.overrides, leave, today }}
-              issues={scheduleIssues(rows, { index: avail.index, overrides: avail.overrides, leave, today, tab: build.tab,
-                sessions: othersBySession(history, list, cherngMap, String(rot.id)) })}
-              others={othersByWeek(history, list, cherngMap, String(rot.id))}
-              onSave={() => void saveDraft()} onApprove={() => setApproveOpen(true)}
-              onPrint={() => {
-                const fam = history.find(h => h.key === key || (h.key ?? '').startsWith(key + '-v'));
-                const appr = fam?.approved ? fam as SchedEntry & { approvedBy?: string; approvedAt?: string } : undefined;
-                print(rot.name, rot.type || '', draftEntry(target!, rows, new Date()).ms4Grid || draftEntry(target!, rows, new Date()).resGrid || [], appr?.approvedBy, appr?.approvedAt);
-              }} />
-          )}
-          {build?.tab === tab && rot && rows && target && (
-            <WeekOverview rows={rows} rotators={list} history={[draftEntry(target, rows, new Date(8.64e15)), ...history]} cherngMap={cherngMap} />
+              ctx={{ index: avail.index, overrides: avail.overrides, leave, today }} issues={issues} others={othersWeek}
+              onFocusDate={setFocusDate} onSave={() => void saveDraft()} onApprove={() => setApproveOpen(true)} onPrint={printDraft} />
           )}
         </>
       )}
 
       <ApproveDialog open={approveOpen} isUpdate={status.approved} nextVersion={status.version + 1} busy={busy}
-        emptyDates={rows ? emptyClinicalDates(rows) : []} onClose={() => setApproveOpen(false)} onConfirm={(by, reason) => void approve(by, reason)} />
+        emptyDates={rows ? (build?.tab === 'cherng' ? emptyCherngDates(rows) : emptyClinicalDates(rows)) : []} onClose={() => setApproveOpen(false)} onConfirm={(by, reason) => void approve(by, reason)} />
       <Dialog open={deleteOpen} title="Delete schedule?" onClose={() => setDeleteOpen(false)}
         actions={<>
           <button className="btn btn-ghost btn-sm" onClick={() => setDeleteOpen(false)}>Cancel</button>
@@ -250,9 +299,10 @@ function Setup({ tab, rotators, today, build, onRotator, onStart }: {
 }
 
 // ---------- the editable grid ----------
-function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues, onSave, onApprove, onPrint }: {
+function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues, onFocusDate, onSave, onApprove, onPrint }: {
   rot: Rotator; build: Build; rows: GridRow[]; setRows: (r: GridRow[]) => void; status: { approved: boolean; version: number };
-  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; issues: Issue[]; onSave: () => void; onApprove: () => void; onPrint: () => void;
+  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; issues: Issue[];
+  onFocusDate: (d: ISODate) => void; onSave: () => void; onApprove: () => void; onPrint: () => void;
 }) {
   if (build.tab === 'ms4' && !isMonday(build.start)) {
     return <div className="alert alert-warn" role="alert">Pick a Monday as the start date (week 1 begins on Monday).</div>;
@@ -278,7 +328,7 @@ function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues
         <span className="warn">⚠ assigned this week or with another rotator</span><span>🚫 blocked</span>
       </div>
       <div className="table-wrap">
-        <table className="sched-grid" aria-label="Schedule grid">
+        <table className="sched-grid" aria-label="Schedule grid" onFocusCapture={e => focusRow(e, onFocusDate)}>
           <thead><tr>
             <th scope="col">Date</th><th scope="col">Day</th><th scope="col">Type</th>
             <th scope="col" className="am">AM provider</th><th scope="col">AM location</th>
@@ -293,15 +343,29 @@ function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues
         </table>
       </div>
       <RuleChecks issues={issues} />
-      <div className="card-actions">
-        <button className="btn btn-ghost btn-sm" onClick={onSave} disabled={busy || status.approved}
-          title={status.approved ? 'Approved — use Update to save changes as a new version' : undefined}>💾 Save draft</button>
-        <button className="btn btn-primary btn-sm" onClick={onApprove} disabled={busy || blocks > 0}
-          title={blocks ? 'Fix the ⛔ items above before approving' : undefined}>{status.approved ? '✏️ Update' : '✅ Approve'}</button>
-        <button className="btn btn-ghost btn-sm" onClick={onPrint}>🖨 Print</button>
-      </div>
+      <GridActions status={status} busy={busy} blocks={blocks} onSave={onSave} onApprove={onApprove} onPrint={onPrint} />
     </section>
   );
+}
+
+function GridActions({ status, busy, blocks, onSave, onApprove, onPrint }: {
+  status: { approved: boolean; version: number }; busy: boolean; blocks: number; onSave: () => void; onApprove: () => void; onPrint: () => void;
+}) {
+  return (
+    <div className="card-actions">
+      <button className="btn btn-ghost btn-sm" onClick={onSave} disabled={busy || status.approved}
+        title={status.approved ? 'Approved — use Update to save changes as a new version' : undefined}>💾 Save draft</button>
+      <button className="btn btn-primary btn-sm" onClick={onApprove} disabled={busy || blocks > 0}
+        title={blocks ? 'Fix the ⛔ items above before approving' : undefined}>{status.approved ? '✏️ Update' : '✅ Approve'}</button>
+      <button className="btn btn-ghost btn-sm" onClick={onPrint}>🖨 Print</button>
+    </div>
+  );
+}
+
+/** Reports the date of the row a dropdown or button inside the grid was focused in. */
+function focusRow(e: FocusEvent, onFocusDate: (d: ISODate) => void) {
+  const d = (e.target as HTMLElement).closest<HTMLElement>('[data-date]')?.dataset.date;
+  if (d) onFocusDate(d);
 }
 
 /** Scheduling rules for this grid: ⛔ items block approval, ⚠ items are advice. */
@@ -341,14 +405,14 @@ function GridRowView({ row: r, i, rows, setRows, ctx, others, weekEnd }: {
   const cls = `sg-row t-${r.type}${weekEnd ? ' week-end' : ''}${r.conflict ? ' has-conflict' : ''}`;
   if (r.type === 'holiday' || r.type === 'blocked') {
     return (
-      <tr className={cls}>{dateCell}<td className="sg-day">{DAY_SHORT[r.dow]}</td>
+      <tr className={cls} data-date={r.date}>{dateCell}<td className="sg-day">{DAY_SHORT[r.dow]}</td>
         <td colSpan={5} className="sg-note">{r.type === 'holiday' ? `🏫 No session — ${holidayName(r.date)}` : '⛔ Not available — rotator conflict'}</td></tr>
     );
   }
   const dl = didacticsOn(r.date);
   return (
     <>
-      <tr className={cls}>
+      <tr className={cls} data-date={r.date}>
         {dateCell}
         <td className="sg-day">{DAY_SHORT[r.dow]}</td>
         <td>
@@ -407,27 +471,180 @@ function HalfCell({ row: r, i, half, rows, setRows, ctx, others }: {
 }
 
 // ---------- week overview ----------
-function WeekOverview({ rows, rotators, history, cherngMap }: { rows: GridRow[]; rotators: Rotator[]; history: SchedEntry[]; cherngMap: Record<string, { am?: string; pm?: string }> }) {
+const WEEK_OPEN_KEY = 'sched-week-open';
+const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches;
+function readWeekOpen(): boolean {
+  if (isPhone()) return false; // always starts folded on a phone
+  try { return localStorage.getItem(WEEK_OPEN_KEY) === '1'; } catch { return false; }
+}
+
+/**
+ * Who else is in clinic in the week being edited, folded to one line above the grid.
+ * It follows the row last focused in the grid; Prev/Next browse the schedule's weeks.
+ */
+function WeekOverview({ rows, focusDate, rotId, rotators, history, cherngMap }: {
+  rows: GridRow[]; focusDate: ISODate; rotId: string; rotators: Rotator[]; history: SchedEntry[]; cherngMap: Record<string, { am?: string; pm?: string }>;
+}) {
   const weeks = useMemo(() => [...new Set(rows.map(r => mondayOf(r.date)))].sort(), [rows]);
   const [picked, setPicked] = useState('');
+  const [open, setOpen] = useState(readWeekOpen);
+  useEffect(() => { if (focusDate) setPicked(mondayOf(focusDate)); }, [focusDate]);
   const week = weeks.includes(picked) ? picked : weeks[0];
   const idx = weeks.indexOf(week);
   const weekRows = useMemo(() => (week ? collectWeek(week, rotators, history, cherngMap) : []), [week, rotators, history, cherngMap]);
   if (!week) return null;
+  const others = weekRows.filter(w => w.rotId !== rotId && Object.values(w.days).some(d => d && d.dayType === 'clinical' && (isRealProvider(d.am) || isRealProvider(d.pm)))).length;
+  const toggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
+    const next = e.currentTarget.open;
+    setOpen(next);
+    if (!isPhone()) try { localStorage.setItem(WEEK_OPEN_KEY, next ? '1' : '0'); } catch { /* private mode */ }
+  };
   return (
-    <section className="card" aria-labelledby="sched-week-h">
-      <div className="card-head"><span aria-hidden>🗓</span><div>
-        <div className="card-title" id="sched-week-h">Week overview</div>
-        <div className="card-sub">All rotators that week, with this draft's unsaved changes</div></div>
-        {weeks.length > 1 && (
-          <div className="card-head-actions week-nav">
-            <button className="btn btn-ghost btn-sm" onClick={() => setPicked(weeks[idx - 1])} disabled={idx <= 0} aria-label="Previous week">‹ Prev</button>
-            <span className="week-label">{weekOptionLabel(week)}</span>
-            <button className="btn btn-ghost btn-sm" onClick={() => setPicked(weeks[idx + 1])} disabled={idx >= weeks.length - 1} aria-label="Next week">Next ›</button>
+    <details className="card week-fold" open={open} onToggle={toggle}>
+      <summary className="week-fold-sum">
+        <span aria-hidden>🗓</span>
+        <span className="week-fold-title">Week of {md(week)}: {others ? `${others} other rotator${others > 1 ? 's' : ''} in clinic` : 'no other rotators in clinic'}</span>
+        <span className="toggle-arrow" aria-hidden>{open ? '▾' : '▸'}</span>
+      </summary>
+      <div className="card-body">
+        <div className="week-fold-bar">
+          <span className="muted">All rotators that week, with this draft's unsaved changes</span>
+          {weeks.length > 1 && (
+            <div className="week-nav">
+              <button className="btn btn-ghost btn-sm" onClick={() => setPicked(weeks[idx - 1])} disabled={idx <= 0} aria-label="Previous week">‹ Prev</button>
+              <span className="week-label">{weekOptionLabel(week)}</span>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPicked(weeks[idx + 1])} disabled={idx >= weeks.length - 1} aria-label="Next week">Next ›</button>
+            </div>
+          )}
+        </div>
+        <WeekCalendar week={week} rows={weekRows} />
+      </div>
+    </details>
+  );
+}
+
+// ---------- Cherng Scholar: scholar picker and session grid ----------
+function CherngSetup({ rotators, today, rotId, view, editable, onView, onRotator }: {
+  rotators: Rotator[]; today: ISODate; rotId: string; view: 'edit' | 'year'; editable: boolean;
+  onView: (v: 'edit' | 'year') => void; onRotator: (id: string) => void;
+}) {
+  const byStart = (a: Rotator, b: Rotator) => (a.start || '').localeCompare(b.start || '');
+  const mine = rotators.filter(r => r.type === 'cherng');
+  const active = mine.filter(r => !isCompleted(r, today)).sort(byStart);
+  const done = mine.filter(r => isCompleted(r, today)).sort(byStart);
+  return (
+    <section className="card" aria-label="Cherng Scholar setup">
+      <div className="card-body sched-setup">
+        {editable && view === 'edit' && (
+          <div className="field">
+            <label htmlFor="sched-cherng-rot">Scholar</label>
+            <select id="sched-cherng-rot" value={rotId} onChange={e => onRotator(e.target.value)}>
+              <option value="">— select scholar —</option>
+              {active.map(r => <option key={String(r.id)} value={String(r.id)}>{r.name}</option>)}
+              {done.length > 0 && <optgroup label="Completed">{done.map(r => <option key={String(r.id)} value={String(r.id)}>{r.name} ✓</option>)}</optgroup>}
+            </select>
           </div>
         )}
+        {editable && (
+          <div className="seg seg-sm" role="group" aria-label="Cherng view">
+            <button className={'seg-btn' + (view === 'edit' ? ' on' : '')} aria-pressed={view === 'edit'} onClick={() => onView('edit')}>Sessions</button>
+            <button className={'seg-btn' + (view === 'year' ? ' on' : '')} aria-pressed={view === 'year'} onClick={() => onView('year')}>Year view</button>
+          </div>
+        )}
+        {!editable && <p className="muted">Cherng sessions can be edited here once rotators are saved as planner records (button on the Rotators page).</p>}
+        {editable && !mine.length && <p className="muted">No Cherng scholars yet. Add them on the Rotators page.</p>}
       </div>
-      <div className="card-body"><WeekCalendar week={week} rows={weekRows} /></div>
+    </section>
+  );
+}
+
+function CherngGrid({ rot, rows, setRows, status, busy, ctx, others, issues, onFocusDate, onProblem, onSave, onApprove, onPrint }: {
+  rot: Rotator; rows: GridRow[]; setRows: (r: GridRow[]) => void; status: { approved: boolean; version: number };
+  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; issues: Issue[];
+  onFocusDate: (d: ISODate) => void; onProblem: (text: string) => void; onSave: () => void; onApprove: () => void; onPrint: () => void;
+}) {
+  const [addDate, setAddDate] = useState('');
+  const [moving, setMoving] = useState(-1);
+  const blocks = issues.filter(x => x.level === 'block').length;
+  const sessions = rows.filter(r => r.type === 'clinical').length;
+  const add = () => {
+    const res = addCherngDate(rows, rot, addDate);
+    if (res.problem) { onProblem(DATE_PROBLEM_TEXT[res.problem]); return; }
+    setRows(res.rows);
+    setAddDate('');
+    onFocusDate(addDate);
+  };
+  const move = (i: number, date: string) => {
+    if (!date) return;
+    const res = moveCherngDate(rows, i, rot, date);
+    if (res.problem) { onProblem(DATE_PROBLEM_TEXT[res.problem]); return; }
+    setRows(res.rows);
+    setMoving(-1);
+    onFocusDate(date);
+  };
+  return (
+    <section className="card" aria-labelledby="sched-cherng-h">
+      <div className="card-head"><span aria-hidden>📅</span><div>
+        <div className="card-title" id="sched-cherng-h">{rot.name} · {rot.start ? fmtShort(rot.start) : '?'} – {rot.end ? fmtShort(rot.end) : '?'}</div>
+        <div className="card-sub">{sessions} session{sessions === 1 ? '' : 's'} · grouped by month</div></div>
+        {status.approved && <span className="badge-ok">✓ Approved · v{status.version}</span>}
+      </div>
+      <div className="sched-legend" aria-label="Dropdown key">
+        <span>★ preferred time</span><span className="muted">no star: available, not preferred</span>
+        <span className="warn">⚠ assigned this week or with another rotator</span><span>🚫 blocked</span>
+      </div>
+      <div className="cherng-add chip-add">
+        <label htmlFor="cherng-add-date">Add a date</label>
+        <input id="cherng-add-date" type="date" value={addDate} min={rot.start} max={rot.end}
+          onChange={e => setAddDate(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} />
+        <button className="btn btn-ghost btn-sm" onClick={add} disabled={!addDate}>➕ Add a date</button>
+      </div>
+      {!rows.length ? <div className="empty">No sessions yet. Add the first date above.</div> : (
+        <div className="table-wrap">
+          <table className="sched-grid cherng-grid" aria-label="Cherng session grid" onFocusCapture={e => focusRow(e, onFocusDate)}>
+            <thead><tr>
+              <th scope="col">Date</th><th scope="col">Day</th>
+              <th scope="col" className="am">AM provider</th><th scope="col">AM location</th>
+              <th scope="col" className="pm">PM provider</th><th scope="col">PM location</th>
+              <th scope="col"><span className="sr-only">Actions</span></th>
+            </tr></thead>
+            {byMonth(rows).map(g => (
+              <tbody key={g.ym}>
+                <tr className="sg-month"><th colSpan={7} scope="rowgroup">{g.label} · {g.items.length} session{g.items.length === 1 ? '' : 's'}</th></tr>
+                {g.items.map(({ row: r, i }) => (
+                  <tr key={r.date} className={`sg-row t-${r.type}${r.conflict ? ' has-conflict' : ''}`} data-date={r.date}>
+                    <th scope="row" className="sg-date">
+                      {moving === i ? (
+                        <input type="date" className="sg-move" aria-label={`Move ${md(r.date)} to`} defaultValue={r.date} min={rot.start} max={rot.end}
+                          autoFocus onChange={e => move(i, e.target.value)} onKeyDown={e => { if (e.key === 'Escape') setMoving(-1); }} />
+                      ) : md(r.date)}
+                      {r.conflict && <span className="sg-flag conflict">⛔ {r.conflict}</span>}
+                      {r.siteClosed && <span className="sg-flag closed">🚫 {r.siteClosed}</span>}
+                    </th>
+                    <td className="sg-day">{DAY_SHORT[r.dow]}</td>
+                    {r.type === 'clinical' ? (
+                      <>
+                        <HalfCell row={r} i={i} half="am" rows={rows} setRows={setRows} ctx={ctx} others={others} />
+                        <HalfCell row={r} i={i} half="pm" rows={rows} setRows={setRows} ctx={ctx} others={others} />
+                      </>
+                    ) : (
+                      <td colSpan={4} className="sg-note">{r.type === 'holiday' ? `🏫 No session — ${holidayName(r.date)}. Move or remove this date.` : '⛔ Scholar not available — move or remove this date.'}</td>
+                    )}
+                    <td className="sg-actions">
+                      {moving === i
+                        ? <button className="btn btn-ghost btn-sm" onClick={() => setMoving(-1)}>Cancel</button>
+                        : <button className="btn btn-ghost btn-sm" onClick={() => setMoving(i)} aria-label={`Move ${md(r.date)}`}>Move</button>}
+                      <button className="btn btn-ghost btn-sm" onClick={() => { setRows(removeCherngDate(rows, i)); setMoving(-1); }} aria-label={`Remove ${md(r.date)}`}>Remove</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      )}
+      <RuleChecks issues={issues} />
+      <GridActions status={status} busy={busy} blocks={blocks} onSave={onSave} onApprove={onApprove} onPrint={onPrint} />
     </section>
   );
 }
@@ -495,7 +712,7 @@ function ApproveDialog({ open, isUpdate, nextVersion, emptyDates, busy, onClose,
           {warn ? 'Approve anyway' : isUpdate ? `Save as v${nextVersion}` : 'Approve'}</button>
       </>}>
       {warn ? (
-        <div className="alert alert-warn" role="alert">These clinical days have no provider for a half-day: <strong>{emptyDates.map(md).join(', ')}</strong>. Approve anyway?</div>
+        <div className="alert alert-warn" role="alert">These days are missing a provider: <strong>{emptyDates.map(md).join(', ')}</strong>. Approve anyway?</div>
       ) : (
         <>
           <p className="muted">{isUpdate ? `Saves as v${nextVersion}; earlier versions stay in saved schedules.` : 'Select the approver to confirm.'}</p>
@@ -549,12 +766,12 @@ td { padding: 5px 8px; border-bottom: 1px solid #eee; text-align: center; } th:f
   return (
     <section className="cherng" aria-label="Cherng Scholar schedules">
       <div className="cherng-head">
-        <p className="muted">Each scholar's sessions for the year, one column per provider (confirmed dates only).</p>
+        <p className="muted">Each scholar's approved sessions for the year, one column per provider. For printing.</p>
         {(tables ? tables.length > 0 : !!html) && <button className="btn btn-ghost btn-sm" onClick={print}>🖨 Print</button>}
       </div>
       {tables ? (
         tables.length ? <div ref={ref} className="cherng-cards">{tables.map(t => <CherngCard key={t.id} t={t} />)}</div>
-          : <div className="card"><div className="empty">No pre-assigned sessions yet. Add them on a Cherng scholar in Rotators (Edit → Pre-assigned providers).</div></div>
+          : <div className="card"><div className="empty">No approved sessions yet. Build a scholar's sessions under Sessions, then approve them.</div></div>
       ) : html ? <div ref={ref} className="cherng-cards" dangerouslySetInnerHTML={{ __html: html }} />
         : <div className="card"><div className="empty">No Cherng Scholar tables saved yet.</div></div>}
     </section>
