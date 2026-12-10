@@ -3,7 +3,7 @@
 // written to the scholar's record (`preassigned`), which the weekly email, the week
 // overview and other rotators' rule checks read. Pure functions only.
 import { buildRows, restoreRows, type GridRow } from './schedule';
-import type { ISODate, Preassigned, Rotator, SchedEntry } from './rotators';
+import { sessionDates, type DateSession, type ISODate, type Preassigned, type Rotator, type SchedEntry } from './rotators';
 
 /** Cherng scholars are a one-year program ending June 30 unless a later last day is set. */
 export function cherngDefaultEnd(start: ISODate): ISODate {
@@ -17,6 +17,17 @@ export const cherngKey = (r: Rotator) => `${r.id}-${r.start || 'cherng'}`;
 
 /** A saved entry that belongs to the Cherng tab. */
 export const isCherngEntry = (h: SchedEntry) => h.rotatorType === 'cherng';
+
+/**
+ * The key a scholar's schedule is saved under: the one already in use for this scholar
+ * (newest), so changing the start date on the Rotators page doesn't detach the saved
+ * drafts and versions; a new key only for a scholar with nothing saved yet.
+ */
+export function cherngKeyIn(history: SchedEntry[], r: Rotator): string {
+  const mine = history.filter(h => isCherngEntry(h) && String(h.rotatorId) === String(r.id) && h.key)
+    .sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
+  return mine.length ? mine[0].key!.replace(/-v\d+$/, '') : cherngKey(r);
+}
 
 const isWeekday = (iso: ISODate) => { const d = new Date(iso + 'T00:00:00').getDay(); return d >= 1 && d <= 5; };
 const OUT = new Set(['__out__', '__locked__', '__conflict__', '__blocked__', 'Online Curriculum']);
@@ -40,7 +51,7 @@ function rowFor(r: Rotator, date: ISODate): GridRow {
  * pre-assigned sessions, with their providers filled in. A half saved as locked by an
  * earlier version falls back to the record's provider for that date.
  */
-export function cherngRows(r: Rotator, entry?: SchedEntry): GridRow[] {
+function savedOrPreassignedRows(r: Rotator, entry?: SchedEntry): GridRow[] {
   const pre = (r.preassigned as Record<ISODate, Preassigned> | undefined) ?? {};
   const grid = entry?.resGrid || entry?.ms4Grid;
   if (grid?.length) {
@@ -62,6 +73,38 @@ export function cherngRows(r: Rotator, entry?: SchedEntry): GridRow[] {
     const p = pre[row.date] ?? {};
     return { ...row, am: clean(p.am), pm: clean(p.pm), amLoc: clean(p.am) ? p.amLoc || undefined : undefined, pmLoc: clean(p.pm) ? p.pmLoc || undefined : undefined };
   });
+}
+
+/**
+ * The scholar's grid, kept in step with the Session dates on the Rotators page: a listed date
+ * that isn't on the grid is added (unassigned), and a grid date no longer listed is dropped
+ * unless a preceptor is already on it. With no Session dates, the grid is left as saved.
+ */
+export function cherngRows(r: Rotator, entry?: SchedEntry): GridRow[] {
+  const rows = savedOrPreassignedRows(r, entry);
+  const listed = (sessionDates(r) ?? []).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && isWeekday(d));
+  if (!listed.length) return rows;
+  const want = new Set(listed);
+  const assigned = (row: GridRow) => !!clean(row.am) || !!clean(row.pm);
+  const kept = rows.filter(row => want.has(row.date) || assigned(row));
+  const have = new Set(kept.map(row => row.date));
+  const added = listed.filter(d => !have.has(d)).map(d => rowFor(r, d));
+  return [...kept, ...added].sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** The grid's dates as Session dates for the Rotators page ("AM"/"PM" when only one half has a preceptor). */
+export function sessionsFromRows(rows: GridRow[]): DateSession[] {
+  return rows.map(row => {
+    const am = !!clean(row.am), pm = !!clean(row.pm);
+    return { date: row.date, session: am && !pm ? 'AM' : pm && !am ? 'PM' : '' };
+  });
+}
+
+/** True when the record's Session dates already match the grid. */
+export function sameSessions(r: Rotator, sessions: DateSession[]): boolean {
+  const norm = (l: DateSession[]) => JSON.stringify([...l].map(x => [x.date, (x.session || '').toUpperCase()]).sort());
+  const current = r.dateSessions?.length ? r.dateSessions : (r.dates ?? []).map(date => ({ date, session: '' }));
+  return norm(current) === norm(sessions);
 }
 
 export type DateProblem = 'invalid' | 'weekend' | 'duplicate' | 'outside';

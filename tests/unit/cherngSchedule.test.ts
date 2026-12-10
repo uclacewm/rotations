@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addCherngDate, byMonth, cherngDefaultEnd, cherngKey, cherngRows, emptyCherngDates, moveCherngDate, preassignedFromRows,
-  removeCherngDate, scholarInitials,
+  removeCherngDate, scholarInitials, cherngKeyIn, sameSessions, sessionsFromRows,
 } from '../../src/lib/cherngSchedule';
 import type { Rotator, SchedEntry } from '../../src/lib/rotators';
 import { restoreRows, rowLoc, setCell, setLoc, toSchedRows } from '../../src/lib/schedule';
@@ -33,7 +33,8 @@ describe('Cherng schedule', () => {
     const pmOnly: Rotator = { ...scholar, session: 'pm', dateSessions: [{ date: '2099-08-24', session: 'pm' }], notes: 'PM only: 9/8' };
     const rows = cherngRows(pmOnly);
     expect(rows.map(r => [r.date, r.lockAM, r.am, r.pm])).toEqual([
-      ['2099-08-24', false, 'Mary Fok', 'Mary Fok'], ['2099-09-08', false, 'Mary Fok', ''], ['2099-10-06', false, '', ''],
+      // 10/6 has no preceptor and isn't in the Session dates, so it drops; 9/8 stays (Mary Fok is on it)
+      ['2099-08-24', false, 'Mary Fok', 'Mary Fok'], ['2099-09-08', false, 'Mary Fok', ''],
     ]);
     // A half an earlier version saved as locked falls back to the record
     const entry: SchedEntry = { rotatorType: 'cherng', resGrid: [{ date: '2099-08-24', am: '__locked__', pm: 'Mary Fok', dayType: 'clinical' }] };
@@ -82,6 +83,35 @@ describe('Cherng schedule', () => {
     expect([saved[0].amLoc, saved[0].pmLoc]).toEqual(['SMMC Inpatient', 'SMMC Inpatient']);
     const back = restoreRows(cherngRows({ ...scholar, preassigned: { '2099-08-24': { am: '', pm: '' } } }), { resGrid: saved }, 'res');
     expect([back[0].amLoc, back[0].pmLoc]).toEqual(['SMMC Inpatient', 'SMMC Inpatient']);
+  });
+
+  it("keeps using the scholar's saved key after the start date changes", () => {
+    const moved = { ...scholar, start: '2099-09-01' };
+    const saved = [
+      { key: `${scholar.id}-2099-08-01-v2`, rotatorId: scholar.id, rotatorType: 'cherng', savedAt: '2099-08-10T00:00:00Z' },
+      { key: `${scholar.id}-2099-08-01`, rotatorId: scholar.id, rotatorType: 'cherng', savedAt: '2099-08-01T00:00:00Z' },
+      { key: '9-2099-08-01', rotatorId: 9, rotatorType: 'cherng', savedAt: '2099-08-20T00:00:00Z' },
+    ];
+    expect(cherngKeyIn(saved, moved)).toBe(`${scholar.id}-2099-08-01`);
+    expect(cherngKeyIn([], moved)).toBe(`${scholar.id}-2099-09-01`);
+  });
+
+  it('follows the Session dates on the Rotators page, and writes the grid back to them', () => {
+    const entry: SchedEntry = { rotatorType: 'cherng', resGrid: [
+      { date: '2099-11-03', am: 'Katie Hu', pm: '', dayType: 'clinical' },
+      { date: '2099-11-04', am: '', pm: '', dayType: 'clinical' },
+    ] };
+    // Listed 11/10 is added; unlisted, unassigned 11/4 drops; 11/3 stays (a preceptor is on it)
+    const listed = { ...scholar, dateSessions: [{ date: '2099-11-10', session: '' }, { date: '2099-11-15', session: '' }] }; // 11/15 is a Sunday
+    const rows = cherngRows(listed, entry);
+    expect(rows.map(r => [r.date, r.am])).toEqual([['2099-11-03', 'Katie Hu'], ['2099-11-10', '']]);
+    // No Session dates: the grid is left as saved
+    expect(cherngRows({ ...scholar, dateSessions: [], dates: [] }, entry).map(r => r.date)).toEqual(['2099-11-03', '2099-11-04']);
+    // Back to Session dates
+    const sessions = sessionsFromRows(rows);
+    expect(sessions).toEqual([{ date: '2099-11-03', session: 'AM' }, { date: '2099-11-10', session: '' }]);
+    expect(sameSessions(listed, sessions)).toBe(false);
+    expect(sameSessions({ ...scholar, dateSessions: [{ date: '2099-11-10', session: '' }, { date: '2099-11-03', session: 'am' }] }, sessions)).toBe(true);
   });
 
   it('groups rows by month', () => {
