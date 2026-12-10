@@ -223,7 +223,7 @@ export async function isCoordinator(): Promise<boolean> {
 }
 
 // ---------- public Cherng Scholar calendar (rot_docs public/scholar_calendar, readable by anyone) ----------
-/** Initials and approved clinic dates for #/scholars; null when nothing is published yet. */
+/** Initials and approved clinic dates for #/cherngscholars; null when nothing is published yet. */
 export async function loadScholarCalendar(): Promise<PublicScholarCalendar | null> {
   const res = await supabase.from('rot_docs').select('data').eq('collection', 'public').eq('id', 'scholar_calendar').maybeSingle();
   if (res.error) throw new Error(res.error.message);

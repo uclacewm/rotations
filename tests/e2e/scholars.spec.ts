@@ -9,7 +9,7 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   ] } };
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
-  await page.goto('./#/scholars');
+  await page.goto('./#/cherngscholars');
 
   await expect(page.getByRole('heading', { name: 'Cherng Scholar Curriculum & Calendar 2026–2027' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Online course on Bruin Learn ↗' })).toHaveAttribute('href', 'https://bruinlearn.ucla.edu/courses/196496');
@@ -41,4 +41,11 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(items).toHaveCount(10);
   await expect(page.locator('.sc-list')).not.toContainText('YT');
+});
+
+test('the old #/scholars address opens the Cherng scholars page', async ({ page }) => {
+  await mockSupabase(page);
+  await page.goto('./#/scholars');
+  await expect(page).toHaveURL(/#\/cherngscholars$/);
+  await expect(page.getByRole('heading', { name: /Cherng Scholar Curriculum & Calendar/ })).toBeVisible();
 });

@@ -75,7 +75,7 @@ describe('calendar invitations', () => {
       .toContain('consult pager at p00001 during business hours');
     expect(missingPagers(ev, {}, '2099-03-01')).toEqual(['SMMC Inpatient']);
     expect(missingPagers(ev, { 'SMMC Inpatient': 'p00001' }, '2099-03-01')).toEqual([]);
-    expect(one.body).toContain('https://uclacewm.github.io/rotations/#/scholars');
+    expect(one.body).toContain('https://uclacewm.github.io/rotations/#/cherngscholars');
     expect(one.body.trim().endsWith('[Your Name]')).toBe(true);
     const two = inviteEmail({ name: 'Ada Example', events: ev, changes: { added: [], changed: [ev[1]], removed: [] }, version: 2, today: '2099-03-01', from: 'Pat' });
     expect(two.subject).toBe('Updated Cherng Scholar clinical training schedule');

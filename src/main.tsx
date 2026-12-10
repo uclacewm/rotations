@@ -1,6 +1,6 @@
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { HashRouter, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import './styles/base.css';
 import PreceptorPage from './pages/PreceptorPage';
 
@@ -15,7 +15,9 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<PreceptorPage />} />
           <Route path="/planner" element={<PlannerPage />} />
-          <Route path="/scholars" element={<ScholarsPage />} />
+          <Route path="/cherngscholars" element={<ScholarsPage />} />
+          {/* Old address, kept so links already shared still work */}
+          <Route path="/scholars" element={<Navigate to="/cherngscholars" replace />} />
           <Route path="*" element={<PreceptorPage />} />
         </Routes>
       </Suspense>
