@@ -42,6 +42,9 @@ export interface GridRow {
   conflict: string;
   /** Clinic closure label, e.g. "SM PM closed" */
   siteClosed: string;
+  /** Location chosen for a half when it differs from the provider's template location (e.g. an agreed exception) */
+  amLoc?: string;
+  pmLoc?: string;
 }
 
 // ---------- dates ----------
@@ -192,10 +195,19 @@ export function buildRows(r: Rotator | undefined, dates: { date: ISODate; week: 
 
 /** Changing a row's type clears its providers (only clinical days have them). */
 export function setRowType(rows: GridRow[], i: number, type: DayType): GridRow[] {
-  return rows.map((r, j) => (j === i ? { ...r, type, am: '', pm: '' } : r));
+  return rows.map((r, j) => (j === i ? { ...r, type, am: '', pm: '', amLoc: undefined, pmLoc: undefined } : r));
 }
+/** A new provider for a half; a location chosen for the old one is dropped. */
 export function setCell(rows: GridRow[], i: number, half: Half, value: string): GridRow[] {
-  return rows.map((r, j) => (j === i ? { ...r, [half]: value } : r));
+  return rows.map((r, j) => (j === i ? { ...r, [half]: value, ...(r[half] !== value ? { [half + 'Loc']: undefined } : {}) } : r));
+}
+/** Sets the location for a half ('' = back to the provider's template location). */
+export function setLoc(rows: GridRow[], i: number, half: Half, loc: string): GridRow[] {
+  return rows.map((r, j) => (j === i ? { ...r, [half + 'Loc']: loc && loc !== cellLoc(r[half], r.date) ? loc : undefined } : r));
+}
+/** Where a half takes place: the chosen location, else the provider's template location. */
+export function rowLoc(r: GridRow, half: Half): string {
+  return (half === 'am' ? r.amLoc : r.pmLoc) || cellLoc(r[half], r.date);
 }
 
 // ---------- saved schedules ----------
@@ -223,11 +235,14 @@ export function restoreRows(rows: GridRow[], entry: SchedEntry | undefined, tab:
     if (s.dayType && s.dayType !== r.type && EDITABLE_TYPES.includes(s.dayType as never)) next = { ...next, type: s.dayType as DayType, am: '', pm: '' };
     if (next.type !== 'clinical') return next;
     // (Legacy skipped "Out"; it is restored here too.)
-    if (!next.lockAM && s.am && !RESTORABLE_SKIP.has(s.am)) next = { ...next, am: s.am };
-    if (!next.lockPM && s.pm && !RESTORABLE_SKIP.has(s.pm)) next = { ...next, pm: s.pm };
+    if (!next.lockAM && s.am && !RESTORABLE_SKIP.has(s.am)) next = { ...next, am: s.am, amLoc: chosenLoc(s.amLoc, s.am, r.date) };
+    if (!next.lockPM && s.pm && !RESTORABLE_SKIP.has(s.pm)) next = { ...next, pm: s.pm, pmLoc: chosenLoc(s.pmLoc, s.pm, r.date) };
     return next;
   });
 }
+
+/** A saved location kept only when it differs from the provider's template location. */
+const chosenLoc = (saved: string | undefined, value: string, date: ISODate) => (saved && saved !== cellLoc(value, date) ? saved : undefined);
 
 /** Location shown next to a cell value. */
 export function cellLoc(value: string, date: ISODate): string {
@@ -242,7 +257,8 @@ export function toSchedRows(rows: GridRow[]): SchedRow[] {
     const clinical = r.type === 'clinical';
     const am = clinical ? (r.lockAM ? '__locked__' : r.am) : '';
     const pm = clinical ? (r.lockPM ? '__locked__' : r.pm) : '';
-    return { date: r.date, dayType: r.type, dow: r.dow, am, pm, amLoc: clinical ? cellLoc(am, r.date) : '', pmLoc: clinical ? cellLoc(pm, r.date) : '' };
+    const loc = (h: Half, v: string) => (clinical && v && !v.startsWith('__') ? rowLoc({ ...r, [h]: v }, h) : clinical ? cellLoc(v, r.date) : '');
+    return { date: r.date, dayType: r.type, dow: r.dow, am, pm, amLoc: loc('am', am), pmLoc: loc('pm', pm) };
   });
 }
 
@@ -253,13 +269,13 @@ export function emptyClinicalDates(rows: GridRow[]): ISODate[] {
 
 export interface SaveTarget { key: string; rotator: Rotator; startDate: string; tab: Tab }
 
-/** Draft for the active tab only (legacy also stored whatever the other tab's grid held). */
-export function draftEntry(t: SaveTarget, rows: GridRow[], now: Date): SchedEntry {
+/** Draft for the active tab only (legacy also stored whatever the other tab's grid held). Cherng grids are kept in resGrid. */
+export function draftEntry(t: SaveTarget, rows: GridRow[], now: Date, exceptions: string[] = []): SchedEntry {
   const grid = toSchedRows(rows);
   return {
     key: t.key, rotatorName: t.rotator.name, rotatorId: String(t.rotator.id), startDate: t.startDate,
-    rotatorType: t.rotator.type || '', ms4Grid: t.tab === 'ms4' ? grid : null, resGrid: t.tab === 'res' ? grid : null,
-    approved: false, savedAt: now.toISOString(),
+    rotatorType: t.rotator.type || '', ms4Grid: t.tab === 'ms4' ? grid : null, resGrid: t.tab !== 'ms4' ? grid : null,
+    approved: false, savedAt: now.toISOString(), ...(exceptions.length ? { exceptions } : {}),
   };
 }
 
@@ -268,11 +284,12 @@ export interface ApprovedEntry extends SchedEntry { approvedAt: string; approved
 /**
  * First approval saves the key as v1. Later approvals save key-vN with N one
  * higher than any saved version (legacy always wrote v2), keeping earlier ones.
+ * `exceptions` are the ⛔ items the approver allowed (their text).
  */
-export function approvedEntry(t: SaveTarget, rows: GridRow[], history: SchedEntry[], by: string, reason: string, now: Date): ApprovedEntry {
+export function approvedEntry(t: SaveTarget, rows: GridRow[], history: SchedEntry[], by: string, reason: string, now: Date, exceptions: string[] = []): ApprovedEntry {
   const fam = familyEntries(history, t.key).filter(h => h.approved);
   const version = fam.length ? Math.max(...fam.map(h => h.version || 1)) + 1 : 1;
-  const base = draftEntry(t, rows, now);
+  const base = draftEntry(t, rows, now, exceptions);
   return {
     ...base, key: version === 1 ? t.key : `${t.key}-v${version}`, approved: true, version,
     approvedAt: now.toISOString(), approvedBy: by, ...(version > 1 ? { updateReason: reason } : {}),
@@ -330,14 +347,14 @@ export function othersByWeek(history: SchedEntry[], rotators: Rotator[], cherng:
 }
 const NOT_PROVIDER = new Set(['', 'Online Curriculum', '__out__', '__conflict__', '__locked__', '__blocked__']);
 
-/** Providers counted as "already assigned this week" for one cell (everything else in the week, not the cell itself). */
+/** Providers counted as "already assigned this week" for one cell (the rest of the week; the same day's other half doesn't count). */
 export function assignedFor(rows: GridRow[], i: number, half: Half, others: Map<ISODate, Set<string>>): Set<string> {
   const week = mondayOf(rows[i].date);
   const set = new Set(others.get(week) ?? []);
   rows.forEach((r, j) => {
     if (r.type !== 'clinical' || mondayOf(r.date) !== week) return;
     for (const h of ['am', 'pm'] as Half[]) {
-      if (j === i && h === half) continue;
+      if (j === i) continue; // the cell itself, and its other half: one preceptor all day is a full day, not a repeat
       const v = r[h];
       if (v && !NOT_PROVIDER.has(v)) set.add(v);
     }
@@ -351,6 +368,8 @@ export interface OptionContext {
   overrides: OverrideMap;
   leave: LeaveEntry[];
   today: ISODate;
+  /** Other rotators per preceptor per date (othersByDay); busy preceptors are greyed out */
+  byDay?: Map<ISODate, Map<string, number>>;
 }
 
 const fmtBlocked = (iso: string) => at(iso).toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
@@ -367,9 +386,12 @@ export function providerGroups(ctx: OptionContext, date: ISODate, half: Half, cu
   const leave = (n: string) => isOnLeave(ctx.leave, n, date, half);
   const closed = (loc: string) => !!siteBlock(loc, date, half);
   // Hard rule: never two acupuncturists on the same day for one rotator.
-  const otherIsLac = !!otherHalf && otherHalf.split(' / ').some(n => Object.values(ctx.index).some(l => l[n.trim()]?.tier === 'lac'));
-  const secondLac = (p: (typeof avail)[number]) => otherIsLac && p.tier === 'lac';
-  const ok = avail.filter(p => !leave(p.name) && !dateConflict(p.name, date, half) && !closed(p.loc) && !secondLac(p));
+  // The same acupuncturist both halves is one acupuncturist (a full day), so they stay available.
+  const otherLacs = otherHalf ? otherHalf.split(' / ').map(n => n.trim()).filter(n => Object.values(ctx.index).some(l => l[n]?.tier === 'lac')) : [];
+  const secondLac = (p: (typeof avail)[number]) => p.tier === 'lac' && otherLacs.length > 0 && !otherLacs.includes(p.name);
+  // Already with another rotator that day (Dr. Ka-Kit Hui and Dr. Ma excepted)
+  const busy = (n: string) => !MULTI_OK.has(n) && (ctx.byDay?.get(date)?.get(n) ?? 0) > 0;
+  const ok = avail.filter(p => !leave(p.name) && !dateConflict(p.name, date, half) && !closed(p.loc) && !secondLac(p) && !busy(p.name));
 
   const seen = new Set<string>();
   const option = (p: (typeof avail)[number]): ProvOption | null => {
@@ -407,6 +429,7 @@ export function providerGroups(ctx: OptionContext, date: ISODate, half: Half, cu
   for (const p of avail) if (leave(p.name)) addOut(p.name, `🏖️ ${p.name} · Out`, 'muted');
   for (const p of avail) { const c = dateConflict(p.name, date, half); if (c) addOut(p.name, `${c.icon || '⚠'} ${p.name} · ${c.label || c.note}`, 'warn'); }
   for (const p of avail) if (secondLac(p)) addOut(p.name, `🚫 ${p.name} · acupuncturist already this day`, 'warn');
+  for (const p of avail) if (busy(p.name)) addOut(p.name, `🚫 ${p.name} · with another rotator this day`, 'warn');
   if (unavailable.length) groups.push({ label: 'Not available', options: unavailable });
 
   // A saved provider who is no longer offered stays selectable so it isn't lost.

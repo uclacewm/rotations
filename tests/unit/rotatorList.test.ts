@@ -130,22 +130,28 @@ describe('Cherng pre-assignments', () => {
     expect(setPreassign(rows, { date: '2099-08-01', am: 'Mary Fok', pm: '' })[0].date).toBe('2099-08-01');
   });
 
-  it('round-trips through the form and is dropped for other types', () => {
+  it('keeps sessions through the form (they are edited in Draft Schedule) and drops them for other types', () => {
     const f = formFromRotator(scholar);
-    expect(f.preassigned).toHaveLength(3);
-    const saved = rotatorFromForm(f, scholar, 0);
-    expect(saved.preassigned).toEqual({
-      '2099-08-24': { am: 'Mary Fok', pm: 'Mary Fok' },
-      '2099-08-25': { am: 'Katie Hu / Alan Chu', pm: '' },
-      '2099-09-08': { am: 'Mary Fok', pm: '' },
-    });
+    expect(rotatorFromForm(f, scholar, 0).preassigned).toEqual(scholar.preassigned);
     expect(rotatorFromForm({ ...f, type: 'resident' }, scholar, 0)).not.toHaveProperty('preassigned');
-    expect(rotatorFromForm({ ...f, preassigned: [] }, scholar, 0)).not.toHaveProperty('preassigned');
   });
 
-  it('requires a provider on each pre-assigned date', () => {
-    const f = { ...formFromRotator(scholar), preassigned: [{ date: '2099-09-01', am: ' ', pm: '' }] };
-    expect(formErrors(f)).toEqual(['Each pre-assigned date needs an AM or PM provider.']);
+  it('saves calendar initials and the hide switch for scholars only', () => {
+    const f = { ...formFromRotator(scholar), calendarInitials: ' es ', hidePublic: true };
+    expect(rotatorFromForm(f, scholar, 0)).toMatchObject({ calendarInitials: 'ES', hidePublic: true });
+    const back = formFromRotator(rotatorFromForm(f, scholar, 0));
+    expect(back).toMatchObject({ calendarInitials: 'ES', hidePublic: true });
+    const cleared = rotatorFromForm({ ...back, calendarInitials: '', hidePublic: false }, scholar, 0);
+    expect(cleared).not.toHaveProperty('calendarInitials');
+    expect(cleared).not.toHaveProperty('hidePublic');
+    const resident = rotatorFromForm({ ...f, type: 'resident' }, scholar, 0);
+    expect(resident).not.toHaveProperty('calendarInitials');
+    expect(resident).not.toHaveProperty('hidePublic');
+  });
+
+  it('checks calendar initials are 1–4 letters', () => {
+    expect(formErrors({ ...formFromRotator(scholar), calendarInitials: 'G.L' })).toEqual(['Calendar initials: 1–4 letters, e.g. GL.']);
+    expect(formErrors({ ...formFromRotator(scholar), calendarInitials: 'GLi' })).toEqual([]);
   });
 
   it('builds a months × providers table', () => {

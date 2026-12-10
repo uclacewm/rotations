@@ -123,16 +123,23 @@ export function collectWeek(monday: ISODate, rotators: Rotator[], history: Sched
   }
   const rows: WeekRow[] = [];
   for (const r of rotators) {
-    const active = activeDatesInWeek(r, dates);
-    if (!active.size) continue;
     const id = String(r.id);
-    const locks = new Map((r.dateSessions ?? []).filter(s => s.date && s.session).map(s => [s.date, s.session!.toLowerCase()]));
+    // Cherng scholars come only on their session dates, not every day of the year.
+    const active = r.type === 'cherng'
+      ? new Set(dates.filter(d => saved.has(`${id}:${d}`) || cherng[`${id}:${d}`]))
+      : activeDatesInWeek(r, dates);
+    if (!active.size) continue;
+    // (Scholars' sessions carry their own AM/PM providers, so their per-date half-day settings don't lock a half.)
+    const locks = new Map(r.type === 'cherng' ? [] : (r.dateSessions ?? []).filter(s => s.date && s.session).map(s => [s.date, s.session!.toLowerCase()]));
     const days: Record<ISODate, DayInfo | null> = {};
     for (const d of dates) {
       if (!active.has(d)) { days[d] = null; continue; }
       const k = `${id}:${d}`;
       let info: DayInfo = saved.get(k)
-        ?? (cherng[k] ? { dayType: 'clinical', am: cherng[k].am || '', pm: cherng[k].pm || '' } : { dayType: 'unbuilt', am: '', pm: '' });
+        ?? (cherng[k] ? {
+          dayType: 'clinical', am: cherng[k].am || '', pm: cherng[k].pm || '',
+          amLoc: cherng[k].amLoc || providerLoc(cherng[k].am || '', d), pmLoc: cherng[k].pmLoc || providerLoc(cherng[k].pm || '', d),
+        } : { dayType: 'unbuilt', am: '', pm: '' });
       // A date limited to one half-day always shows the other half as unavailable.
       const lock = locks.get(d);
       if (lock && !['online', 'jeopardy', 'sick'].includes(info.dayType)) {

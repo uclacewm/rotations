@@ -1,15 +1,17 @@
 // Rotators: month calendar, add/edit/remove rotators. Logic lives in src/lib/rotatorList.ts.
-import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import '../styles/emails.css';
 import '../styles/rotators.css';
 import * as api from '../lib/api';
+import { cherngDefaultEnd, scholarInitials } from '../lib/cherngSchedule';
 import { preceptorsFor } from '../lib/evaluations';
+import { openPanel } from '../lib/plannerNav';
 import type { EvalSent } from '../lib/rotatorEmails';
 import { todayISO, type Rotator, type SchedEntry } from '../lib/rotators';
 import {
-  CAL_FILTERS, EMPTY_FORM, GME_STATUS, PROVIDER_NAMES, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
+  CAL_FILTERS, EMPTY_FORM, GME_STATUS, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
   fmtMonthDay, formErrors, formFromRotator, hasCoordinator, isCompleted, isVisiting, matchesSearch, monthGrid, preassignRows, programLabel,
-  rotatorFromForm, seedEdit, setPreassign, typeKey, typeLabel, type BlockedDate, type CalFilter, type PreassignRow, type RotatorForm,
+  rotatorFromForm, seedEdit, typeKey, typeLabel, type BlockedDate, type CalFilter, type RotatorForm,
   type SessionDate,
 } from '../lib/rotatorList';
 import { useRotatorData } from '../lib/useRotatorData';
@@ -21,7 +23,8 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function RotatorsPanel() {
-  const { rotators, seedIds, consolidated, toConsolidate, history, error, reload } = useRotatorData();
+  const { rotators, seedIds, consolidated, toConsolidate, history: msHistory, cherngHistory, error, reload } = useRotatorData();
+  const history = useMemo(() => [...msHistory, ...cherngHistory], [msHistory, cherngHistory]);
   const list = useMemo(() => rotators ?? [], [rotators]);
   const toast = useToast();
   const [evalSent, setEvalSent] = useState<EvalSent>({});
@@ -41,18 +44,18 @@ export function RotatorsPanel() {
     finally { setBusy(false); }
   }
 
-  const add = (f: RotatorForm) => run(() => api.saveRotator(rotatorFromForm(f, null, Date.now())), `✓ ${f.name.trim()} added`);
+  const add = (f: RotatorForm) => run(async () => { await api.saveRotator(rotatorFromForm(f, null, Date.now())); await api.refreshScholarCalendarQuietly(); }, `✓ ${f.name.trim()} added`);
   async function saveEdit(f: RotatorForm) {
     if (!editing) return;
     const r = seedIds.has(String(editing.id)) ? seedEdit(f, editing) : rotatorFromForm(f, editing, 0);
-    if (await run(() => api.saveRotator(r), `✓ ${editing.name} saved`)) setEditing(null);
+    if (await run(async () => { await api.saveRotator(r); await api.refreshScholarCalendarQuietly(); }, `✓ ${editing.name} saved`)) setEditing(null);
   }
   async function remove() {
     if (!removing) return;
-    if (await run(() => api.deleteRotator(removing.id), `${removing.name} removed`)) setRemoving(null);
+    if (await run(async () => { await api.deleteRotator(removing.id); await api.refreshScholarCalendarQuietly(); }, `${removing.name} removed`)) setRemoving(null);
   }
   async function consolidate() {
-    if (await run(() => api.saveConsolidatedRotators(toConsolidate), `✓ ${toConsolidate.length} rotators saved as planner records`)) setMoving(false);
+    if (await run(async () => { await api.saveConsolidatedRotators(toConsolidate); await api.refreshScholarCalendarQuietly(); }, `✓ ${toConsolidate.length} rotators saved as planner records`)) setMoving(false);
   }
   async function clearEval(id: string) {
     try { setEvalSent(await api.clearEvalSentRemote(id)); }
@@ -280,16 +283,18 @@ function EditRotator({ rotator, fromSeed, busy, onSave, onClose }: {
         <button className="btn btn-primary btn-sm" onClick={save} disabled={busy}>Save</button>
       </>}>
       {fromSeed && <div className="seed-note">From the master list: name, type, dates and training details unlock once rotators are saved as planner records (button at the top of this page).</div>}
-      <RotatorFields form={form} setForm={setForm} idPrefix="edit" locked={fromSeed} />
+      <RotatorFields form={form} setForm={setForm} idPrefix="edit" locked={fromSeed} rotId={String(rotator.id)} />
       {errs.length > 0 && <div className="form-errors" role="alert">{errs.join(' ')}</div>}
     </Dialog>
   );
 }
 
-function RotatorFields({ form, setForm, idPrefix, locked }: {
+function RotatorFields({ form, setForm, idPrefix, locked, rotId }: {
   form: RotatorForm; setForm: (f: RotatorForm) => void; idPrefix: string; locked?: boolean;
+  /** Set when editing a saved rotator (enables "Edit sessions in Schedule") */
+  rotId?: string;
 }) {
-  const set = <K extends keyof RotatorForm>(k: K, v: RotatorForm[K]) => setForm({ ...form, [k]: v });
+  const set = <K extends keyof RotatorForm>(k: K, v: RotatorForm[K]) => setForm(withCherngEnd(form, { ...form, [k]: v }));
   const id = (k: string) => `${idPrefix}-${k}`;
   const text = (k: 'name' | 'email' | 'degree' | 'trainingYear' | 'specialty' | 'affil' | 'coordName' | 'coordEmail', label: string,
     opts: { placeholder?: string; type?: string; seed?: boolean; wide?: boolean } = {}) => (
@@ -334,9 +339,7 @@ function RotatorFields({ form, setForm, idPrefix, locked }: {
         sessionLabels={{ '': 'All day', AM: 'AM blocked', PM: 'PM blocked' }} addLabel="Add block"
         onChange={v => set('blocked', v)} />
 
-      {form.type === 'cherng' && !locked && (
-        <PreassignEditor idPrefix={id('pre')} list={form.preassigned} onChange={v => set('preassigned', v)} />
-      )}
+      {form.type === 'cherng' && !locked && <CherngFields form={form} set={set} id={id} rotId={rotId} />}
 
       {hasCoordinator(form.type) && (
         <div className="fields two">
@@ -400,39 +403,45 @@ function DateChips<T extends { date: string; session: '' | 'AM' | 'PM' }>({ titl
   );
 }
 
-/** Cherng scholars: which provider each session is with, set ahead for the year. */
-function PreassignEditor({ idPrefix, list, onChange }: { idPrefix: string; list: PreassignRow[]; onChange: (v: PreassignRow[]) => void }) {
-  const [row, setRow] = useState<PreassignRow>({ date: '', am: '', pm: '' });
-  const ready = !!row.date && !!(row.am.trim() || row.pm.trim());
-  const add = () => { if (!ready) return; onChange(setPreassign(list, row)); setRow({ date: '', am: '', pm: '' }); };
-  const enter = (e: KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); add(); } };
-  const listId = idPrefix + '-providers';
+/**
+ * Cherng scholars run July–June: picking a start fills the last day with June 30 when
+ * it is empty or still the old default. A later last day (an extension) is kept.
+ */
+function withCherngEnd(prev: RotatorForm, next: RotatorForm): RotatorForm {
+  if (next.type !== 'cherng' || !next.start) return next;
+  const oldDefault = prev.type === 'cherng' ? cherngDefaultEnd(prev.start) : '';
+  if (next.end && next.end !== oldDefault) return next;
+  return { ...next, end: cherngDefaultEnd(next.start) };
+}
+
+/** Cherng scholars: public calendar initials and visibility; sessions are edited in Draft Schedule. */
+function CherngFields({ form, set, id, rotId }: {
+  form: RotatorForm; set: <K extends keyof RotatorForm>(k: K, v: RotatorForm[K]) => void; id: (k: string) => string; rotId?: string;
+}) {
+  const auto = scholarInitials(form.name);
   return (
-    <fieldset className="date-chips preassign">
-      <legend>Pre-assigned providers</legend>
-      <datalist id={listId}>{PROVIDER_NAMES.map(n => <option key={n} value={n} />)}</datalist>
-      <div className="chip-add">
-        <input type="date" aria-label="Pre-assigned: date" value={row.date} onChange={e => setRow({ ...row, date: e.target.value })} onKeyDown={enter} />
-        <input list={listId} aria-label="Pre-assigned: AM provider" placeholder="AM provider" value={row.am}
-          onChange={e => setRow({ ...row, am: e.target.value })} onKeyDown={enter} />
-        <input list={listId} aria-label="Pre-assigned: PM provider" placeholder="PM provider" value={row.pm}
-          onChange={e => setRow({ ...row, pm: e.target.value })} onKeyDown={enter} />
-        <button type="button" className="btn btn-ghost btn-sm" onClick={add} disabled={!ready}>
-          {list.some(x => x.date === row.date) ? 'Replace' : 'Add session'}
-        </button>
+    <fieldset className="date-chips cherng-fields">
+      <legend>Cherng Scholar</legend>
+      <div className="fields two">
+        <div className="field">
+          <label htmlFor={id('initials')}>Calendar initials</label>
+          <input id={id('initials')} value={form.calendarInitials} maxLength={4} placeholder={auto ? `${auto} (from the name)` : 'e.g. GL'}
+            onChange={e => set('calendarInitials', e.target.value)} />
+        </div>
+        <label className="check-field" htmlFor={id('hide')}>
+          <input id={id('hide')} type="checkbox" checked={form.hidePublic} onChange={e => set('hidePublic', e.target.checked)} />
+          Hide from public calendar
+        </label>
       </div>
-      <ul className="chips" aria-label="Pre-assigned providers">
-        {list.length === 0 && <li className="muted">None</li>}
-        {list.map(x => (
-          <li key={x.date} className="date-chip">
-            <button type="button" className="chip-edit" aria-label={`Change ${fmtMonthDay(x.date)}`} onClick={() => setRow(x)}>
-              {fmtMonthDay(x.date)} {x.date.slice(0, 4)}: {x.am === x.pm ? x.am : [x.am && 'AM ' + x.am, x.pm && 'PM ' + x.pm].filter(Boolean).join(', ')}
-            </button>
-            <button type="button" aria-label={`Remove ${fmtMonthDay(x.date)}`} onClick={() => onChange(list.filter(y => y.date !== x.date))}>×</button>
-          </li>
-        ))}
-      </ul>
-      <div className="hint">Shown on Draft Schedule (Cherng tab) and in the weekly email. Click a session to change it; the same provider in AM and PM means a full day.</div>
+      <div className="hint">
+        Initials stand in for the name on the public scholars calendar; leave blank to use {auto || 'the first and last initial'}.
+        Hiding keeps this scholar's clinic days off that page; their schedule and emails are unchanged.
+      </div>
+      <div className="chip-add">
+        {rotId
+          ? <button type="button" className="btn btn-ghost btn-sm" onClick={() => openPanel({ panel: 'schedule', tab: 'cherng', rotId })}>📅 Edit sessions in Schedule</button>
+          : <span className="hint">Add the scholar first, then build their sessions in Draft Schedule → Cherng Scholar.</span>}
+      </div>
     </fieldset>
   );
 }
@@ -456,7 +465,7 @@ function RotatorDetails({ r, history, today, evalDate, onEdit, onClose }: {
   if (isVisiting(r.type)) rows.push(['GME onboarding', GME_STATUS.find(g => g.value === (r.gmeStatus ?? ''))?.label ?? String(r.gmeStatus)]);
   rows.push(['Schedule', sched]);
   if (preceptors.length) rows.push(['Preceptors', preceptors.join(', ')]);
-  if (pre.length) rows.push(['Pre-assigned sessions', `${pre.length} (${fmtMonthDay(pre[0].date)} – ${fmtMonthDay(pre[pre.length - 1].date)})`]);
+  if (pre.length) rows.push(['Approved sessions', `${pre.length} (${fmtMonthDay(pre[0].date)} – ${fmtMonthDay(pre[pre.length - 1].date)})`]);
   if (blocks.length) rows.push(['Blocked dates', blocks.map(b => fmtMonthDay(b.date) + (b.session ? ' ' + b.session : '')).join(', ')]);
   if (r.type !== 'ms4') rows.push(['Evaluation', evalDate ? `Sent ${fmtDate(evalDate)}` : 'Not sent']);
   if (r.notes) rows.push(['Notes', String(r.notes)]);

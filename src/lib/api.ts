@@ -2,7 +2,8 @@
 // decides what each visitor can read or write; the anon key is public by design.
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
-import type { CherngMap, Rotator, SchedEntry } from './rotators';
+import { recordRotators, type CherngMap, type Rotator, type SchedEntry } from './rotators';
+import { sameCalendar, scholarCalendar, withCherngDays, type PublicScholarCalendar } from './scholars';
 import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
@@ -219,4 +220,47 @@ export async function isCoordinator(): Promise<boolean> {
   const { data, error } = await supabase.rpc('rot_is_coordinator');
   if (error) throw new Error(error.message);
   return data === true;
+}
+
+// ---------- public Cherng Scholar calendar (rot_docs public/scholar_calendar, readable by anyone) ----------
+/** Initials and approved clinic dates for #/scholars; null when nothing is published yet. */
+export async function loadScholarCalendar(): Promise<PublicScholarCalendar | null> {
+  const res = await supabase.from('rot_docs').select('data').eq('collection', 'public').eq('id', 'scholar_calendar').maybeSingle();
+  if (res.error) throw new Error(res.error.message);
+  const d = res.data?.data as PublicScholarCalendar | undefined;
+  return d && Array.isArray(d.scholars) ? d : null;
+}
+
+/**
+ * Rebuilds the public scholar calendar from the current scholar records (coordinators only).
+ * Called after a Cherng schedule is approved and after a rotator is saved or deleted.
+ * Does nothing until rotators are planner records.
+ */
+export async function refreshScholarCalendar(): Promise<void> {
+  const [saved, tomb, marker] = await Promise.all([
+    listDocs<Rotator>('rotators'),
+    listDocs<{ id?: string }>('rotator_tombstones'),
+    getDoc<{ value?: { at?: string } }>('kv', CONSOLIDATED_ID),
+  ]);
+  if (!marker?.value?.at) return;
+  const rotators = recordRotators(saved.filter(Boolean), tomb.map(t => String(t?.id ?? '')).filter(Boolean));
+  await setDoc('public', 'scholar_calendar', scholarCalendar(rotators, new Date()), true);
+}
+
+/** Refreshes the public scholar calendar after a change, without failing that change if it can't. */
+export async function refreshScholarCalendarQuietly(): Promise<void> {
+  try { await refreshScholarCalendar(); } catch (e) { console.warn('Could not update the public scholar calendar:', (e as Error).message); }
+}
+
+/**
+ * Brings the public scholar calendar in line with what the planner has loaded (coordinators only).
+ * Runs each time the planner loads rotators, so sessions approved before publishing existed show up too.
+ * Writes only when something changed.
+ */
+export async function syncScholarCalendar(rotators: Rotator[], cherngMap: CherngMap): Promise<void> {
+  try {
+    const next = scholarCalendar(withCherngDays(rotators, cherngMap), new Date());
+    if (sameCalendar(await loadScholarCalendar(), next)) return;
+    await setDoc('public', 'scholar_calendar', next, true);
+  } catch (e) { console.warn('Could not update the public scholar calendar:', (e as Error).message); }
 }

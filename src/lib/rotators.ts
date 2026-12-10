@@ -47,7 +47,7 @@ export interface SchedRow {
 }
 
 /** Cherng scholars' pre-assigned providers, keyed "rotatorId:YYYY-MM-DD" (rot_docs private/seed). */
-export type CherngMap = Record<string, { am?: string; pm?: string }>;
+export type CherngMap = Record<string, { am?: string; pm?: string; amLoc?: string; pmLoc?: string }>;
 
 export interface SchedEntry {
   key?: string;
@@ -60,6 +60,8 @@ export interface SchedEntry {
   approved?: boolean;
   version?: number;
   savedAt?: string;
+  /** ⛔ rule-check items allowed as exceptions (their text), confirmed by the approver */
+  exceptions?: string[];
 }
 
 export const TYPE_LABELS: Record<string, string> = {
@@ -114,7 +116,7 @@ export function mergeRotators(seed: Rotator[], saved: Rotator[], tombstones: Ite
 }
 
 /** A Cherng scholar's pre-assigned providers for one session date. */
-export interface Preassigned { am?: string; pm?: string }
+export interface Preassigned { am?: string; pm?: string; /** set only when not the provider's template location */ amLoc?: string; pmLoc?: string }
 
 /**
  * One-time move to a single source: every rotator the planner shows today, as a
@@ -151,7 +153,9 @@ export function cherngMapFrom(rotators: Rotator[]): CherngMap {
   for (const r of rotators) {
     const pre = r.preassigned as Record<ISODate, Preassigned> | undefined;
     if (!pre) continue;
-    for (const [date, v] of Object.entries(pre)) if (v && (v.am || v.pm)) out[`${r.id}:${date}`] = { am: v.am || '', pm: v.pm || '' };
+    for (const [date, v] of Object.entries(pre)) {
+      if (v && (v.am || v.pm)) out[`${r.id}:${date}`] = { am: v.am || '', pm: v.pm || '', ...(v.amLoc ? { amLoc: v.amLoc } : {}), ...(v.pmLoc ? { pmLoc: v.pmLoc } : {}) };
+    }
   }
   return out;
 }

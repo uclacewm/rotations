@@ -164,13 +164,15 @@ export interface RotatorForm {
   degree: string; trainingYear: string; specialty: string; affil: string;
   sessions: SessionDate[]; blocked: BlockedDate[];
   coordName: string; coordEmail: string; gmeStatus: string; notes: string;
-  /** Cherng scholars only: pre-assigned providers by date. */
-  preassigned: PreassignRow[];
+  /** Cherng scholars only: initials on the public scholars calendar (blank = from the name). */
+  calendarInitials: string;
+  /** Cherng scholars only: keep their clinic days off the public scholars calendar. */
+  hidePublic: boolean;
 }
 
 export const EMPTY_FORM: RotatorForm = {
   name: '', type: 'ms4', start: '', end: '', email: '', degree: '', trainingYear: '', specialty: '', affil: '',
-  sessions: [], blocked: [], coordName: '', coordEmail: '', gmeStatus: '', notes: '', preassigned: [],
+  sessions: [], blocked: [], coordName: '', coordEmail: '', gmeStatus: '', notes: '', calendarInitials: '', hidePublic: false,
 };
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -183,7 +185,7 @@ export function formFromRotator(r: Rotator): RotatorForm {
     name: r.name, type: r.type || 'ms4', start: r.start || '', end: r.end || '', email: str(r.email),
     degree: r.degree || '', trainingYear: r.trainingYear || '', specialty: r.specialty || '', affil: r.affil || '',
     sessions, blocked: blockedDates(r), coordName: str(r.coordName), coordEmail: str(r.coordEmail),
-    gmeStatus: str(r.gmeStatus), notes: str(r.notes), preassigned: preassignRows(r),
+    gmeStatus: str(r.gmeStatus), notes: str(r.notes), calendarInitials: str(r.calendarInitials), hidePublic: r.hidePublic === true,
   };
 }
 
@@ -195,7 +197,7 @@ export function formErrors(f: RotatorForm): string[] {
   // The evaluation goes out by email to everyone except MS4 (they use MyCourses).
   if (f.type !== 'ms4' && !f.email.trim()) errs.push('Enter an email (needed for the evaluation).');
   else if (f.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) errs.push('Enter a valid email.');
-  if (f.type === 'cherng' && f.preassigned.some(p => !p.am.trim() && !p.pm.trim())) errs.push('Each pre-assigned date needs an AM or PM provider.');
+  if (f.type === 'cherng' && f.calendarInitials.trim() && !/^[A-Za-z]{1,4}$/.test(f.calendarInitials.trim())) errs.push('Calendar initials: 1–4 letters, e.g. GL.');
   return errs;
 }
 
@@ -240,10 +242,15 @@ export function rotatorFromForm(f: RotatorForm, existing: Rotator | null, newId:
     gmeStatus: isVisiting(t) ? f.gmeStatus : '',
     notes: f.notes.trim(),
   };
-  if (t === 'cherng' && f.preassigned.length) {
-    out.preassigned = Object.fromEntries(f.preassigned.map(p => [p.date, { am: p.am.trim(), pm: p.pm.trim() }]));
+  // Cherng sessions are edited in Draft Schedule (and written to `preassigned` on approval); the form keeps them.
+  if (t === 'cherng') {
+    const ini = f.calendarInitials.trim().toUpperCase();
+    if (ini) out.calendarInitials = ini; else delete out.calendarInitials;
+    if (f.hidePublic) out.hidePublic = true; else delete out.hidePublic;
   } else {
     delete out.preassigned;
+    delete out.calendarInitials;
+    delete out.hidePublic;
   }
   if (f.sessions.length) {
     out.dates = [...new Set(f.sessions.map(s => s.date))];
