@@ -142,3 +142,27 @@ test('first-time visitor: initials explained, calendar starts this month, detail
   await page.getByRole('button', { name: 'Calendar view' }).click();
   await expect(page.getByRole('button', { name: '▦ Calendar' })).toHaveAttribute('aria-pressed', 'true');
 });
+
+test('embedded in Bruin Learn (?embed=1): no logo or title; picking initials keeps the embed', async ({ page }) => {
+  const state = defaultState();
+  state.rotDocs.public = { scholar_calendar: { updatedAt: '2026-12-01T00:00:00Z', scholars: [
+    { initials: 'YT', cohort: '2026–2027', color: 0, days: ['2026-12-08'] },
+    { initials: 'GL', cohort: '2026–2027', color: 1, days: ['2026-12-15'] },
+  ] } };
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
+  await page.goto('./#/cherngscholars?embed=1');
+
+  await expect(page.getByText('Cherng Scholars Program · 2026–2027')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cherng Scholar Training Calendar' })).toHaveCount(0);
+  await expect(page.getByRole('img', { name: /Center for East-West Medicine/ })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Online course on Bruin Learn ↗' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'cewm@mednet.ucla.edu' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Next session' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Calendar', exact: false }).filter({ hasText: '▦' }).click();
+  await page.getByLabel('Legend').getByRole('button', { name: /YT/ }).first().click();
+  await expect(page).toHaveURL(/embed=1/);
+  await expect(page).toHaveURL(/s=YT/);
+  await expect(page.getByRole('heading', { name: 'Cherng Scholar Training Calendar' })).toHaveCount(0);
+});
