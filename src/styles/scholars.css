@@ -129,3 +129,6 @@
   .sc-event-date { flex-basis: 48px; }
   .sc-toolbar { justify-content: flex-start; }
 }
+
+.sc-head h1 .sc-year { white-space: nowrap; }
+.sc-format { font-size: 13px; font-weight: 600; color: var(--fg-2); }

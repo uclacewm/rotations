@@ -7,6 +7,8 @@ export interface CohortSession {
   date: string; // YYYY-MM-DD
   /** "5:30–9:00 PM" */
   time: string;
+  /** How scholars attend */
+  format: 'in-person' | 'zoom';
   title: string;
   /** Syllabus topics; each may have sub-points */
   topics?: { text: string; points?: string[] }[];
@@ -31,7 +33,7 @@ export const COHORTS: Cohort[] = [
     label: '2026–2027', start: '2026-07-01', end: '2027-06-30',
     workshops: [
       {
-        date: '2026-09-08', time: '5:00–9:00 PM', title: 'Acupuncture workshop 1: channels, point location and needling',
+        date: '2026-09-08', time: '5:00–9:00 PM', format: 'in-person', title: 'Acupuncture workshop 1: channels, point location and needling',
         topics: [
           { text: 'The theory of the channels and collaterals' },
           { text: 'Methods of locating acupoints', points: ['Proportional measurements', 'Anatomical landmarks (fixed or moving)', 'Finger measurement'] },
@@ -47,7 +49,7 @@ export const COHORTS: Cohort[] = [
         ],
       },
       {
-        date: '2026-11-19', time: '5:30–9:00 PM', title: 'Acupuncture workshop 2: obtaining Qi and point combinations',
+        date: '2026-11-19', time: '5:30–9:00 PM', format: 'in-person', title: 'Acupuncture workshop 2: obtaining Qi and point combinations',
         topics: [
           { text: 'Quiz: proportional measurements' },
           { text: 'Review: Four Gates, six command points, four doors' },
@@ -60,7 +62,7 @@ export const COHORTS: Cohort[] = [
         ],
       },
       {
-        date: '2026-12-03', time: '5:30–9:00 PM', title: 'Acupuncture workshop 3: cupping, moxa and ear acupuncture',
+        date: '2026-12-03', time: '5:30–9:00 PM', format: 'in-person', title: 'Acupuncture workshop 3: cupping, moxa and ear acupuncture',
         topics: [
           { text: 'Quiz: points studied at workshop 2' },
           { text: 'Local points and distal points' },
@@ -71,7 +73,7 @@ export const COHORTS: Cohort[] = [
         ],
       },
       {
-        date: '2027-02-22', time: '5:30–9:00 PM', title: 'Acupuncture workshop 4: symptoms and points; electroacupuncture',
+        date: '2027-02-22', time: '5:30–9:00 PM', format: 'in-person', title: 'Acupuncture workshop 4: symptoms and points; electroacupuncture',
         topics: [
           { text: 'Quiz: points studied at workshop 3' },
           { text: 'Symptoms and points' },
@@ -80,19 +82,19 @@ export const COHORTS: Cohort[] = [
         ],
       },
       {
-        date: '2027-04-19', time: '5:30–9:00 PM', title: 'Acupuncture workshop 5: specific point usage',
+        date: '2027-04-19', time: '5:30–9:00 PM', format: 'in-person', title: 'Acupuncture workshop 5: specific point usage',
         topics: [{ text: 'Quiz: points studied at workshop 4' }, { text: 'Specific points usage' }, { text: '85 points, part 1' }],
       },
       {
-        date: '2027-06-26', time: '8:00 AM–12:00 PM', title: 'Acupuncture workshop 6: 85 points and assessment',
+        date: '2027-06-26', time: '8:00 AM–12:00 PM', format: 'in-person', title: 'Acupuncture workshop 6: 85 points and assessment',
         topics: [{ text: '85 points, part 2' }, { text: 'Acupuncture assessment: 40 points' }],
       },
     ],
     caseReviews: [
-      { date: '2026-09-22', time: '5:30–7:30 PM', title: CASE },
-      { date: '2026-12-15', time: '5:30–7:30 PM', title: CASE },
-      { date: '2027-03-30', time: '5:30–7:30 PM', title: CASE },
-      { date: '2027-06-15', time: '5:30–7:30 PM', title: CASE },
+      { date: '2026-09-22', time: '5:30–7:30 PM', format: 'zoom', title: CASE },
+      { date: '2026-12-15', time: '5:30–7:30 PM', format: 'zoom', title: CASE },
+      { date: '2027-03-30', time: '5:30–7:30 PM', format: 'zoom', title: CASE },
+      { date: '2027-06-15', time: '5:30–7:30 PM', format: 'zoom', title: CASE },
     ],
   },
 ];

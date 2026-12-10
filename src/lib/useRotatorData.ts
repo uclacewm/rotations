@@ -56,6 +56,8 @@ export function useRotatorData(): RotatorDataState & { reload: () => Promise<voi
       const d = await api.loadRotatorData();
       if (!live.current) return;
       const rotators = d.consolidated ? recordRotators(d.saved, d.tombstones) : mergeRotators(d.seed, d.saved, d.tombstones);
+      const cherngMap = d.consolidated ? cherngMapFrom(rotators) : { ...cherngMapFrom(rotators), ...d.cherngMap };
+      void api.syncScholarCalendar(rotators, cherngMap); // keeps the #/scholars calendar current
       setS({
         rotators,
         seedIds: d.consolidated ? new Set() : new Set(d.seed.map(r => String(r.id))),
@@ -63,7 +65,7 @@ export function useRotatorData(): RotatorDataState & { reload: () => Promise<voi
         toConsolidate: d.consolidated ? [] : consolidateRotators(d.seed, d.saved, d.tombstones, d.cherngMap),
         ...splitHistory(mergeSchedHistory(readLocalHistory(), d.approvedSchedules)),
         // Before the move, planner-added scholars' pre-assignments count too; the seed map wins for seed scholars.
-        cherngMap: d.consolidated ? cherngMapFrom(rotators) : { ...cherngMapFrom(rotators), ...d.cherngMap },
+        cherngMap,
         cherngCardsHtml: d.cherngCardsHtml,
         draftSchedules: d.draftSchedules,
         error: '',

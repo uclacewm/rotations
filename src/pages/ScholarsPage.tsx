@@ -30,7 +30,7 @@ export default function ScholarsPage() {
   const [cal, setCal] = useState<PublicScholarCalendar | null>(null);
   const [calError, setCalError] = useState(false);
   const [view, setView] = useState<View>(readView);
-  useEffect(() => { document.title = 'Cherng Scholar Curriculum · CEWM'; }, []);
+  useEffect(() => { document.title = 'Cherng Scholar Curriculum & Calendar · CEWM'; }, []);
   useEffect(() => { api.loadScholarCalendar().then(setCal).catch(() => setCalError(true)); }, []);
   useEffect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* private mode */ } }, [view]);
 
@@ -40,8 +40,8 @@ export default function ScholarsPage() {
     <div className="scholars">
       <header className="sc-head">
         <div className="sc-eyebrow">UCLA Center for East-West Medicine</div>
-        <h1>Cherng Scholar Curriculum {cohort.label}</h1>
-        <p className="sc-sub">Acupuncture workshops and case review discussions with <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">{INSTRUCTOR.name}</a>, and each scholar's clinical training days.</p>
+        <h1>Cherng Scholar Curriculum &amp; Calendar <span className="sc-year">{cohort.label}</span></h1>
+        <p className="sc-sub">In-person acupuncture workshops and Zoom case review discussions with <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">{INSTRUCTOR.name}</a>, and each scholar's clinical training days.</p>
         <div className="sc-links">
           <a className="sc-btn sc-btn-primary" href={BRUIN_LEARN_URL} target="_blank" rel="noreferrer">Online course on Bruin Learn ↗</a>
           {COHORTS.length > 1 && (
@@ -108,6 +108,7 @@ function EventCard({ e, today, withDate }: { e: CalEvent; today: ISODate; withDa
         <div className="sc-event-meta">
           <span className={`sc-kind k-${e.kind}`}>{e.kind === 'workshop' ? `Workshop ${e.n}` : `Case review ${e.n}`}</span>
           <span>{withDate ? shortDate(e.date) + ' · ' : ''}{e.time}</span>
+          <span className={`sc-format f-${e.format}`}>{e.format === 'zoom' ? '💻 Remote (Zoom)' : '📍 In person'}</span>
           <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>
         </div>
         <h3>{e.kind === 'workshop' ? cap(e.title.replace(/^Acupuncture workshop \d+:\s*/, '')) : e.title}</h3>

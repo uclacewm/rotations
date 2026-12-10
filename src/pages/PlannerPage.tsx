@@ -142,7 +142,6 @@ function PlannerShell({ email }: { email: string }) {
             <div className="topbar-sub">{panel.sub}</div>
           </div>
           <div className="topbar-actions">
-            <Link className="btn btn-ghost btn-sm" to="/" target="_blank">Preceptor page ↗</Link>
             <span className="who">{email}</span>
             <button className="btn btn-ghost btn-sm" onClick={() => void api.signOut()}>Sign out</button>
           </div>

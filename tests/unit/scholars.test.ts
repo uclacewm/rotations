@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COHORTS } from '../../src/data/scholars';
 import type { Rotator } from '../../src/lib/rotators';
-import { clinicByDate, cohortEvents, cohortInitials, cohortLabel, cohortMonths, defaultDay, scholarCalendar } from '../../src/lib/scholars';
+import { withCherngDays, sameCalendar, clinicByDate, cohortEvents, cohortInitials, cohortLabel, cohortMonths, defaultDay, scholarCalendar } from '../../src/lib/scholars';
 
 // Made-up scholars.
 const sch = (id: number, name: string, start: string, days: string[], extra: Partial<Rotator> = {}): Rotator => ({
@@ -37,6 +37,20 @@ describe('public scholar calendar', () => {
       { initials: 'NY', cohort: '2100–2101', color: 0, days: ['2100-08-02'] },
     ]);
     expect(JSON.stringify(cal)).not.toMatch(/Gold|Ash|Mary Fok|example\.org|Hid|"am"|"pm"/);
+  });
+
+  it("publishes from the planner's session map too (seed scholars), and spots no-change", () => {
+    const rs = withCherngDays([sch(1, 'Ann Ash', '2099-07-01', []), { id: 5, name: 'Res Ident', type: 'resident' }],
+      { '1:2099-08-25': { am: 'Mary Fok', pm: '' }, '1:2099-08-26': { am: '', pm: 'Katie Hu' } });
+    const cal = scholarCalendar(rs, new Date());
+    expect(cal.scholars).toEqual([{ initials: 'AA', cohort: '2099–2100', color: 0, days: ['2099-08-25', '2099-08-26'] }]);
+    expect(sameCalendar({ ...cal, updatedAt: 'x' }, cal)).toBe(true);
+    expect(sameCalendar(null, cal)).toBe(false);
+  });
+
+  it('marks workshops in person and case reviews on Zoom', () => {
+    expect(COHORTS[0].workshops.every(w => w.format === 'in-person')).toBe(true);
+    expect(COHORTS[0].caseReviews.every(w => w.format === 'zoom')).toBe(true);
   });
 
   it('lists the cohort sessions, months (stretched for extensions) and the default day', () => {

@@ -4,7 +4,7 @@
 // "Hide from public calendar" are left out. Pure functions only.
 import type { Cohort, CohortSession } from '../data/scholars';
 import { scholarInitials } from './cherngSchedule';
-import type { ISODate, Preassigned, Rotator } from './rotators';
+import type { CherngMap, ISODate, Preassigned, Rotator } from './rotators';
 
 export interface PublicScholar {
   /** "GL" (or "GLi" when two scholars in a cohort share initials) */
@@ -77,6 +77,20 @@ export function scholarCalendar(rotators: Rotator[], now: Date): PublicScholarCa
   }
   return { updatedAt: now.toISOString(), scholars: out };
 }
+
+/** Scholars with their sessions taken from the planner's session map (seed and records alike). */
+export function withCherngDays(rotators: Rotator[], map: CherngMap): Rotator[] {
+  const byId = new Map<string, Record<ISODate, Preassigned>>();
+  for (const [k, v] of Object.entries(map)) {
+    const i = k.lastIndexOf(':');
+    const id = k.slice(0, i), date = k.slice(i + 1);
+    byId.set(id, { ...(byId.get(id) ?? {}), [date]: { am: v.am || '', pm: v.pm || '' } });
+  }
+  return rotators.map(r => (r.type === 'cherng' ? { ...r, preassigned: byId.get(String(r.id)) ?? {} } : r));
+}
+
+/** True when two calendars would show the same thing (ignores the timestamp). */
+export const sameCalendar = (a: PublicScholarCalendar | null, b: PublicScholarCalendar) => !!a && JSON.stringify(a.scholars) === JSON.stringify(b.scholars);
 
 // ---------- page helpers ----------
 export type EventKind = 'workshop' | 'case';

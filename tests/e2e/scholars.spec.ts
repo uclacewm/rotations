@@ -11,7 +11,7 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
   await page.goto('./#/scholars');
 
-  await expect(page.getByRole('heading', { name: 'Cherng Scholar Curriculum 2026–2027' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Cherng Scholar Curriculum & Calendar 2026–2027' })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Online course on Bruin Learn ↗' })).toHaveAttribute('href', 'https://bruinlearn.ucla.edu/courses/196496');
 
   // Calendar: legend with initials; the next day with something on is open (case review + clinic)
@@ -21,12 +21,14 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   const day = page.getByRole('region', { name: 'Selected day' });
   await expect(day.getByRole('heading', { level: 2 })).toHaveText('Tuesday, December 15, 2026');
   await expect(day).toContainText('Case review 2');
+  await expect(day).toContainText('Remote (Zoom)');
   await expect(day.locator('.sc-clinic .sc-chip')).toHaveText(['YT', 'GL']);
 
   // Picking a workshop day shows its syllabus
   await page.getByRole('button', { name: /^December 3; Acupuncture workshop 3/ }).click();
   await expect(day.getByRole('heading', { level: 2 })).toHaveText('Thursday, December 3, 2026');
   await expect(day).toContainText('Completed');
+  await expect(day).toContainText('In person');
   await day.getByRole('button', { name: '+ Syllabus topics' }).click();
   await expect(day).toContainText('Battlefield acupuncture');
   await expect(page.getByRole('button', { name: 'December 8; clinical training YT' })).toBeVisible();

@@ -3,7 +3,7 @@
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
 import { recordRotators, type CherngMap, type Rotator, type SchedEntry } from './rotators';
-import { scholarCalendar, type PublicScholarCalendar } from './scholars';
+import { sameCalendar, scholarCalendar, withCherngDays, type PublicScholarCalendar } from './scholars';
 import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
@@ -250,4 +250,17 @@ export async function refreshScholarCalendar(): Promise<void> {
 /** Refreshes the public scholar calendar after a change, without failing that change if it can't. */
 export async function refreshScholarCalendarQuietly(): Promise<void> {
   try { await refreshScholarCalendar(); } catch (e) { console.warn('Could not update the public scholar calendar:', (e as Error).message); }
+}
+
+/**
+ * Brings the public scholar calendar in line with what the planner has loaded (coordinators only).
+ * Runs each time the planner loads rotators, so sessions approved before publishing existed show up too.
+ * Writes only when something changed.
+ */
+export async function syncScholarCalendar(rotators: Rotator[], cherngMap: CherngMap): Promise<void> {
+  try {
+    const next = scholarCalendar(withCherngDays(rotators, cherngMap), new Date());
+    if (sameCalendar(await loadScholarCalendar(), next)) return;
+    await setDoc('public', 'scholar_calendar', next, true);
+  } catch (e) { console.warn('Could not update the public scholar calendar:', (e as Error).message); }
 }

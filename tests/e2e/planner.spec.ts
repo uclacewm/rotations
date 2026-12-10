@@ -34,6 +34,9 @@ test('coordinator edits shared availability and reads preceptor notes', async ({
   };
 
   await go('Availability');
+  // The preceptor page link lives on Availability only, not in the planner header
+  await expect(page.getByRole('link', { name: 'Preceptor page ↗' })).toHaveAttribute('href', '#/');
+  await expect(page.locator('.topbar-actions').getByRole('link', { name: 'Preceptor page ↗' })).toHaveCount(0);
   // When each preceptor last edited or confirmed (Mary Fok confirmed 2 days ago in the mock)
   await expect(page.getByRole('rowheader', { name: /Mary Fok/ }).first()).toContainText('checked 2d ago');
   await page.getByRole('tab', { name: 'Usual week' }).click();
