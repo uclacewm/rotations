@@ -131,7 +131,10 @@ export function DraftSchedulePanel() {
       const entry = approvedEntry(target, rows, history, by, reason, new Date(), exceptions);
       await api.saveSchedule(entry as SchedEntry & { key: string });
       // The scholar's record carries the approved sessions for the weekly email and other rotators' checks.
-      if (target.tab === 'cherng') await api.saveRotator({ ...target.rotator, preassigned: preassignedFromRows(rows) });
+      if (target.tab === 'cherng') {
+        await api.saveRotator({ ...target.rotator, preassigned: preassignedFromRows(rows) });
+        await api.refreshScholarCalendarQuietly(); // the public #/scholars page shows approved clinic days
+      }
       dropLocalHistory(entry.key!);
       await reload();
       setApproveOpen(false);
@@ -680,6 +683,8 @@ function CherngSetup({ rotators, today, rotId, view, editable, onView, onRotator
             <button className={'seg-btn' + (view === 'year' ? ' on' : '')} aria-pressed={view === 'year'} onClick={() => onView('year')}>Year view</button>
           </div>
         )}
+        <a className="btn btn-ghost btn-sm cherng-public" href="#/scholars" target="_blank" rel="noreferrer"
+          title="Public page: workshops, case reviews and clinic days as initials">Public scholars page ↗</a>
         {!editable && <p className="muted">Cherng sessions can be edited here once rotators are saved as planner records (button on the Rotators page).</p>}
         {editable && !mine.length && <p className="muted">No Cherng scholars yet. Add them on the Rotators page.</p>}
       </div>

@@ -44,18 +44,18 @@ export function RotatorsPanel() {
     finally { setBusy(false); }
   }
 
-  const add = (f: RotatorForm) => run(() => api.saveRotator(rotatorFromForm(f, null, Date.now())), `✓ ${f.name.trim()} added`);
+  const add = (f: RotatorForm) => run(async () => { await api.saveRotator(rotatorFromForm(f, null, Date.now())); await api.refreshScholarCalendarQuietly(); }, `✓ ${f.name.trim()} added`);
   async function saveEdit(f: RotatorForm) {
     if (!editing) return;
     const r = seedIds.has(String(editing.id)) ? seedEdit(f, editing) : rotatorFromForm(f, editing, 0);
-    if (await run(() => api.saveRotator(r), `✓ ${editing.name} saved`)) setEditing(null);
+    if (await run(async () => { await api.saveRotator(r); await api.refreshScholarCalendarQuietly(); }, `✓ ${editing.name} saved`)) setEditing(null);
   }
   async function remove() {
     if (!removing) return;
-    if (await run(() => api.deleteRotator(removing.id), `${removing.name} removed`)) setRemoving(null);
+    if (await run(async () => { await api.deleteRotator(removing.id); await api.refreshScholarCalendarQuietly(); }, `${removing.name} removed`)) setRemoving(null);
   }
   async function consolidate() {
-    if (await run(() => api.saveConsolidatedRotators(toConsolidate), `✓ ${toConsolidate.length} rotators saved as planner records`)) setMoving(false);
+    if (await run(async () => { await api.saveConsolidatedRotators(toConsolidate); await api.refreshScholarCalendarQuietly(); }, `✓ ${toConsolidate.length} rotators saved as planner records`)) setMoving(false);
   }
   async function clearEval(id: string) {
     try { setEvalSent(await api.clearEvalSentRemote(id)); }

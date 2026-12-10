@@ -165,3 +165,4 @@
   background-position: calc(100% - 9px) 55%, calc(100% - 5px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
 .planner .sched-grid select.loc-select:hover, .planner .sched-grid select.loc-select:focus-visible { border-color: currentColor; }
 .planner .sched-grid select.loc-select.chosen { outline: 2px dashed currentColor; outline-offset: 1px; }
+.planner .sched-setup .cherng-public { align-self: flex-end; margin-left: auto; }

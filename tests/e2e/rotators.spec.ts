@@ -169,6 +169,10 @@ test('Rotators can be saved as planner records once, then every field is editabl
     '2099-03-12': { am: 'Mary Fok', pm: '', amLoc: 'SMMC Inpatient' }, '2099-04-14': { am: '', pm: 'Katie Hu' },
   });
   expect(state.rotDocs.approved_schedules?.['104-2099-03-10']).toEqual(expect.objectContaining({ approved: true, version: 1, rotatorType: 'cherng' }));
+  // The public scholars calendar is rebuilt as a public doc; Eve is hidden from it
+  await expect.poll(() => state.writes.some(w => w.table === 'rot_docs' && (w.body as { collection?: string; is_public?: boolean })?.collection === 'public'
+    && (w.body as { is_public?: boolean }).is_public === true)).toBe(true);
+  expect((state.rotDocs.public?.scholar_calendar as { scholars: unknown[] }).scholars).toEqual([]);
 
   // Year view: the printable table
   await page.getByRole('button', { name: 'Year view' }).click();
