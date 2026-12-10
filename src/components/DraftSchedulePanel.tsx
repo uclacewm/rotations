@@ -6,8 +6,10 @@ import * as api from '../lib/api';
 import { APPROVERS } from '../data/scheduling';
 import type { LeaveEntry } from '../lib/leave';
 import {
-  addCherngDate, byMonth, cherngKey, cherngRows, DATE_PROBLEM_TEXT, emptyCherngDates, moveCherngDate, preassignedFromRows, removeCherngDate,
+  addCherngDate, byMonth, cherngKeyIn, cherngRows, sameSessions, sessionsFromRows, DATE_PROBLEM_TEXT, emptyCherngDates, moveCherngDate, preassignedFromRows, removeCherngDate,
 } from '../lib/cherngSchedule';
+import { CLINICS, PAGER_SITES } from '../data/clinics';
+import { icsFile, icsFileName, inviteChanges, inviteEmail, missingPagers, sessionEvents } from '../lib/invites';
 import { takeIntent } from '../lib/plannerNav';
 import { cherngTables, isCompleted, type CherngTable } from '../lib/rotatorList';
 import { findRotator, isRealProvider, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
@@ -62,7 +64,7 @@ export function DraftSchedulePanel() {
   const [cherngView, setCherngView] = useState<'edit' | 'year'>('edit');
 
   const rot = build ? findRotator(list, build.rotId) : undefined;
-  const key = build?.tab === 'cherng' ? (rot ? cherngKey(rot) : '') : build && build.start ? `${build.rotId}-${build.start}` : '';
+  const key = build?.tab === 'cherng' ? (rot ? cherngKeyIn(history, rot) : '') : build && build.start ? `${build.rotId}-${build.start}` : '';
   const target: SaveTarget | null = rot && build && key ? { key, rotator: rot, startDate: build.tab === 'cherng' ? rot.start || '' : build.start, tab: build.tab } : null;
   const status = scheduleStatus(history, key);
   const viewing = viewKey ? history.find(h => h.key === viewKey) : undefined;
@@ -75,7 +77,7 @@ export function DraftSchedulePanel() {
     setAllowed([]);
     if (b?.tab === 'cherng') {
       const r = b.rotId ? findRotator(list, b.rotId) : undefined;
-      const entry = r ? from ?? familyEntries(history, cherngKey(r))[0] : undefined;
+      const entry = r ? from ?? familyEntries(history, cherngKeyIn(history, r))[0] : undefined;
       setRows(r ? cherngRows(r, entry) : null);
       setAllowed(entry?.exceptions ?? []);
       return;
@@ -117,6 +119,11 @@ export function DraftSchedulePanel() {
     setBusy(true);
     try {
       await api.saveSchedule(draftEntry(target, rows, new Date(), exceptions) as SchedEntry & { key: string });
+      // The Rotators page's Session dates follow the scholar's grid
+      if (target.tab === 'cherng') {
+        const sessions = sessionsFromRows(rows);
+        if (!sameSessions(target.rotator, sessions)) await api.saveRotator(withSessions(target.rotator, sessions));
+      }
       dropLocalHistory(target.key);
       await reload();
       toast.show(`Draft saved for ${target.rotator.name} — visible to all coordinators.`, 'success');
@@ -132,12 +139,13 @@ export function DraftSchedulePanel() {
       await api.saveSchedule(entry as SchedEntry & { key: string });
       // The scholar's record carries the approved sessions for the weekly email and other rotators' checks.
       if (target.tab === 'cherng') {
-        await api.saveRotator({ ...target.rotator, preassigned: preassignedFromRows(rows) });
+        await api.saveRotator({ ...withSessions(target.rotator, sessionsFromRows(rows)), preassigned: preassignedFromRows(rows) });
         await api.refreshScholarCalendarQuietly(); // the public #/scholars page shows approved clinic days
       }
       dropLocalHistory(entry.key!);
       await reload();
       setApproveOpen(false);
+      if (target.tab === 'cherng') setViewKey(entry.key!); // shows the calendar invitation to send
       toast.show(entry.version === 1 ? `Approved by ${by} — saved to saved schedules.` : `Saved as v${entry.version} — ${by}`, 'success');
     } catch (e) { toast.show('Could not approve: ' + (e as Error).message, 'error'); }
     finally { setBusy(false); }
@@ -223,7 +231,7 @@ export function DraftSchedulePanel() {
       </div>
 
       {viewing ? (
-        <SavedView entry={viewing} rotators={list} onClose={() => setViewKey('')} onEdit={() => editEntry(viewing)}
+        <SavedView entry={viewing} rotators={list} history={history} today={today} onClose={() => setViewKey('')} onEdit={() => editEntry(viewing)}
           onPrint={() => print(viewing.rotatorName || '', viewing.rotatorType || findRotator(list, String(viewing.rotatorId))?.type || '',
             (viewing.ms4Grid || viewing.resGrid || []), (viewing as { approvedBy?: string }).approvedBy, viewing.approved ? (viewing as { approvedAt?: string }).approvedAt || viewing.savedAt : undefined)}
           onDelete={() => setDeleteOpen(true)} />
@@ -783,8 +791,8 @@ function CherngGrid({ rot, rows, setRows, status, busy, ctx, others, rules, onFo
 }
 
 // ---------- saved schedule, read-only ----------
-function SavedView({ entry, rotators, onClose, onEdit, onPrint, onDelete }: {
-  entry: SchedEntry; rotators: Rotator[]; onClose: () => void; onEdit: () => void; onPrint: () => void; onDelete: () => void;
+function SavedView({ entry, rotators, history, today, onClose, onEdit, onPrint, onDelete }: {
+  entry: SchedEntry; rotators: Rotator[]; history: SchedEntry[]; today: ISODate; onClose: () => void; onEdit: () => void; onPrint: () => void; onDelete: () => void;
 }) {
   const grid = entry.ms4Grid || entry.resGrid || [];
   const r = entry.rotatorId != null ? findRotator(rotators, String(entry.rotatorId)) : undefined;
@@ -817,6 +825,7 @@ function SavedView({ entry, rotators, onClose, onEdit, onPrint, onDelete }: {
           </tbody>
         </table>
       </div>
+      {r && entry.approved && tabFor(r, entry) === 'cherng' && <InviteCard entry={entry} rotator={r} history={history} today={today} />}
       <div className="card-actions">
         {canEdit && <button className="btn btn-primary btn-sm" onClick={onEdit}>✏️ Edit schedule</button>}
         <button className="btn btn-ghost btn-sm" onClick={onPrint}>🖨 Print</button>
@@ -935,4 +944,102 @@ function CherngCard({ t }: { t: CherngTable }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Calendar invitation for an approved Cherng schedule: an .ics file of the scholar's upcoming
+ * sessions (sessions removed since the previous version go out as cancelled) and an email to send it with.
+ */
+function InviteCard({ entry, rotator, history, today }: { entry: SchedEntry; rotator: Rotator; history: SchedEntry[]; today: ISODate }) {
+  const version = entry.version || 1;
+  const base = (entry.key ?? '').replace(/-v\d+$/, '');
+  const prev = useMemo(() => familyEntries(history, base)
+    .filter(h => h.approved && (h.version || 1) < version)
+    .sort((a, b) => (b.version || 1) - (a.version || 1))[0], [history, base, version]);
+  const events = useMemo(() => sessionEvents(entry.resGrid || entry.ms4Grid || [], rotator.id), [entry, rotator.id]);
+  const changes = useMemo(() => inviteChanges(prev ? sessionEvents(prev.resGrid || prev.ms4Grid || [], rotator.id) : null, events, today), [prev, events, rotator.id, today]);
+  const [from, setFrom] = useState(() => { try { return localStorage.getItem('invite-from') || ''; } catch { return ''; } });
+  const [status, setStatus] = useState('');
+  // Inpatient consult pager numbers live in Supabase (coordinators only), not in the public code
+  const [pagers, setPagers] = useState<Record<string, string>>({});
+  const [pagerEdit, setPagerEdit] = useState<Record<string, string>>({});
+  const [pagerMsg, setPagerMsg] = useState('');
+  useEffect(() => {
+    let live = true;
+    api.loadClinicPagers().then(p => { if (live) { setPagers(p); setPagerEdit(p); } }).catch(() => { if (live) setPagerMsg('Could not load the consult pagers.'); });
+    return () => { live = false; };
+  }, []);
+  const missing = missingPagers(events, pagers, today);
+  async function savePagers() {
+    const clean = Object.fromEntries(Object.entries(pagerEdit).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+    try { await api.saveClinicPagers(clean); setPagers(clean); setPagerMsg('✓ Saved for all coordinators'); }
+    catch (e) { setPagerMsg('Could not save: ' + (e as Error).message); }
+  }
+  const mail = inviteEmail({ name: rotator.name, events, changes, version, today, from, pagers });
+  const upcoming = events.filter(e => e.date >= today).length;
+  const email = typeof rotator.email === 'string' ? rotator.email : '';
+
+  function download() {
+    const blob = new Blob([icsFile({ events, removed: changes.removed, sequence: version, now: new Date(), today, pagers })], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = icsFileName(rotator.name, version);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  async function copy() {
+    try { await navigator.clipboard.writeText(mail.body); setStatus('✓ Email copied'); }
+    catch { setStatus('Could not copy: select the text and copy it'); }
+  }
+  const mailto = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(mail.subject)}`;
+  const summary = [
+    `${upcoming} upcoming session${upcoming === 1 ? '' : 's'}`,
+    prev ? `since v${prev.version || 1}: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed` : '',
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <section className="invite-card" aria-labelledby="invite-h">
+      <h3 id="invite-h">📅 Send the calendar invitation</h3>
+      <p className="muted">{summary}. Download the file and send it with the email below{email ? ` to ${email}` : ''}.</p>
+      <ol className="invite-steps">
+        <li><button className="btn btn-primary btn-sm" onClick={download} disabled={!upcoming && !changes.removed.length}>⬇ Download calendar file (.ics)</button></li>
+        <li>
+          <a className="btn btn-ghost btn-sm" href={mailto}>✉ Start email{email ? '' : ' (no email on file)'}</a>{' '}
+          <button className="btn btn-ghost btn-sm" onClick={() => void copy()}>📋 Copy email text</button>
+          <span className="copy-status" role="status">{status}</span>
+        </li>
+        <li className="muted">Then attach the downloaded file to the email and send it.</li>
+      </ol>
+      {missing.length > 0 && (
+        <p className="invite-warn" role="alert">⚠ No consult pager number for {missing.map(l => CLINICS[l].short).join(' and ')} yet: the invitation will say to page the consult service without the number. Add it below.</p>
+      )}
+      <details className="invite-pagers" open={missing.length > 0}>
+        <summary>Inpatient consult pagers (coordinators only)</summary>
+        <p className="muted">Kept in the planner's database, not on the public site. Used in invitations for inpatient sessions.</p>
+        <div className="invite-pager-fields">
+          {PAGER_SITES.map(k => (
+            <label key={k}>{CLINICS[k].short}
+              <input value={pagerEdit[k] ?? ''} placeholder="e.g. p12345" onChange={e => setPagerEdit(p => ({ ...p, [k]: e.target.value }))} />
+            </label>
+          ))}
+          <button className="btn btn-ghost btn-sm" onClick={() => void savePagers()}>Save pagers</button>
+          <span className="copy-status" role="status">{pagerMsg}</span>
+        </div>
+      </details>
+      <label className="invite-from">Sign as
+        <input value={from} placeholder="Your name" onChange={e => { setFrom(e.target.value); try { localStorage.setItem('invite-from', e.target.value); } catch { /* private mode */ } }} />
+      </label>
+      <details className="invite-preview">
+        <summary>Preview: {mail.subject}</summary>
+        <pre>{mail.body}</pre>
+      </details>
+    </section>
+  );
+}
+
+/** The rotator with its Session dates (both stored forms) set from the grid. */
+function withSessions(r: Rotator, sessions: { date: ISODate; session?: string }[]): Rotator {
+  return { ...r, dates: sessions.map(x => x.date), dateSessions: sessions };
 }

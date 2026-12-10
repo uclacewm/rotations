@@ -107,6 +107,9 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await eve.getByLabel('End date').fill('2099-06-30');
   await eve.getByLabel('Calendar initials').fill('ev');
   await eve.getByLabel('Hide from public calendar').check();
+  // A session date added here shows up in Draft Schedule as an unassigned row
+  await eve.getByLabel('Session dates: date').fill('2099-03-19');
+  await eve.getByRole('button', { name: 'Add date' }).click();
   await eve.getByRole('button', { name: 'Save' }).click();
   await expect(eve).toBeHidden();
   expect(state.rotDocs.rotators['104']).toEqual(expect.objectContaining({
@@ -120,6 +123,7 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await expect(page.getByLabel('Scholar', { exact: true })).toHaveValue('104');
   const grid = page.getByRole('table', { name: 'Cherng session grid' });
   await expect(grid.getByLabel('3/10 AM provider')).toHaveValue('Mary Fok');
+  await expect(grid.getByLabel('3/19 AM provider')).toHaveValue('');
 
   await page.getByLabel('Add a date', { exact: true }).fill('2099-04-14');
   await page.getByRole('button', { name: '➕ Add a date' }).click();
@@ -164,15 +168,43 @@ test('Rotators can be saved as planner records once, then every field is editabl
   const approveDlg = page.getByRole('dialog', { name: 'Approve schedule' });
   await approveDlg.getByLabel('Angela Ling').check();
   await approveDlg.getByRole('button', { name: 'Approve' }).click();
+  // 3/19 (added on the Rotators page) has no preceptor yet, so approval asks first
+  await approveDlg.getByRole('button', { name: 'Approve anyway' }).click();
   await expect(approveDlg).toBeHidden();
   await expect.poll(() => (state.rotDocs.rotators['104'] as { preassigned?: unknown } | undefined)?.preassigned).toEqual({
     '2099-03-12': { am: 'Mary Fok', pm: '', amLoc: 'SMMC Inpatient' }, '2099-04-14': { am: '', pm: 'Katie Hu' },
   });
   expect(state.rotDocs.approved_schedules?.['104-2099-03-10']).toEqual(expect.objectContaining({ approved: true, version: 1, rotatorType: 'cherng' }));
+  // …and the grid's dates go back to the Session dates on the Rotators page
+  expect((state.rotDocs.rotators['104'] as { dateSessions?: unknown }).dateSessions).toEqual([
+    { date: '2099-03-12', session: 'AM' }, { date: '2099-03-19', session: '' }, { date: '2099-04-14', session: 'PM' },
+  ]);
   // The public scholars calendar is rebuilt as a public doc; Eve is hidden from it
   await expect.poll(() => state.writes.some(w => w.table === 'rot_docs' && (w.body as { collection?: string; is_public?: boolean })?.collection === 'public'
     && (w.body as { is_public?: boolean }).is_public === true)).toBe(true);
   expect((state.rotDocs.public?.scholar_calendar as { scholars: unknown[] }).scholars).toEqual([]);
+
+  // After approving, the saved version opens with the calendar invitation to send
+  const invite = page.getByRole('region', { name: '📅 Send the calendar invitation' });
+  await expect(invite).toContainText('2 upcoming sessions');
+  await expect(invite.getByRole('link', { name: '✉ Start email' })).toHaveAttribute('href', /^mailto:eve%40example\.org\?subject=Your%20Cherng%20Scholar/);
+  // The inpatient session needs the consult pager, which is kept in the database, not the code
+  await expect(invite.getByRole('alert')).toContainText('No consult pager number for Santa Monica Medical Center (inpatient)');
+  await invite.getByLabel('Santa Monica Medical Center (inpatient)').fill('p00001');
+  await invite.getByRole('button', { name: 'Save pagers' }).click();
+  await expect(invite).toContainText('✓ Saved for all coordinators');
+  expect(state.rotDocs.kv?.clinic_pagers).toEqual({ value: { 'SMMC Inpatient': 'p00001' } });
+  await expect(invite.getByRole('alert')).toHaveCount(0);
+  const [dl] = await Promise.all([page.waitForEvent('download'), invite.getByRole('button', { name: '⬇ Download calendar file (.ics)' }).click()]);
+  expect(dl.suggestedFilename()).toBe('cherng-sessions-scholar-v1.ics');
+  const ics = await (await import('node:fs/promises')).readFile((await dl.path())!, 'utf8');
+  expect(ics).toContain('DTSTART;TZID=America/Los_Angeles:20990312T080000');
+  expect(ics.replace(/\r\n /g, '')).toContain('LOCATION:UCLA Santa Monica Medical Center – East-West Inpatient');
+  expect(ics).toContain('DTSTART;TZID=America/Los_Angeles:20990414T130000');
+  expect(ics.replace(/\r\n /g, '')).toContain('consult pager at p00001');
+  await invite.getByText(/^Preview:/).click();
+  await expect(invite.locator('pre')).toContainText('Dear Eve,');
+  await page.getByRole('button', { name: 'Close saved schedule' }).click();
 
   // Year view: the printable table
   await page.getByRole('button', { name: 'Year view' }).click();

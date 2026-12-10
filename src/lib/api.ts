@@ -264,3 +264,13 @@ export async function syncScholarCalendar(rotators: Rotator[], cherngMap: Cherng
     await setDoc('public', 'scholar_calendar', next, true);
   } catch (e) { console.warn('Could not update the public scholar calendar:', (e as Error).message); }
 }
+
+// ---------- inpatient consult pagers (rot_docs kv/clinic_pagers; coordinators only, never public) ----------
+/** Pager numbers by site key, e.g. { 'SMMC Inpatient': 'p12345' }. */
+export async function loadClinicPagers(): Promise<Record<string, string>> {
+  const d = await getDoc<{ value?: Record<string, string> }>('kv', 'clinic_pagers');
+  return d?.value && typeof d.value === 'object' ? d.value : {};
+}
+export async function saveClinicPagers(value: Record<string, string>): Promise<void> {
+  await setDoc('kv', 'clinic_pagers', { value }, false);
+}
