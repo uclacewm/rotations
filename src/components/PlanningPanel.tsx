@@ -1,4 +1,4 @@
-// Planning: coordinator tasks for the next two weeks, later ones and completed ones.
+// Checklist (panel id "planning"): coordinator tasks for the next two weeks, later ones and completed ones.
 // Tasks are generated from rotator dates in src/lib/tasks.ts.
 import { useMemo } from 'react';
 import { todayISO } from '../lib/rotators';

@@ -692,7 +692,7 @@ function CherngSetup({ rotators, today, rotId, view, editable, onView, onRotator
           </div>
         )}
         <a className="btn btn-ghost btn-sm cherng-public" href="#/cherngscholars" target="_blank" rel="noreferrer"
-          title="Scholars' page: workshops, case reviews and clinic days (initials only); no sign-in">Scholar Curriculum &amp; Calendar ↗</a>
+          title="Scholars' page: workshops, case reviews and clinic days (initials only); no sign-in">🌐 Training Calendar ↗</a>
         {!editable && <p className="muted">Cherng sessions can be edited here once rotators are saved as planner records (button on the Rotators page).</p>}
         {editable && !mine.length && <p className="muted">No Cherng scholars yet. Add them on the Rotators page.</p>}
       </div>

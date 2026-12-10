@@ -7,7 +7,7 @@ test('Planning lists tasks by week and saves checkmarks', async ({ page, isMobil
   state.rotDocs.task_state = { 'draft-101': { done: true } };
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2099-03-04T10:00:00'));
-  await openPanel(page, isMobile, 'Planning');
+  await openPanel(page, isMobile, 'Checklist');
 
   // Ada (MS4, starts Mon Mar 2): rotator email was due Wed Feb 25 → overdue section (collapsed)
   const overdue = page.locator('details.overdue');
