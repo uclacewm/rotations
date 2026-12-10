@@ -37,8 +37,10 @@ jobs:
 
   deploy:
     # Publishes to GitHub Pages only from main, and only after every test passes.
+    # A manual run (Actions → Test and deploy → Run workflow, on main) also deploys,
+    # e.g. to retry after a GitHub hiccup.
     # Repo setting needed once: Settings → Pages → Source: "GitHub Actions".
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     permissions:
