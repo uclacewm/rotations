@@ -69,3 +69,61 @@ test('Cherng Scholars → Sessions: edit, cancel and add sessions; the public pa
   await expect(page.getByRole('article', { name: /Acupuncture workshop 4, .*cancelled/ })).toContainText('Cancelled');
   await expect(page.getByLabel('Year')).toHaveValue('2026–2027');
 });
+
+test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attendance, shown on the public calendar', async ({ page, isMobile }) => {
+  const state = defaultState();
+  state.rotDocs.kv = { rotators_consolidated: { value: { at: '2026-11-01T00:00:00Z', count: 1 } } };
+  state.rotDocs.rotators = { 301: { id: 301, name: 'Gia Example', type: 'cherng', start: '2026-10-01', preassigned: {} } };
+  await mockSupabase(page, state);
+  await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  await openPanel(page, isMobile, 'Cherng Scholars');
+
+  // Sessions: placeholders (1st and 3rd Thursdays) until a schedule is saved
+  await expect(page.getByText('Placeholder dates: the 1st and 3rd Thursdays.')).toBeVisible();
+  const talks = page.getByRole('table', { name: 'Academic Day talks 2026–2027' });
+  await expect(talks.locator('tbody tr')).toHaveCount(24);
+  const save = page.getByRole('button', { name: 'Save Academic Day dates' });
+  await expect(save).toBeDisabled();
+  await page.getByLabel('Cancelled, row 12').check();                 // Dec 17: no talk
+  await page.getByLabel('Date, row 13').fill('2027-01-14');            // Jan 7 moves a week
+  await page.getByLabel('Talk, row 13').fill('Integrative care for low back pain');
+  await page.getByRole('button', { name: '+ Add date' }).click();
+  await page.getByLabel('Date, row 25').fill('2027-08-05');            // outside the year
+  await save.click();
+  await expect(page.getByRole('alert')).toContainText('Dates must be within 2026–2027');
+  await page.getByLabel('Date, row 25').fill('2027-05-27');
+  await save.click();
+  await expect(page.getByText('Placeholder dates: the 1st and 3rd Thursdays.')).toBeHidden();
+  await expect(save).toBeDisabled();
+  type Talk = { id: string; date: string; title: string; cancelled?: boolean };
+  const saved = () => (state.rotDocs.public?.cherng_sessions as { cohorts: { label: string; academic?: Talk[] }[] } | undefined)?.cohorts.find(c => c.label === '2026–2027')?.academic;
+  await expect.poll(() => saved()?.length).toBe(25);
+  expect(saved()!.find(t => t.date === '2026-12-17')).toEqual(expect.objectContaining({ id: '2026-a12', cancelled: true }));
+  expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-14', title: 'Integrative care for low back pain' }));
+
+  // Hours & Attendance: 0 attended until ticked
+  await page.getByRole('tab', { name: '⏱️ Hours & Attendance' }).click();
+  const row = page.getByRole('table', { name: 'Training hours' }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Gia Example/ }) });
+  await expect(row).toContainText('0 attended');
+  await expect(row).toContainText('6 more to reach 6');
+  await page.getByRole('button', { name: 'Attendance for Gia Example' }).click();
+  const ad = page.getByRole('list', { name: 'Academic Day Case Conference attendance' });
+  await expect(ad.getByRole('checkbox')).toHaveCount(5); // Oct 1 – Dec 3
+  await ad.getByRole('checkbox').first().check();
+  await expect(row).toContainText('1 attended');
+  await expect.poll(() => state.rotDocs.kv.cherng_missed).toEqual({ value: { 301: { 'ad:2026-a7': true } } });
+
+  // Public page: dashed outline on talk dates, none on the cancelled Dec 17; talk title in the day card and the List note
+  await page.goto('./#/cherngscholars');
+  await page.getByRole('button', { name: '▦ Calendar' }).click();
+  await expect(page.getByLabel('Legend')).toContainText('Academic Day (optional)');
+  await page.getByRole('button', { name: /^December 3;.*Academic Day \(optional\)/ }).click();
+  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Academic Day Case Conference · 12:10–1:00 PM · 💻 Zoom');
+  await expect(page.getByRole('button', { name: /^December 17$/ })).toBeVisible();
+  await page.getByRole('button', { name: /^January 14;.*Academic Day/ }).click();
+  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Integrative care for low back pain');
+  await page.getByRole('button', { name: '☰ List' }).click();
+  const note = page.getByRole('region', { name: 'Academic Day Case Conference' });
+  await expect(note).toContainText('attend at least 6 during the year');
+  await expect(note).toContainText('Next: Thu, Jan 14, 12:10–1:00 PM · Integrative care for low back pain');
+});

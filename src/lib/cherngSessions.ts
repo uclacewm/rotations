@@ -18,7 +18,10 @@ export function normalizeCohorts(list: Cohort[]): Cohort[] {
   const fix = (c: Cohort, kind: SessionKind): CohortSession[] =>
     [...listOf(c, kind)].sort(byDate).map((s, i) => ({ ...s, id: s.id || `${c.label.slice(0, 4)}-${kind === 'workshop' ? 'w' : 'c'}${i + 1}` }));
   return list
-    .map(c => ({ ...c, workshops: fix(c, 'workshop'), caseReviews: fix(c, 'case') }))
+    .map(c => ({
+      ...c, workshops: fix(c, 'workshop'), caseReviews: fix(c, 'case'),
+      ...(c.academic ? { academic: [...c.academic].sort(byDate).map((s, i) => ({ ...s, id: s.id || `${c.label.slice(0, 4)}-a${i + 1}` })) } : {}),
+    }))
     .sort((a, b) => b.start.localeCompare(a.start));
 }
 

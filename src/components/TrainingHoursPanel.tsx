@@ -1,6 +1,7 @@
 // Training Hours: each Cherng Scholar's completed and scheduled hours for the program year,
 // a copyable report for leadership, and attendance (every past session counts unless it is
-// marked missed). Logic lives in src/lib/trainingHours.ts.
+// marked missed; Academic Day Case Conference counts only when ticked). Logic lives in
+// src/lib/trainingHours.ts.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import '../styles/emails.css';
 import '../styles/hours.css';
@@ -12,7 +13,7 @@ import {
   CLINIC_HALF_HOURS, CLINIC_REQUIRED_HOURS, fmtHours, hoursDate, hoursReport, hoursRows, hoursYears, type HoursRow, type MissedMap, type Tally,
 } from '../lib/trainingHours';
 import { useRotatorData } from '../lib/useRotatorData';
-import type { Cohort } from '../data/scholars';
+import { ACADEMIC_DAY, type Cohort } from '../data/scholars';
 
 const longDay = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const range = (from: string, to: string) => `${longDay(from)} – ${longDay(to)}`;
@@ -26,6 +27,19 @@ function TallyCell({ t, strong, label, required }: { t: Tally; strong?: boolean;
           {t.done >= required ? `✓ ${required} h requirement met` : t.planned < required ? `${required} h required · ${fmtHours(required - t.planned)} h not yet scheduled` : `${required} h required`}
         </div>
       )}
+    </td>
+  );
+}
+
+function AcademicCell({ r }: { r: HoursRow }) {
+  const { attended, ahead } = r.academic;
+  const need = ACADEMIC_DAY.minimum - attended;
+  return (
+    <td className="hrs-num" data-label="Academic Day">
+      <b>{attended}</b><span className="hrs-of"> attended</span>
+      <div className={'hrs-req' + (need <= 0 ? ' met' : need > ahead ? ' short' : '')}>
+        {need <= 0 ? `✓ minimum of ${ACADEMIC_DAY.minimum} met` : need > ahead ? `${need} more needed, only ${ahead} left` : `${need} more to reach ${ACADEMIC_DAY.minimum}`}
+      </div>
     </td>
   );
 }
@@ -103,13 +117,13 @@ export function TrainingHoursPanel({ cohorts }: { cohorts: Cohort[] }) {
             : (
               <div className="hrs-wrap">
                 <table className="hrs-table" aria-label="Training hours">
-                  <thead><tr><th>Scholar</th><th>Clinic</th><th>Workshops</th><th>Case reviews</th><th>Total</th><th>Attendance</th></tr></thead>
+                  <thead><tr><th>Scholar</th><th>Clinic</th><th>Workshops</th><th>Case reviews</th><th>Total</th><th>Academic Day</th><th>Attendance</th></tr></thead>
                   <tbody>
                     {rows.map(r => (
                       <Fragment key={r.id}>
                         <tr>
                           <th scope="row">{r.name}<div className="hrs-sub">{range(r.from, r.to)}</div></th>
-                          <TallyCell t={r.clinic} label="Clinic" required={CLINIC_REQUIRED_HOURS} /><TallyCell t={r.workshop} label="Workshops" /><TallyCell t={r.case} label="Case reviews" /><TallyCell t={r.total} label="Total" strong />
+                          <TallyCell t={r.clinic} label="Clinic" required={CLINIC_REQUIRED_HOURS} /><TallyCell t={r.workshop} label="Workshops" /><TallyCell t={r.case} label="Case reviews" /><TallyCell t={r.total} label="Total" strong /><AcademicCell r={r} />
                           <td className="hrs-act">
                             <button className="btn btn-ghost btn-sm" aria-expanded={open === r.id} onClick={() => setOpen(o => (o === r.id ? '' : r.id))}
                               aria-label={`Attendance for ${r.name}`}>
@@ -118,7 +132,7 @@ export function TrainingHoursPanel({ cohorts }: { cohorts: Cohort[] }) {
                           </td>
                         </tr>
                         {open === r.id && (
-                          <tr className="hrs-detail"><td colSpan={6}>
+                          <tr className="hrs-detail"><td colSpan={7}>
                             <Attendance r={r} missed={missed[r.id] ?? {}} today={today} saving={saving} onToggle={(k, m) => void toggle(r, k, m)} />
                           </td></tr>
                         )}
@@ -164,6 +178,30 @@ function Attendance({ r, missed, today, saving, onToggle }: {
         </ul>
       )}
       {ahead.length > 0 && <p className="hrs-help">Still to come: {ahead.length} session{ahead.length > 1 ? 's' : ''}, {fmtHours(ahead.reduce((s, it) => s + it.hours, 0))} h.</p>}
+
+      <h4 className="hrs-att-h">{ACADEMIC_DAY.title}</h4>
+      <p className="hrs-help">
+        Zoom talks, optional each time, with at least {ACADEMIC_DAY.minimum} expected during the year. Tick the ones {r.name.split(' ')[0]} attended.
+        Dates are set in the Sessions tab.
+      </p>
+      {!r.academic.held.length ? <div className="empty">None held yet.</div> : (
+        <ul className="hrs-items" aria-label={`${ACADEMIC_DAY.title} attendance`}>
+          {r.academic.held.map(({ key, date, title }) => {
+            const went = !!missed[key];
+            return (
+              <li key={key}>
+                <label>
+                  <input type="checkbox" checked={went} disabled={saving === r.id + key} onChange={e => onToggle(key, e.target.checked)} />
+                  <span className="hrs-date">{hoursDate(date)}</span>
+                  <span className="hrs-kind k-academic">{title || 'Academic Day'}</span>
+                  {went && <span className="hrs-tag ok">Attended</span>}
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {r.academic.ahead > 0 && <p className="hrs-help">Still to come: {r.academic.ahead} Academic Day{r.academic.ahead > 1 ? 's' : ''}.</p>}
     </div>
   );
 }

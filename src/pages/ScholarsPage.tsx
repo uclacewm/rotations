@@ -6,11 +6,11 @@ import { useSearchParams } from 'react-router-dom';
 import '../styles/scholars.css';
 import logo from '../assets/cewm-logo.png';
 import * as api from '../lib/api';
-import { BRUIN_LEARN_URL, INSTRUCTOR, type Cohort } from '../data/scholars';
+import { ACADEMIC_DAY, BRUIN_LEARN_URL, INSTRUCTOR, type Cohort, type CohortSession } from '../data/scholars';
 import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { todayISO, type ISODate } from '../lib/rotators';
 import {
-  clinicByDate, cohortEvents, cohortMonths, type CalEvent, type PublicScholar, type PublicScholarCalendar,
+  academicOn, clinicByDate, cohortEvents, cohortMonths, type CalEvent, type PublicScholar, type PublicScholarCalendar,
 } from '../lib/scholars';
 
 type View = 'list' | 'calendar';
@@ -146,7 +146,32 @@ function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Fil
       {shown.length === 0
         ? <div className="sc-card sc-empty">{filter === 'upcoming' ? (skip ? 'No other sessions this year.' : 'No more sessions this year.') : 'No sessions yet.'}</div>
         : <ol className="sc-list">{shown.map(e => <li key={e.kind + e.n}><EventCard e={e} today={today} withDate status={filter === 'all'} /></li>)}</ol>}
+      {filter !== 'past' && <AcademicNote next={[...academicOn(cohort).values()].sort((a, b) => a.date.localeCompare(b.date)).find(s => s.date >= today)} />}
     </>
+  );
+}
+
+// Academic Day Case Conference: optional, twice a month, so one note rather than a list entry per date
+function AcademicNote({ next }: { next?: CohortSession }) {
+  return (
+    <section className="sc-card sc-ad-note" aria-label={ACADEMIC_DAY.title}>
+      <span className="sc-kind k-academic">Optional</span>
+      <div>
+        <h3>{ACADEMIC_DAY.title}</h3>
+        <p>Talks on Zoom, usually the 1st and 3rd Thursdays at lunch. Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year. All dates are in the Calendar view.</p>
+        {next && <p className="sc-ad-next">Next: <b>{shortDate(next.date)}</b>, {next.time}{next.title && <> · {next.title}</>}</p>}
+      </div>
+    </section>
+  );
+}
+
+function AcademicBlock({ s }: { s: CohortSession }) {
+  return (
+    <div className="sc-ad-day">
+      <span className="sc-kind k-academic">Optional</span>
+      <span><b>{ACADEMIC_DAY.title}</b>{s.title && <> · {s.title}</>} · {s.time} · 💻 Zoom</span>
+      <span className="sc-muted">Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year.</span>
+    </div>
   );
 }
 
@@ -197,6 +222,7 @@ function Legend({ scholars, mine, onMine }: { scholars: PublicScholar[]; mine: s
     <div className="sc-legend" aria-label="Legend">
       <span><i className="sw k-workshop" aria-hidden /> Acupuncture workshop</span>
       <span><i className="sw k-case" aria-hidden /> Case review</span>
+      <span><i className="sw k-academic" aria-hidden /> Academic Day (optional)</span>
       <span><i className="sw today" aria-hidden /> Today</span>
       {scholars.length > 0 && (
         <span className="sc-legend-scholars" role="group" aria-label="Show clinical training for">Clinical training:
@@ -225,6 +251,7 @@ function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
   // Workshops and case reviews are for everyone; only clinic days follow the scholar picked
   const clinic = useMemo(() => clinicByDate(mine ? scholars.filter(s => s.initials === mine) : scholars), [scholars, mine]);
   const months = useMemo(() => cohortMonths(cohort, scholars), [cohort, scholars]);
+  const academic = useMemo(() => academicOn(cohort), [cohort]);
   // Start at this month; months already over sit behind a button (all of them show once the year is over)
   const [early, setEarly] = useState(false);
   const fromNow = months.filter(ym => ym >= today.slice(0, 7));
@@ -241,7 +268,7 @@ function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     dayRef.current?.scrollIntoView?.({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
   }, [picked]);
-  const dayCard = day && <DayCard ref={dayRef} day={day} events={eventsOn.get(day) ?? []} clinic={clinic.get(day) ?? []} today={today} onClose={() => setPicked('')} />;
+  const dayCard = day && <DayCard ref={dayRef} day={day} events={eventsOn.get(day) ?? []} clinic={clinic.get(day) ?? []} academic={academic.get(day)} today={today} onClose={() => setPicked('')} />;
   const dayInView = !!day && shown.includes(day.slice(0, 7));
   return (
     <>
@@ -258,7 +285,7 @@ function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
       <div className="sc-months">
         {shown.map(ym => (
           <Fragment key={ym}>
-            <Month ym={ym} eventsOn={eventsOn} clinic={clinic} today={today} day={day} onPick={pick} />
+            <Month ym={ym} eventsOn={eventsOn} clinic={clinic} academic={academic} today={today} day={day} onPick={pick} />
             {dayInView && ym === day.slice(0, 7) && dayCard}
           </Fragment>
         ))}
@@ -267,14 +294,15 @@ function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
   );
 }
 
-function DayCard({ day, events, clinic, today, onClose, ref }: {
-  day: ISODate; events: CalEvent[]; clinic: PublicScholar[]; today: ISODate; onClose: () => void; ref?: Ref<HTMLElement>;
+function DayCard({ day, events, clinic, academic, today, onClose, ref }: {
+  day: ISODate; events: CalEvent[]; clinic: PublicScholar[]; academic?: CohortSession; today: ISODate; onClose: () => void; ref?: Ref<HTMLElement>;
 }) {
   return (
     <section ref={ref} className="sc-card sc-day" aria-live="polite" aria-label="Selected day">
       <div className="sc-day-head"><h2>{longDate(day)}</h2><button className="sc-close" aria-label="Close" onClick={onClose}>×</button></div>
-      {!events.length && !clinic.length && <p className="sc-muted">Nothing scheduled this day.</p>}
+      {!events.length && !clinic.length && !academic && <p className="sc-muted">Nothing scheduled this day.</p>}
       {events.map(e => <EventCard key={e.kind + e.n} e={e} today={today} />)}
+      {academic && <AcademicBlock s={academic} />}
       {clinic.length > 0 && (
         <div className="sc-clinic">
           <span className="sc-kind k-clinic">Clinical training</span>
@@ -286,8 +314,8 @@ function DayCard({ day, events, clinic, today, onClose, ref }: {
   );
 }
 
-function Month({ ym, eventsOn, clinic, today, day, onPick }: {
-  ym: string; eventsOn: Map<ISODate, CalEvent[]>; clinic: Map<ISODate, PublicScholar[]>; today: ISODate; day: ISODate; onPick: (d: ISODate) => void;
+function Month({ ym, eventsOn, clinic, academic, today, day, onPick }: {
+  ym: string; eventsOn: Map<ISODate, CalEvent[]>; clinic: Map<ISODate, PublicScholar[]>; academic: Map<ISODate, CohortSession>; today: ISODate; day: ISODate; onPick: (d: ISODate) => void;
 }) {
   const first = at(ym + '-01');
   const n = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
@@ -310,10 +338,10 @@ function Month({ ym, eventsOn, clinic, today, day, onPick }: {
           const c = clinic.get(d) ?? [];
           const live = e.filter(x => !x.cancelled); // a cancelled session doesn't colour the day
           const kind = live.find(x => x.kind === 'workshop') ? 'k-workshop' : live.length ? 'k-case' : '';
-          const label = [monthName(ym).split(' ')[0] + ' ' + +d.slice(8), ...e.map(x => kindLabel(x) + (x.cancelled ? ' (cancelled)' : '')), c.length ? 'clinical training ' + c.map(s => s.initials).join(', ') : ''].filter(Boolean).join('; ');
+          const label = [monthName(ym).split(' ')[0] + ' ' + +d.slice(8), ...e.map(x => kindLabel(x) + (x.cancelled ? ' (cancelled)' : '')), academic.has(d) ? 'Academic Day (optional)' : '', c.length ? 'clinical training ' + c.map(s => s.initials).join(', ') : ''].filter(Boolean).join('; ');
           const weekend = [0, 6].includes(at(d).getDay());
           return (
-            <button key={d} className={`sc-cell ${kind}${d === today ? ' today' : ''}${d === day ? ' on' : ''}${weekend ? ' we' : ''}${d < today ? ' past' : ''}`}
+            <button key={d} className={`sc-cell ${kind}${academic.has(d) ? ' ad' : ''}${d === today ? ' today' : ''}${d === day ? ' on' : ''}${weekend ? ' we' : ''}${d < today ? ' past' : ''}`}
               aria-label={label} aria-pressed={d === day} onClick={() => onPick(d)}>
               <span className="n">{+d.slice(8)}</span>
               {c.length > 0 && (

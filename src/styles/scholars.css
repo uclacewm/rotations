@@ -171,3 +171,16 @@ button.sc-chip.sc-pick.dim { opacity: .35; }
 .scholars.embed .sc-head { padding-top: 12px; }
 .scholars.embed .sc-sub-2 { margin-top: 4px; }
 .scholars.embed .sc-main { padding-top: 16px; }
+
+/* Academic Day Case Conference (optional): a dashed outline on the date, a note in List view */
+.scholars { --ad: #1D4E89; }
+.sc-legend .sw.k-academic { border: 1.5px dashed var(--ad); background: var(--surface); }
+.sc-cell.ad:not(.today):not(.on) { border: 1.5px dashed var(--ad); }
+.sc-ad-next { margin-top: 4px !important; }
+.sc-kind.k-academic { background: var(--surface); color: var(--ad); border-color: var(--ad); }
+.sc-ad-note { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 14px 16px; }
+.sc-ad-note h3 { margin: 0 0 2px; font-size: 16px; color: var(--heading); }
+.sc-ad-note p { margin: 0; color: var(--fg-2); }
+.sc-ad-day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--border); }
+.sc-day-head + .sc-ad-day { border-top: 0; padding-top: 0; }
+.sc-ad-day + .sc-clinic { border-top: 1px solid var(--border); margin-top: 0; padding-top: 12px; }

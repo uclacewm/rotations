@@ -64,3 +64,17 @@
   .planner .cs-fields { grid-template-columns: 1fr; }
   .planner .cs-table tbody tr:not(.hrs-detail) > td:last-child { grid-column: 1 / -1; }
 }
+
+/* Academic Day Case Conference */
+.planner .hrs-att-h { margin: 14px 0 4px; font-size: 13px; }
+.planner .hrs-kind.k-academic { color: #1D4E89; }
+.planner .hrs-tag.ok { color: var(--ok); border-color: currentColor; background: none; }
+.planner .ad-table input:not([type=checkbox]) { width: 100%; min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.planner .ad-table td { padding-top: 4px; padding-bottom: 4px; }
+.planner .ad-table th:nth-child(1) { width: 150px; } .planner .ad-table th:nth-child(2) { width: 150px; } .planner .ad-table th:nth-child(4) { width: 80px; }
+.planner .ad-table tr.past input { color: var(--fg-3); }
+.planner .ad-table tr.cancelled input:not([type=checkbox]) { text-decoration: line-through; color: var(--fg-3); }
+.planner .ad-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.planner .ad-actions .ad-spacer { flex: 1; }
+@media (prefers-color-scheme: dark) { .planner .hrs-kind.k-academic { color: #9CC3F0; } }
+.planner .cherng > .panel-body { padding: 0; }
