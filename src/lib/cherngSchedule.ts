@@ -22,26 +22,45 @@ const isWeekday = (iso: ISODate) => { const d = new Date(iso + 'T00:00:00').getD
 const OUT = new Set(['__out__', '__locked__', '__conflict__', '__blocked__', 'Online Curriculum']);
 const clean = (v?: string) => (v && !OUT.has(v) ? v : '');
 
+/**
+ * Scholar rows. A scholar's own AM/PM providers say which halves a session covers, so the
+ * rotator-wide "AM only / PM only" settings (session field, per-date sessions, notes) don't
+ * lock a half here. Blocked dates still apply.
+ */
+function scholarRows(r: Rotator, dates: ISODate[]): GridRow[] {
+  return buildRows(r, dates.map(date => ({ date, week: null }))).map(row => ({ ...row, lockAM: false, lockPM: false }));
+}
+
 function rowFor(r: Rotator, date: ISODate): GridRow {
-  return buildRows(r, [{ date, week: null }])[0];
+  return scholarRows(r, [date])[0];
 }
 
 /**
  * The scholar's grid: dates from the newest saved schedule, else from the record's
- * pre-assigned sessions, with their providers filled in.
+ * pre-assigned sessions, with their providers filled in. A half saved as locked by an
+ * earlier version falls back to the record's provider for that date.
  */
 export function cherngRows(r: Rotator, entry?: SchedEntry): GridRow[] {
+  const pre = (r.preassigned as Record<ISODate, Preassigned> | undefined) ?? {};
   const grid = entry?.resGrid || entry?.ms4Grid;
   if (grid?.length) {
     const dates = [...new Set(grid.map(g => g.date).filter(isWeekday))].sort();
-    return restoreRows(buildRows(r, dates.map(date => ({ date, week: null }))), entry, 'res');
+    const locked = new Map(grid.map(g => [g.date, g]));
+    return restoreRows(scholarRows(r, dates), entry, 'res').map(row => {
+      const g = locked.get(row.date), p = pre[row.date];
+      if (row.type !== 'clinical' || !g || !p) return row;
+      return {
+        ...row,
+        ...(g.am === '__locked__' && !row.am ? { am: clean(p.am), amLoc: p.amLoc || undefined } : {}),
+        ...(g.pm === '__locked__' && !row.pm ? { pm: clean(p.pm), pmLoc: p.pmLoc || undefined } : {}),
+      };
+    });
   }
-  const pre = (r.preassigned as Record<ISODate, Preassigned> | undefined) ?? {};
   const dates = Object.keys(pre).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && isWeekday(d)).sort();
-  return buildRows(r, dates.map(date => ({ date, week: null }))).map(row => {
+  return scholarRows(r, dates).map(row => {
     if (row.type !== 'clinical') return row;
     const p = pre[row.date] ?? {};
-    return { ...row, am: row.lockAM ? '' : clean(p.am), pm: row.lockPM ? '' : clean(p.pm) };
+    return { ...row, am: clean(p.am), pm: clean(p.pm), amLoc: clean(p.am) ? p.amLoc || undefined : undefined, pmLoc: clean(p.pm) ? p.pmLoc || undefined : undefined };
   });
 }
 
@@ -78,9 +97,7 @@ export function moveCherngDate(rows: GridRow[], i: number, r: Rotator, date: ISO
   if (problem) return { rows, problem };
   const old = rows[i];
   const base = rowFor(r, date);
-  const moved = base.type === 'clinical' && old.type === 'clinical'
-    ? { ...base, am: base.lockAM ? '' : old.am, pm: base.lockPM ? '' : old.pm }
-    : base;
+  const moved = base.type === 'clinical' && old.type === 'clinical' ? { ...base, am: old.am, pm: old.pm, amLoc: old.amLoc, pmLoc: old.pmLoc } : base;
   return { rows: sorted([...rows.filter((_, j) => j !== i), moved]), problem: null };
 }
 
@@ -99,7 +116,7 @@ export function preassignedFromRows(rows: GridRow[]): Record<ISODate, Preassigne
   for (const r of rows) {
     if (r.type !== 'clinical') continue;
     const am = r.lockAM ? '' : clean(r.am), pm = r.lockPM ? '' : clean(r.pm);
-    if (am || pm) out[r.date] = { am, pm };
+    if (am || pm) out[r.date] = { am, pm, ...(am && r.amLoc ? { amLoc: r.amLoc } : {}), ...(pm && r.pmLoc ? { pmLoc: r.pmLoc } : {}) };
   }
   return out;
 }

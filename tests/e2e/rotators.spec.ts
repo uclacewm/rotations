@@ -124,6 +124,19 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await page.getByLabel('Add a date', { exact: true }).fill('2099-04-14');
   await page.getByRole('button', { name: '➕ Add a date' }).click();
   await grid.getByLabel('4/14 PM provider').selectOption('Katie Hu');
+  // Same preceptor both halves: one merged full-day cell, which can be split again
+  await grid.getByLabel('4/14 AM provider').selectOption('Katie Hu');
+  await expect(grid.getByLabel('4/14 full-day provider')).toHaveValue('Katie Hu');
+  await expect(grid.getByLabel('4/14 AM provider')).toHaveCount(0);
+  await grid.getByRole('button', { name: 'Split 4/14 into AM and PM' }).click();
+  // A new date: pick the morning, then "Full day" fills the afternoon
+  await page.getByLabel('Add a date', { exact: true }).fill('2099-04-21');
+  await page.getByRole('button', { name: '➕ Add a date' }).click();
+  await grid.getByLabel('4/21 AM provider').selectOption('Mary Fok');
+  await grid.getByRole('button', { name: 'Make 4/21 a full day with Mary Fok' }).click();
+  await expect(grid.getByLabel('4/21 full-day provider')).toHaveValue('Mary Fok');
+  await grid.getByRole('button', { name: 'Remove 4/21', exact: true }).click();
+  await grid.getByLabel('4/14 AM provider').selectOption('');
   await expect(grid.getByRole('row', { name: /April 2099/ })).toBeVisible();
 
   // Moving a session keeps the provider and checks it again on the new day
@@ -132,9 +145,19 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await grid.getByLabel('Move 3/10 to').fill('2099-03-11');
   await expect(checks).toContainText("3/11 AM: Mary Fok isn't in clinic Wednesday AM");
   await expect(page.getByRole('button', { name: '✅ Approve' })).toBeDisabled();
+  // An arrangement agreed by email: the approver can allow it as an exception
+  await checks.getByRole('button', { name: 'Allow exception' }).click();
+  await expect(checks).toContainText('✓ 1 exception allowed');
+  await expect(page.getByRole('button', { name: '✅ Approve' })).toBeEnabled();
+  await checks.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByRole('button', { name: '✅ Approve' })).toBeDisabled();
   await grid.getByRole('button', { name: 'Move 3/11', exact: true }).click();
   await grid.getByLabel('Move 3/11 to').fill('2099-03-12');
   await expect(checks).toContainText('No rule problems found');
+
+  // A session somewhere other than the provider's usual clinic
+  await expect(grid.getByLabel('3/12 AM location')).toHaveValue('');
+  await grid.getByLabel('3/12 AM location').selectOption('SMMC Inpatient');
 
   // Approving saves a version and writes the sessions back to the scholar
   await page.getByRole('button', { name: '✅ Approve' }).click();
@@ -143,7 +166,7 @@ test('Rotators can be saved as planner records once, then every field is editabl
   await approveDlg.getByRole('button', { name: 'Approve' }).click();
   await expect(approveDlg).toBeHidden();
   await expect.poll(() => (state.rotDocs.rotators['104'] as { preassigned?: unknown } | undefined)?.preassigned).toEqual({
-    '2099-03-12': { am: 'Mary Fok', pm: '' }, '2099-04-14': { am: '', pm: 'Katie Hu' },
+    '2099-03-12': { am: 'Mary Fok', pm: '', amLoc: 'SMMC Inpatient' }, '2099-04-14': { am: '', pm: 'Katie Hu' },
   });
   expect(state.rotDocs.approved_schedules?.['104-2099-03-10']).toEqual(expect.objectContaining({ approved: true, version: 1, rotatorType: 'cherng' }));
 

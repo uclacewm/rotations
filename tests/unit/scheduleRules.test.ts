@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { buildProviderIndex } from '../../src/lib/availability';
 import { SCHEDULE } from '../../src/lib/providers';
 import type { SchedEntry } from '../../src/lib/rotators';
-import { providerGroups, type GridRow } from '../../src/lib/schedule';
-import { currentEntries, isAcupuncturist, othersBySession, scheduleIssues, type RuleContext } from '../../src/lib/scheduleRules';
+import { assignedFor, providerGroups, type GridRow } from '../../src/lib/schedule';
+import { currentEntries, isAcupuncturist, liveExceptions, openBlocks, othersByDay, othersBySession, scheduleIssues, type Issue, type RuleContext } from '../../src/lib/scheduleRules';
 
 // Provider names and sites come from the public template (src/data/providers.json); rotators are made up.
 // Week of Mon 2099-03-02: no holidays, closures or date conflicts.
@@ -35,7 +35,8 @@ describe('warnings', () => {
   it('more than 2 rotators at a site, and a preceptor shared in one session', () => {
     const sessions = new Map([['2099-03-03|am', ['Mary Fok', 'Katie Hu']]]);
     expect(texts([row('2099-03-03', 'tue', 'Ed Hui', '', null)], ctx({ sessions }))).toContain('warn: 3/3 AM: 3 rotators at Santa Monica (limit 2).');
-    expect(texts([row('2099-03-03', 'tue', 'Mary Fok', '', null)], ctx({ sessions }))).toContain('warn: 3/3 AM: Mary Fok already has 1 other rotator this session.');
+    // (A non-exempt preceptor shared in a session is now blocked through byDay; see "same day" below.)
+    expect(texts([row('2099-03-03', 'tue', 'Mary Fok', '', null)], ctx({ sessions })).filter(t => t.includes('this session'))).toEqual([]);
     // Dr. Ka-Kit Hui may take 2 rotators, and the site may then have 3
     const kk = new Map([['2099-03-03|pm', ['Ka-Kit Hui', 'Mary Fok']]]);
     expect(texts([row('2099-03-03', 'tue', '', 'Ka-Kit Hui', null)], ctx({ sessions: kk }))).toEqual([]);
@@ -75,7 +76,7 @@ describe('dropdown', () => {
     const offered = (other: string) => providerGroups(c, '2099-03-03', 'am', '', new Set(), other);
     const acu = (other: string) => offered(other).find(g => g.label === 'Acupuncturists')?.options.map(o => o.value) ?? [];
     expect(acu('Mary Fok')).toContain('Ping Wang');
-    expect(acu('Anne Wang')).toEqual([]);
+    expect(acu('Anne Wang')).toEqual(['Anne Wang']); // only the same acupuncturist, for a full day
     expect(offered('Anne Wang').find(g => g.label === 'Not available')?.options).toContainEqual(
       expect.objectContaining({ value: 'Ping Wang', disabled: true, label: expect.stringContaining('acupuncturist already this day') }));
   });
@@ -102,5 +103,63 @@ describe('Cherng Scholar tab', () => {
   it('blocks a session date that is a holiday or a full-day block', () => {
     const hol = { ...row('2099-03-04', 'wed', '', '', null), type: 'holiday' as const };
     expect(texts([hol], c)).toContainEqual(expect.stringMatching(/^block: 3\/4: holiday, no clinic/));
+  });
+});
+
+describe('exceptions', () => {
+  const issues: Issue[] = [
+    { level: 'block', text: "10/6 PM: Tracey Tan isn't in clinic Tuesday PM." },
+    { level: 'block', text: '3/3 PM: Mary Fok is on leave.' },
+    { level: 'warn', text: 'a warning' },
+  ];
+  it('allowed ⛔ items stop holding Approve; stale or non-block ones are dropped', () => {
+    const allowed = ["10/6 PM: Tracey Tan isn't in clinic Tuesday PM.", 'gone', 'a warning'];
+    expect(liveExceptions(issues, allowed)).toEqual(["10/6 PM: Tracey Tan isn't in clinic Tuesday PM."]);
+    expect(openBlocks(issues, allowed).map(i => i.text)).toEqual(['3/3 PM: Mary Fok is on leave.']);
+    expect(openBlocks(issues, [])).toHaveLength(2);
+  });
+});
+
+describe('one preceptor all day', () => {
+  const opt = (groups: ReturnType<typeof providerGroups>, name: string) => groups.flatMap(g => g.options).find(o => o.value === name);
+  const c = ctx();
+  it("isn't flagged as already assigned in the other half", () => {
+    const rows = [row('2099-03-03', 'tue', 'Mary Fok', '', null)];
+    expect(assignedFor(rows, 0, 'pm', new Map()).has('Mary Fok')).toBe(false);
+    expect(opt(providerGroups(c, '2099-03-03', 'pm', '', assignedFor(rows, 0, 'pm', new Map()), 'Mary Fok'), 'Mary Fok')?.tone).not.toBe('warn');
+    // another day that week still counts
+    const two = [row('2099-03-02', 'mon', 'Mary Fok', '', 1), row('2099-03-03', 'tue', '', '', 1)];
+    expect(assignedFor(two, 1, 'pm', new Map()).has('Mary Fok')).toBe(true);
+  });
+  it('the same acupuncturist both halves is one acupuncturist; a different one is still blocked', () => {
+    const same = providerGroups(c, '2099-03-03', 'pm', '', new Set(), 'Ping Wang');
+    expect(opt(same, 'Ping Wang')?.disabled).toBeFalsy();
+    expect(opt(same, 'Anne Wang')?.disabled).toBe(true);
+    expect(texts([row('2099-03-03', 'tue', 'Ping Wang', 'Ping Wang', null)]).filter(t => t.includes('two acupuncturists'))).toEqual([]);
+  });
+});
+
+describe('same day with another rotator', () => {
+  const history: SchedEntry[] = [
+    { key: '1-2099-03-02', rotatorId: 1, rotatorName: 'A', approved: true, version: 1,
+      resGrid: [{ date: '2099-03-03', am: 'Mary Fok', pm: 'Mary Fok' }, { date: '2099-03-05', am: 'Ka-Kit Hui', pm: '' }] },
+    { key: '2-2099-03-02', rotatorId: 2, rotatorName: 'B', approved: false, resGrid: [{ date: '2099-03-03', am: '', pm: 'Katie Hu / Mary Fok' }] },
+  ];
+  const byDay = othersByDay(history, [{ id: 10, name: 'Sc', type: 'cherng' }], { '10:2099-03-03': { am: 'Ed Hui' } }, '9');
+  it('counts other rotators per preceptor per day (a full day counts once)', () => {
+    expect(Object.fromEntries(byDay.get('2099-03-03')!)).toEqual({ 'Mary Fok': 2, 'Katie Hu': 1, 'Ed Hui': 1 });
+    expect(othersByDay(history, [], {}, '1').get('2099-03-03')?.get('Mary Fok')).toBe(1);
+  });
+  it('blocks a preceptor already with another rotator that day, either half', () => {
+    const t = texts([row('2099-03-03', 'tue', '', 'Mary Fok', null)], ctx({ byDay }));
+    expect(t).toContain('block: 3/3: Mary Fok is already with 2 other rotators that day.');
+    expect(texts([row('2099-03-03', 'tue', 'Katie Hu', 'Katie Hu', null)], ctx({ byDay })).filter(x => x.includes('already with'))).toEqual(['block: 3/3: Katie Hu is already with another rotator that day.']);
+  });
+  it('greys them out in the dropdown, except Dr. Ka-Kit Hui and Dr. Ma', () => {
+    const groups = providerGroups({ index, overrides: {}, leave: [], today: '2099-01-01', byDay }, '2099-03-03', 'am', '', new Set());
+    expect(groups.find(g => g.label === 'Not available')?.options).toContainEqual(
+      expect.objectContaining({ value: 'Mary Fok', disabled: true, label: expect.stringContaining('with another rotator this day') }));
+    const thu = othersByDay(history, [], {}, '9');
+    expect(texts([row('2099-03-05', 'thu', 'Ka-Kit Hui', '', null)], ctx({ byDay: thu })).filter(x => x.includes('already with'))).toEqual([]);
   });
 });

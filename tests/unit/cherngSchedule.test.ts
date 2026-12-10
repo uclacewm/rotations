@@ -4,6 +4,7 @@ import {
   removeCherngDate, scholarInitials,
 } from '../../src/lib/cherngSchedule';
 import type { Rotator, SchedEntry } from '../../src/lib/rotators';
+import { restoreRows, rowLoc, setCell, setLoc, toSchedRows } from '../../src/lib/schedule';
 
 // Made-up scholar; dates in 2099 avoid real holidays and closures.
 const scholar: Rotator = {
@@ -26,6 +27,18 @@ describe('Cherng schedule', () => {
       ['2099-08-24', 'Mary Fok', 'Mary Fok'], ['2099-09-08', 'Mary Fok', ''], ['2099-10-06', '', ''],
     ]);
     expect(cherngKey(scholar)).toBe('9-2099-07-01');
+  });
+
+  it("ignores the rotator-wide AM/PM-only settings: a scholar's own providers decide the halves", () => {
+    const pmOnly: Rotator = { ...scholar, session: 'pm', dateSessions: [{ date: '2099-08-24', session: 'pm' }], notes: 'PM only: 9/8' };
+    const rows = cherngRows(pmOnly);
+    expect(rows.map(r => [r.date, r.lockAM, r.am, r.pm])).toEqual([
+      ['2099-08-24', false, 'Mary Fok', 'Mary Fok'], ['2099-09-08', false, 'Mary Fok', ''], ['2099-10-06', false, '', ''],
+    ]);
+    // A half an earlier version saved as locked falls back to the record
+    const entry: SchedEntry = { rotatorType: 'cherng', resGrid: [{ date: '2099-08-24', am: '__locked__', pm: 'Mary Fok', dayType: 'clinical' }] };
+    expect(cherngRows(pmOnly, entry).map(r => [r.am, r.pm])).toEqual([['Mary Fok', 'Mary Fok']]);
+    expect(preassignedFromRows(rows)['2099-08-24']).toEqual({ am: 'Mary Fok', pm: 'Mary Fok' });
   });
 
   it('prefers the newest saved schedule over the record', () => {
@@ -54,6 +67,21 @@ describe('Cherng schedule', () => {
     const rows = cherngRows(scholar);
     expect(emptyCherngDates(rows)).toEqual(['2099-10-06']);
     expect(preassignedFromRows(rows)).toEqual({ '2099-08-24': { am: 'Mary Fok', pm: 'Mary Fok' }, '2099-09-08': { am: 'Mary Fok', pm: '' } });
+  });
+
+  it("keeps a session's chosen location (e.g. SMMC instead of the template's RRUMC) through saves and the record", () => {
+    const rows = cherngRows({ ...scholar, preassigned: { '2099-08-24': { am: 'Mary Fok', pm: 'Mary Fok', pmLoc: 'SMMC Inpatient' } } });
+    expect([rowLoc(rows[0], 'am'), rowLoc(rows[0], 'pm')]).toEqual(['Santa Monica', 'SMMC Inpatient']);
+    const am = setLoc(rows, 0, 'am', 'SMMC Inpatient');
+    expect(preassignedFromRows(am)['2099-08-24']).toEqual({ am: 'Mary Fok', pm: 'Mary Fok', amLoc: 'SMMC Inpatient', pmLoc: 'SMMC Inpatient' });
+    // Picking the template location again clears the choice; a new provider drops it
+    expect(setLoc(am, 0, 'am', 'Santa Monica')[0].amLoc).toBeUndefined();
+    expect(setCell(am, 0, 'am', 'Katie Hu')[0].amLoc).toBeUndefined();
+    // Saved rows carry it, and restoring brings it back
+    const saved = toSchedRows(am);
+    expect([saved[0].amLoc, saved[0].pmLoc]).toEqual(['SMMC Inpatient', 'SMMC Inpatient']);
+    const back = restoreRows(cherngRows({ ...scholar, preassigned: { '2099-08-24': { am: '', pm: '' } } }), { resGrid: saved }, 'res');
+    expect([back[0].amLoc, back[0].pmLoc]).toEqual(['SMMC Inpatient', 'SMMC Inpatient']);
   });
 
   it('groups rows by month', () => {

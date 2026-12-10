@@ -57,7 +57,8 @@ export const PLANNING_TIPS: ReactNode[] = [
 export const HARD_RULES: ReactNode[] = [
   <><strong>Avoid scheduling the same preceptor more than 1 session per week</strong> per rotator — across all half-days that week</>,
   <><strong>Avoid scheduling the same preceptor with the same rotator more than once during their rotation.</strong> If unavoidable, use <em>fellows first</em> and avoid consecutive weeks</>,
-  <><strong>Never 2 acupuncturists on the same day</strong> for the same rotator. Combos must be MD/LAc (preferred) or MD/MD only</>,
+  <><strong>Never 2 acupuncturists on the same day</strong> for the same rotator. Combos must be MD/LAc (preferred) or MD/MD only (the same acupuncturist for a full day counts as one)</>,
+  <><strong>One rotator per preceptor per day.</strong> A preceptor already with another rotator that day is blocked. Exception: <strong>Dr. Ka-Kit Hui</strong> and <strong>Dr. Ma</strong> (didactics). An arrangement agreed in advance can be allowed as an exception, which the approver confirms</>,
   <><strong>Max 2 rotators at the same location in the same session</strong>, each with a different preceptor. Exception: <strong>Dr. Ma</strong> and <strong>Dr. Ka-Kit Hui</strong> may each take up to 2 rotators per session (3 max total including residents, fellows, and Cherng scholars)</>,
   <><strong>Target 2–3 acupuncturist sessions per week</strong> when LAcs are available. Not required if no LAc is available that day</>,
 ];

@@ -13,13 +13,14 @@ import { cherngTables, isCompleted, type CherngTable } from '../lib/rotatorList'
 import { findRotator, isRealProvider, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
 import {
   DAY_SHORT, EDITABLE_TYPES, FIXED_OPTIONS, MS4_TYPES, RES_TYPES, WHOLE_DAY_LABELS,
-  approvedEntry, assignedFor, buildRows, cellLoc, dateOptions, defaultDateOption, didacticsFor, didacticsOn,
+  approvedEntry, assignedFor, buildRows, cellLoc, rowLoc, setLoc, dateOptions, defaultDateOption, didacticsFor, didacticsOn,
   draftEntry, emptyClinicalDates, entryToRestore, familyEntries, historyLabel, isMonday, locClass, locLabel, md,
   othersByWeek, providerGroups, restoreRows, scheduleStatus, selectionDates, setCell, setRowType, tabFor,
   weekGridDates, weeksFor, type DayType, type GridRow, type OptionContext, type SaveTarget, type Tab,
 } from '../lib/schedule';
-import { othersBySession, scheduleIssues, type Issue } from '../lib/scheduleRules';
+import { liveExceptions, openBlocks, othersByDay, othersBySession, scheduleIssues, type Issue } from '../lib/scheduleRules';
 import { esc, openPrintWindow, printFileTitle, printHtml } from '../lib/schedulePrint';
+import { LOCATION_ORDER } from '../lib/providers';
 import { useAvailability } from '../lib/useAvailability';
 import { dropLocalHistory, useRotatorData } from '../lib/useRotatorData';
 import { collectWeek, holidayName, mondayOf, weekOptionLabel } from '../lib/weekly';
@@ -56,6 +57,8 @@ export function DraftSchedulePanel() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [focusDate, setFocusDate] = useState('');
+  /** ⛔ items allowed as exceptions for the grid being edited (their text) */
+  const [allowed, setAllowed] = useState<string[]>([]);
   const [cherngView, setCherngView] = useState<'edit' | 'year'>('edit');
 
   const rot = build ? findRotator(list, build.rotId) : undefined;
@@ -69,9 +72,12 @@ export function DraftSchedulePanel() {
     setBuild(b);
     setViewKey('');
     setFocusDate('');
+    setAllowed([]);
     if (b?.tab === 'cherng') {
       const r = b.rotId ? findRotator(list, b.rotId) : undefined;
-      setRows(r ? cherngRows(r, from ?? familyEntries(history, cherngKey(r))[0]) : null);
+      const entry = r ? from ?? familyEntries(history, cherngKey(r))[0] : undefined;
+      setRows(r ? cherngRows(r, entry) : null);
+      setAllowed(entry?.exceptions ?? []);
       return;
     }
     if (!b || !b.rotId || !b.start) { setRows(null); return; }
@@ -82,7 +88,9 @@ export function DraftSchedulePanel() {
     else if (dateOptions(r, today)) dates = selectionDates(b.start).map(date => ({ date, week: null }));
     else dates = weekGridDates(b.start, weeksFor(r), r.end);
     const fresh = buildRows(r, dates, { ms4: b.tab === 'ms4' && dateOptions(r, today) === null, draft: draftSchedules[String(r.id)] });
-    setRows(restoreRows(fresh, from ?? entryToRestore(history, String(r.id), `${b.rotId}-${b.start}`), b.tab));
+    const entry = from ?? entryToRestore(history, String(r.id), `${b.rotId}-${b.start}`);
+    setRows(restoreRows(fresh, entry, b.tab));
+    setAllowed(entry?.exceptions ?? []);
   }
 
   function pickRotator(t: Tab, id: string) {
@@ -108,7 +116,7 @@ export function DraftSchedulePanel() {
     if (!target || !rows) return;
     setBusy(true);
     try {
-      await api.saveSchedule(draftEntry(target, rows, new Date()) as SchedEntry & { key: string });
+      await api.saveSchedule(draftEntry(target, rows, new Date(), exceptions) as SchedEntry & { key: string });
       dropLocalHistory(target.key);
       await reload();
       toast.show(`Draft saved for ${target.rotator.name} — visible to all coordinators.`, 'success');
@@ -120,7 +128,7 @@ export function DraftSchedulePanel() {
     if (!target || !rows) return;
     setBusy(true);
     try {
-      const entry = approvedEntry(target, rows, history, by, reason, new Date());
+      const entry = approvedEntry(target, rows, history, by, reason, new Date(), exceptions);
       await api.saveSchedule(entry as SchedEntry & { key: string });
       // The scholar's record carries the approved sessions for the weekly email and other rotators' checks.
       if (target.tab === 'cherng') await api.saveRotator({ ...target.rotator, preassigned: preassignedFromRows(rows) });
@@ -170,10 +178,16 @@ export function DraftSchedulePanel() {
   if (rotators === null) return <div className="panel-body sched"><div className="empty">Loading…</div></div>;
 
   const othersWeek = rot ? othersByWeek(msHistory, list, cherngMap, String(rot.id)) : new Map<ISODate, Set<string>>();
+  const byDay = rot ? othersByDay(msHistory, list, cherngMap, String(rot.id)) : undefined;
+  const optCtx = { index: avail.index, overrides: avail.overrides, leave, today, byDay };
   const issues = build?.tab === tab && rot && rows ? scheduleIssues(rows, {
-    index: avail.index, overrides: avail.overrides, leave, today, tab: build.tab,
-    sessions: othersBySession(msHistory, list, cherngMap, String(rot.id)),
+    ...optCtx, tab: build.tab, sessions: othersBySession(msHistory, list, cherngMap, String(rot.id)),
   }) : [];
+  const exceptions = liveExceptions(issues, allowed);
+  const rulesProps: RulesProps = {
+    issues, exceptions,
+    onException: (text, on) => setAllowed(a => (on ? [...a.filter(x => x !== text), text] : a.filter(x => x !== text))),
+  };
   const weekCard = build?.tab === tab && rot && rows && target && rows.length > 0 && (
     <WeekOverview rows={rows} focusDate={focusDate} rotId={String(rot.id)} rotators={list}
       history={[draftEntry(target, rows, new Date(8.64e15)), ...msHistory]} cherngMap={cherngMap} />
@@ -219,8 +233,8 @@ export function DraftSchedulePanel() {
           ) : build?.tab === 'cherng' && rot && rows && (
             <>
               {weekCard}
-              <CherngGrid rot={rot} rows={rows} setRows={setRows} status={status} busy={busy} issues={issues} others={othersWeek}
-                ctx={{ index: avail.index, overrides: avail.overrides, leave, today }} onFocusDate={setFocusDate}
+              <CherngGrid rot={rot} rows={rows} setRows={setRows} status={status} busy={busy} rules={rulesProps} others={othersWeek}
+                ctx={optCtx} onFocusDate={setFocusDate}
                 onProblem={t => toast.show(t, 'error')}
                 onSave={() => void saveDraft()} onApprove={() => setApproveOpen(true)} onPrint={printDraft} />
             </>
@@ -233,13 +247,13 @@ export function DraftSchedulePanel() {
           {weekCard}
           {build?.tab === tab && rot && rows && (
             <GridCard rot={rot} build={build} rows={rows} setRows={setRows} status={status} busy={busy}
-              ctx={{ index: avail.index, overrides: avail.overrides, leave, today }} issues={issues} others={othersWeek}
+              ctx={optCtx} rules={rulesProps} others={othersWeek}
               onFocusDate={setFocusDate} onSave={() => void saveDraft()} onApprove={() => setApproveOpen(true)} onPrint={printDraft} />
           )}
         </>
       )}
 
-      <ApproveDialog open={approveOpen} isUpdate={status.approved} nextVersion={status.version + 1} busy={busy}
+      <ApproveDialog open={approveOpen} isUpdate={status.approved} nextVersion={status.version + 1} busy={busy} exceptions={exceptions}
         emptyDates={rows ? (build?.tab === 'cherng' ? emptyCherngDates(rows) : emptyClinicalDates(rows)) : []} onClose={() => setApproveOpen(false)} onConfirm={(by, reason) => void approve(by, reason)} />
       <Dialog open={deleteOpen} title="Delete schedule?" onClose={() => setDeleteOpen(false)}
         actions={<>
@@ -299,11 +313,12 @@ function Setup({ tab, rotators, today, build, onRotator, onStart }: {
 }
 
 // ---------- the editable grid ----------
-function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues, onFocusDate, onSave, onApprove, onPrint }: {
+function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, rules, onFocusDate, onSave, onApprove, onPrint }: {
   rot: Rotator; build: Build; rows: GridRow[]; setRows: (r: GridRow[]) => void; status: { approved: boolean; version: number };
-  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; issues: Issue[];
+  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; rules: RulesProps;
   onFocusDate: (d: ISODate) => void; onSave: () => void; onApprove: () => void; onPrint: () => void;
 }) {
+  const [split, setSplit] = useState<Set<ISODate>>(new Set());
   if (build.tab === 'ms4' && !isMonday(build.start)) {
     return <div className="alert alert-warn" role="alert">Pick a Monday as the start date (week 1 begins on Monday).</div>;
   }
@@ -312,7 +327,7 @@ function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues
   const clinical = rows.filter(r => r.type === 'clinical').length;
   const conflicts = rows.filter(r => r.type === 'blocked' || r.conflict).length;
   const weeks = new Set(rows.map(r => r.week).filter(Boolean)).size;
-  const blocks = issues.filter(x => x.level === 'block').length;
+  const blocks = openBlocks(rules.issues, rules.exceptions).length;
   return (
     <section className="card" aria-labelledby="sched-grid-h">
       <div className="card-head"><span aria-hidden>📅</span><div>
@@ -337,12 +352,13 @@ function GridCard({ rot, build, rows, setRows, status, busy, ctx, others, issues
           <tbody>
             {rows.map((r, i) => (
               <GridRowView key={r.date} row={r} i={i} rows={rows} setRows={setRows} ctx={ctx} others={others}
+                split={split} onSplit={(d, on) => setSplit(toggleSet(split, d, on))}
                 weekEnd={r.week != null && rows[i + 1]?.week != null && rows[i + 1].week !== r.week} />
             ))}
           </tbody>
         </table>
       </div>
-      <RuleChecks issues={issues} />
+      <RuleChecks {...rules} />
       <GridActions status={status} busy={busy} blocks={blocks} onSave={onSave} onApprove={onApprove} onPrint={onPrint} />
     </section>
   );
@@ -356,7 +372,7 @@ function GridActions({ status, busy, blocks, onSave, onApprove, onPrint }: {
       <button className="btn btn-ghost btn-sm" onClick={onSave} disabled={busy || status.approved}
         title={status.approved ? 'Approved — use Update to save changes as a new version' : undefined}>💾 Save draft</button>
       <button className="btn btn-primary btn-sm" onClick={onApprove} disabled={busy || blocks > 0}
-        title={blocks ? 'Fix the ⛔ items above before approving' : undefined}>{status.approved ? '✏️ Update' : '✅ Approve'}</button>
+        title={blocks ? 'Fix the ⛔ items above, or allow them as exceptions, before approving' : undefined}>{status.approved ? '✏️ Update' : '✅ Approve'}</button>
       <button className="btn btn-ghost btn-sm" onClick={onPrint}>🖨 Print</button>
     </div>
   );
@@ -368,21 +384,46 @@ function focusRow(e: FocusEvent, onFocusDate: (d: ISODate) => void) {
   if (d) onFocusDate(d);
 }
 
-/** Scheduling rules for this grid: ⛔ items block approval, ⚠ items are advice. */
-function RuleChecks({ issues }: { issues: Issue[] }) {
-  const blocks = issues.filter(x => x.level === 'block');
+interface RulesProps {
+  issues: Issue[];
+  /** ⛔ items allowed as exceptions (their text) */
+  exceptions: string[];
+  onException: (text: string, allow: boolean) => void;
+}
+
+/**
+ * Scheduling rules for this grid: ⛔ items hold approval unless allowed as an exception
+ * (e.g. an arrangement agreed by email); ⚠ items are advice. Exceptions are saved with
+ * the schedule and listed for the approver to confirm.
+ */
+function RuleChecks({ issues, exceptions, onException }: RulesProps) {
+  const ok = new Set(exceptions);
+  const blocks = issues.filter(x => x.level === 'block' && !ok.has(x.text));
+  const allowed = issues.filter(x => x.level === 'block' && ok.has(x.text));
   const warns = issues.filter(x => x.level === 'warn');
   return (
-    <div className={'rule-checks' + (blocks.length ? ' has-block' : warns.length ? ' has-warn' : ' ok')} role="region" aria-label="Rule checks">
+    <div className={'rule-checks' + (blocks.length ? ' has-block' : warns.length || allowed.length ? ' has-warn' : ' ok')} role="region" aria-label="Rule checks">
       {!issues.length ? <div className="rc-ok">✓ No rule problems found.</div> : (
         <>
           <div className="rc-head">
-            {blocks.length > 0 && <strong>⛔ {blocks.length} to fix before approving</strong>}
-            {blocks.length > 0 && warns.length > 0 && ' · '}
-            {warns.length > 0 && <span>⚠ {warns.length} warning{warns.length > 1 ? 's' : ''}</span>}
+            {[
+              blocks.length > 0 && <strong key="b">⛔ {blocks.length} to fix before approving</strong>,
+              allowed.length > 0 && <span key="x">✓ {allowed.length} exception{allowed.length > 1 ? 's' : ''} allowed</span>,
+              warns.length > 0 && <span key="w">⚠ {warns.length} warning{warns.length > 1 ? 's' : ''}</span>,
+            ].filter(Boolean).flatMap((el, i) => (i ? [' · ', el] : [el]))}
           </div>
           <ul>
-            {blocks.map((x, i) => <li key={'b' + i} className="rc-block">⛔ {x.text}</li>)}
+            {blocks.map((x, i) => (
+              <li key={'b' + i} className="rc-block">⛔ {x.text}
+                <button type="button" className="rc-allow" onClick={() => onException(x.text, true)}
+                  title="For an arrangement already agreed (e.g. by email). The approver confirms it when approving.">Allow exception</button>
+              </li>
+            ))}
+            {allowed.map((x, i) => (
+              <li key={'x' + i} className="rc-exception">✓ Exception: {x.text}
+                <button type="button" className="rc-allow" onClick={() => onException(x.text, false)}>Undo</button>
+              </li>
+            ))}
             {warns.map((x, i) => <li key={'w' + i} className="rc-warn">⚠ {x.text}</li>)}
           </ul>
         </>
@@ -393,8 +434,9 @@ function RuleChecks({ issues }: { issues: Issue[] }) {
 
 const fmtShort = (iso: ISODate) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
-function GridRowView({ row: r, i, rows, setRows, ctx, others, weekEnd }: {
+function GridRowView({ row: r, i, rows, setRows, ctx, others, weekEnd, split, onSplit }: {
   row: GridRow; i: number; rows: GridRow[]; setRows: (r: GridRow[]) => void; ctx: OptionContext; others: Map<ISODate, Set<string>>; weekEnd: boolean;
+  split: Set<ISODate>; onSplit: (date: ISODate, on: boolean) => void;
 }) {
   const dateCell = (
     <th scope="row" className="sg-date">{md(r.date)}
@@ -422,10 +464,8 @@ function GridRowView({ row: r, i, rows, setRows, ctx, others, weekEnd }: {
           </select>
         </td>
         {r.type !== 'clinical' ? <td colSpan={4} className="sg-note">{WHOLE_DAY_LABELS[r.type]}</td> : (
-          <>
-            <HalfCell row={r} i={i} half="am" rows={rows} setRows={setRows} ctx={ctx} others={others} />
-            <HalfCell row={r} i={i} half="pm" rows={rows} setRows={setRows} ctx={ctx} others={others} />
-          </>
+          <DayCells row={r} i={i} rows={rows} setRows={setRows} ctx={ctx} others={others}
+            split={split.has(r.date)} onSplit={on => onSplit(r.date, on)} />
         )}
       </tr>
       {r.type === 'clinical' && r.am === 'Xiuling Ma' && dl && (
@@ -443,6 +483,61 @@ function GridRowView({ row: r, i, rows, setRows, ctx, others, weekEnd }: {
   );
 }
 
+const toggleSet = (set: Set<ISODate>, d: ISODate, on: boolean) => { const n = new Set(set); if (on) n.add(d); else n.delete(d); return n; };
+
+/** Same real preceptor in both halves (and neither half locked): shown as one full-day cell. */
+function isFullDay(r: GridRow): boolean {
+  return !r.lockAM && !r.lockPM && !!r.am && r.am === r.pm && isRealProvider(r.am) && !r.am.startsWith('__') && rowLoc(r, 'am') === rowLoc(r, 'pm');
+}
+
+/**
+ * AM and PM cells for a clinical row. A full day with one preceptor is merged into a
+ * single provider + location cell (changing it changes both halves); "Split" shows the
+ * two halves again to give the afternoon to someone else.
+ */
+function DayCells({ row: r, i, rows, setRows, ctx, others, split, onSplit }: {
+  row: GridRow; i: number; rows: GridRow[]; setRows: (r: GridRow[]) => void; ctx: OptionContext; others: Map<ISODate, Set<string>>;
+  split: boolean; onSplit: (on: boolean) => void;
+}) {
+  if (!isFullDay(r) || split) {
+    return (
+      <>
+        <HalfCell row={r} i={i} half="am" rows={rows} setRows={setRows} ctx={ctx} others={others} />
+        <HalfCell row={r} i={i} half="pm" rows={rows} setRows={setRows} ctx={ctx} others={others} />
+      </>
+    );
+  }
+  const value = r.am;
+  const am = providerGroups(ctx, r.date, 'am', value, assignedFor(rows, i, 'am', others), '');
+  const pm = providerGroups(ctx, r.date, 'pm', value, assignedFor(rows, i, 'pm', others), '');
+  const pmOk = new Set(pm.flatMap(g => g.options.filter(o => !o.disabled).map(o => o.value)));
+  // Full-day choices: providers free both halves; AM-only ones are listed but can't be picked here.
+  const groups = am.map(g => ({
+    ...g,
+    options: g.options.map(o => (o.disabled || pmOk.has(o.value) || o.value === value ? o : { ...o, label: `${o.label} · AM only`, disabled: true })),
+  }));
+  const setBoth = (v: string) => setRows(setCell(setCell(rows, i, 'am', v), i, 'pm', v));
+  return (
+    <>
+      <td colSpan={3} className="fullday">
+        <div className="fullday-cell">
+          <span className="fullday-tag">Full day</span>
+          <select className="sg-prov" aria-label={`${md(r.date)} full-day provider`} value={value} onChange={e => setBoth(e.target.value)}>
+            {FIXED_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {groups.map(g => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(o => <option key={o.value + o.label} value={o.value} disabled={o.disabled} className={o.tone ? 'opt-' + o.tone : undefined}>{o.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          <button type="button" className="split-btn" onClick={() => onSplit(true)} aria-label={`Split ${md(r.date)} into AM and PM`}>Split AM/PM</button>
+        </div>
+      </td>
+      <LocCell row={r} i={i} halves={['am', 'pm']} rows={rows} setRows={setRows} className="fullday" />
+    </>
+  );
+}
+
 function HalfCell({ row: r, i, half, rows, setRows, ctx, others }: {
   row: GridRow; i: number; half: 'am' | 'pm'; rows: GridRow[]; setRows: (r: GridRow[]) => void; ctx: OptionContext; others: Map<ISODate, Set<string>>;
 }) {
@@ -451,22 +546,56 @@ function HalfCell({ row: r, i, half, rows, setRows, ctx, others }: {
   const value = r[half];
   const other = half === 'am' ? (r.lockPM ? '' : r.pm) : (r.lockAM ? '' : r.am);
   const groups = providerGroups(ctx, r.date, half, value, assignedFor(rows, i, half, others), other);
-  const loc = cellLoc(value, r.date);
+  // AM chosen, PM still open and that preceptor free in the afternoon: one click makes it a full day.
+  const fullDay = half === 'am' && !r.lockPM && !r.pm && isRealProvider(value) && !value.startsWith('__')
+    && providerGroups(ctx, r.date, 'pm', '', assignedFor(rows, i, 'pm', others), value).some(g => g.options.some(o => o.value === value && !o.disabled));
   return (
     <>
       <td className={half}>
-        <select className="sg-prov" aria-label={`${md(r.date)} ${half.toUpperCase()} provider`} value={value}
-          onChange={e => setRows(setCell(rows, i, half, e.target.value))}>
-          {FIXED_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-          {groups.map(g => (
-            <optgroup key={g.label} label={g.label}>
-              {g.options.map(o => <option key={o.value + o.label} value={o.value} disabled={o.disabled} className={o.tone ? 'opt-' + o.tone : undefined}>{o.label}</option>)}
-            </optgroup>
-          ))}
-        </select>
+        <div className="half-cell">
+          <select className="sg-prov" aria-label={`${md(r.date)} ${half.toUpperCase()} provider`} value={value}
+            onChange={e => setRows(setCell(rows, i, half, e.target.value))}>
+            {FIXED_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+            {groups.map(g => (
+              <optgroup key={g.label} label={g.label}>
+                {g.options.map(o => <option key={o.value + o.label} value={o.value} disabled={o.disabled} className={o.tone ? 'opt-' + o.tone : undefined}>{o.label}</option>)}
+              </optgroup>
+            ))}
+          </select>
+          {fullDay && <button type="button" className="split-btn" onClick={() => setRows(setLoc(setCell(rows, i, 'pm', value), i, 'pm', r.amLoc || ''))}
+            aria-label={`Make ${md(r.date)} a full day with ${value}`} title={`${value} for the afternoon too`}>Full day</button>}
+        </div>
       </td>
-      <td>{loc ? <span className={'loc-badge ' + locClass(loc)}>{locLabel(loc)}</span> : <span className="muted">—</span>}</td>
+      <LocCell row={r} i={i} halves={[half]} rows={rows} setRows={setRows} />
     </>
+  );
+}
+
+/**
+ * The location of a half (or of a merged full day): the provider's template location,
+ * or another one chosen for this session, e.g. Santa Monica Medical Center instead of RRUMC.
+ */
+function LocCell({ row: r, i, halves, rows, setRows, className }: {
+  row: GridRow; i: number; halves: ('am' | 'pm')[]; rows: GridRow[]; setRows: (r: GridRow[]) => void; className?: string;
+}) {
+  const h = halves[0];
+  const value = r[h];
+  if (!value || value.startsWith('__') || value === 'Online Curriculum') {
+    const loc = cellLoc(value, r.date);
+    return <td className={className}>{loc ? <span className={'loc-badge ' + locClass(loc)}>{locLabel(loc)}</span> : <span className="muted">—</span>}</td>;
+  }
+  const auto = cellLoc(value, r.date);
+  const loc = rowLoc(r, h);
+  const set = (v: string) => setRows(halves.reduce((acc, x) => setLoc(acc, i, x, v), rows));
+  return (
+    <td className={className}>
+      <select className={'loc-select loc-badge ' + locClass(loc) + (loc !== auto ? ' chosen' : '')} value={loc === auto ? '' : loc}
+        aria-label={`${md(r.date)} ${halves.length > 1 ? 'full-day' : h.toUpperCase()} location`} onChange={e => set(e.target.value)}
+        title={loc !== auto ? `Changed from ${auto}` : 'Usual location for this provider; pick another if this session is elsewhere'}>
+        <option value="">{locLabel(auto)}</option>
+        {LOCATION_ORDER.filter(l => l !== auto).map(l => <option key={l} value={l}>{locLabel(l)}</option>)}
+      </select>
+    </td>
   );
 }
 
@@ -558,14 +687,15 @@ function CherngSetup({ rotators, today, rotId, view, editable, onView, onRotator
   );
 }
 
-function CherngGrid({ rot, rows, setRows, status, busy, ctx, others, issues, onFocusDate, onProblem, onSave, onApprove, onPrint }: {
+function CherngGrid({ rot, rows, setRows, status, busy, ctx, others, rules, onFocusDate, onProblem, onSave, onApprove, onPrint }: {
   rot: Rotator; rows: GridRow[]; setRows: (r: GridRow[]) => void; status: { approved: boolean; version: number };
-  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; issues: Issue[];
+  busy: boolean; ctx: OptionContext; others: Map<ISODate, Set<string>>; rules: RulesProps;
   onFocusDate: (d: ISODate) => void; onProblem: (text: string) => void; onSave: () => void; onApprove: () => void; onPrint: () => void;
 }) {
   const [addDate, setAddDate] = useState('');
   const [moving, setMoving] = useState(-1);
-  const blocks = issues.filter(x => x.level === 'block').length;
+  const [split, setSplit] = useState<Set<ISODate>>(new Set());
+  const blocks = openBlocks(rules.issues, rules.exceptions).length;
   const sessions = rows.filter(r => r.type === 'clinical').length;
   const add = () => {
     const res = addCherngDate(rows, rot, addDate);
@@ -623,10 +753,8 @@ function CherngGrid({ rot, rows, setRows, status, busy, ctx, others, issues, onF
                     </th>
                     <td className="sg-day">{DAY_SHORT[r.dow]}</td>
                     {r.type === 'clinical' ? (
-                      <>
-                        <HalfCell row={r} i={i} half="am" rows={rows} setRows={setRows} ctx={ctx} others={others} />
-                        <HalfCell row={r} i={i} half="pm" rows={rows} setRows={setRows} ctx={ctx} others={others} />
-                      </>
+                      <DayCells row={r} i={i} rows={rows} setRows={setRows} ctx={ctx} others={others}
+                        split={split.has(r.date)} onSplit={on => setSplit(toggleSet(split, r.date, on))} />
                     ) : (
                       <td colSpan={4} className="sg-note">{r.type === 'holiday' ? `🏫 No session — ${holidayName(r.date)}. Move or remove this date.` : '⛔ Scholar not available — move or remove this date.'}</td>
                     )}
@@ -643,7 +771,7 @@ function CherngGrid({ rot, rows, setRows, status, busy, ctx, others, issues, onF
           </table>
         </div>
       )}
-      <RuleChecks issues={issues} />
+      <RuleChecks {...rules} />
       <GridActions status={status} busy={busy} blocks={blocks} onSave={onSave} onApprove={onApprove} onPrint={onPrint} />
     </section>
   );
@@ -667,6 +795,7 @@ function SavedView({ entry, rotators, onClose, onEdit, onPrint, onDelete }: {
         <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close saved schedule">✕</button>
       </div>
       {(entry as { updateReason?: string }).updateReason && <p className="sched-reason">Reason for update: {(entry as { updateReason?: string }).updateReason}</p>}
+      {!!entry.exceptions?.length && <p className="sched-reason">Exceptions {entry.approved ? 'approved' : 'allowed'}: {entry.exceptions.join(' · ')}</p>}
       <div className="table-wrap">
         <table className="sched-grid readonly" aria-label="Saved schedule">
           <thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Type</th><th scope="col" className="am">AM</th><th scope="col" className="pm">PM</th></tr></thead>
@@ -677,6 +806,7 @@ function SavedView({ entry, rotators, onClose, onEdit, onPrint, onDelete }: {
               const head = <><th scope="row" className="sg-date">{g.date ? md(g.date) : '—'}</th><td className="sg-day">{day}</td></>;
               if (t === 'holiday' || t === 'blocked') return <tr key={i} className={`sg-row t-${t}`}>{head}<td colSpan={3} className="sg-note">{t === 'holiday' ? `🏫 ${holidayName(g.date) ?? 'Holiday'}` : '⛔ Not available'}</td></tr>;
               if (t !== 'clinical') return <tr key={i} className={`sg-row t-${t}`}>{head}<td>{TYPE_ICONS[t] ?? t}</td><td colSpan={2} className="sg-note">{WHOLE_DAY_LABELS[t] ?? ''}</td></tr>;
+              if (g.am && g.am === g.pm && isRealProvider(g.am) && !g.am.startsWith('__')) return <tr key={i} className="sg-row">{head}<td>🏥</td><td colSpan={2}>Full day · {g.am}</td></tr>;
               return <tr key={i} className="sg-row">{head}<td>🏥</td><td>{out(g.am)}</td><td>{out(g.pm)}</td></tr>;
             })}
           </tbody>
@@ -692,8 +822,8 @@ function SavedView({ entry, rotators, onClose, onEdit, onPrint, onDelete }: {
 }
 
 // ---------- approve / update ----------
-function ApproveDialog({ open, isUpdate, nextVersion, emptyDates, busy, onClose, onConfirm }: {
-  open: boolean; isUpdate: boolean; nextVersion: number; emptyDates: ISODate[]; busy: boolean;
+function ApproveDialog({ open, isUpdate, nextVersion, emptyDates, exceptions, busy, onClose, onConfirm }: {
+  open: boolean; isUpdate: boolean; nextVersion: number; emptyDates: ISODate[]; exceptions: string[]; busy: boolean;
   onClose: () => void; onConfirm: (by: string, reason: string) => void;
 }) {
   const [by, setBy] = useState('');
@@ -716,6 +846,12 @@ function ApproveDialog({ open, isUpdate, nextVersion, emptyDates, busy, onClose,
       ) : (
         <>
           <p className="muted">{isUpdate ? `Saves as v${nextVersion}; earlier versions stay in saved schedules.` : 'Select the approver to confirm.'}</p>
+          {exceptions.length > 0 && (
+            <div className="alert alert-warn appr-exceptions" role="note">
+              <strong>Approving also confirms {exceptions.length === 1 ? 'this exception' : `these ${exceptions.length} exceptions`}:</strong>
+              <ul>{exceptions.map(x => <li key={x}>{x}</li>)}</ul>
+            </div>
+          )}
           {isUpdate && (
             <div className="field">
               <label htmlFor="appr-reason">Reason for update (optional)</label>

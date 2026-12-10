@@ -143,3 +143,25 @@
 .planner .cherng-grid .sg-actions .btn + .btn { margin-left: 4px; }
 .planner .cherng-grid .sg-move { width: 140px; font: inherit; font-size: 12.5px; }
 .planner .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Rule-check exceptions */
+.planner .rule-checks .rc-exception { color: var(--fg-2); }
+.planner .rule-checks .rc-allow { margin-left: 8px; border: 1px solid currentColor; background: transparent; color: inherit; font: inherit; font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 1px 8px; cursor: pointer; opacity: .85; }
+.planner .rule-checks .rc-allow:hover { opacity: 1; }
+.planner .appr-exceptions ul { margin: 6px 0 0; padding-left: 18px; }
+
+/* Full day with one preceptor: AM and PM merged */
+.planner .sched-grid td.fullday { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 6%, transparent), color-mix(in srgb, var(--ok) 6%, transparent)); }
+.planner .sched-grid .fullday-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.planner .sched-grid .fullday-tag { font-size: 11px; font-weight: 700; color: var(--fg-2); text-transform: uppercase; letter-spacing: .03em; }
+.planner .sched-grid .fullday-cell .sg-prov { flex: 1 1 220px; min-width: 0; }
+.planner .sched-grid .split-btn { white-space: nowrap; border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; padding: 2px 4px; }
+.planner .sched-grid .half-cell { display: flex; align-items: center; gap: 4px; }
+.planner .sched-grid .half-cell .sg-prov { flex: 1 1 auto; min-width: 0; }
+
+/* Location picker: looks like the location badge, changeable per session */
+.planner .sched-grid select.loc-select { appearance: none; -webkit-appearance: none; border: 1px solid transparent; cursor: pointer; padding: 2px 18px 2px 7px; max-width: 170px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 9px) 55%, calc(100% - 5px) 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+.planner .sched-grid select.loc-select:hover, .planner .sched-grid select.loc-select:focus-visible { border-color: currentColor; }
+.planner .sched-grid select.loc-select.chosen { outline: 2px dashed currentColor; outline-offset: 1px; }
