@@ -153,7 +153,7 @@ export function inviteEmail(opts: { name: string; events: SessionEvent[]; change
     'The attached calendar file (.ics) adds these sessions to your calendar: open it, or import it into Outlook, Google or Apple Calendar.'
     + (version > 1 ? ' It updates the sessions from the earlier file, and removed sessions show as cancelled.' : ''),
     '',
-    'Workshop and case review dates are on the Cherng Scholar Curriculum & Calendar page: https://uclacewm.github.io/rotations/#/scholars',
+    'Workshop and case review dates are on the Cherng Scholar Curriculum & Calendar page: https://uclacewm.github.io/rotations/#/cherngscholars',
     '',
     'Please let me know if you have any questions.',
     '',

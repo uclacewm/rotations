@@ -57,7 +57,7 @@ export function useRotatorData(): RotatorDataState & { reload: () => Promise<voi
       if (!live.current) return;
       const rotators = d.consolidated ? recordRotators(d.saved, d.tombstones) : mergeRotators(d.seed, d.saved, d.tombstones);
       const cherngMap = d.consolidated ? cherngMapFrom(rotators) : { ...cherngMapFrom(rotators), ...d.cherngMap };
-      void api.syncScholarCalendar(rotators, cherngMap); // keeps the #/scholars calendar current
+      void api.syncScholarCalendar(rotators, cherngMap); // keeps the #/cherngscholars calendar current
       setS({
         rotators,
         seedIds: d.consolidated ? new Set() : new Set(d.seed.map(r => String(r.id))),

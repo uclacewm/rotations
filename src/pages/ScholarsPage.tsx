@@ -1,8 +1,10 @@
-// Public Cherng Scholar page (#/scholars): the cohort's acupuncture workshops and case
+// Public Cherng Scholar page (#/cherngscholars), in the UCLA CEWM look of the fellowship page: the cohort's acupuncture workshops and case
 // review discussions, plus each scholar's clinic days as coloured initials (no names,
 // preceptors or times; details reach scholars by calendar invitation). No sign-in.
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import '../styles/scholars.css';
+import logo from '../assets/cewm-logo.png';
 import * as api from '../lib/api';
 import { BRUIN_LEARN_URL, COHORTS, INSTRUCTOR, type Cohort } from '../data/scholars';
 import { todayISO, type ISODate } from '../lib/rotators';
@@ -13,6 +15,7 @@ import {
 type View = 'list' | 'calendar';
 type Filter = 'upcoming' | 'all' | 'past';
 const VIEW_KEY = 'scholars-view';
+const MINE_KEY = 'cherng-scholar'; // initials a scholar picked on this device
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 const at = (iso: ISODate) => new Date(iso + 'T00:00:00');
@@ -36,14 +39,37 @@ export default function ScholarsPage() {
 
   const scholars = useMemo(() => (cal?.scholars ?? []).filter(s => s.cohort === cohort.label), [cal, cohort]);
 
+  // One scholar's clinic days only: from the link (?s=YT), else this device's last choice; '' shows everyone.
+  const [params, setParams] = useSearchParams();
+  const [mine, setMine] = useState(() => {
+    const fromUrl = params.get('s');
+    if (fromUrl !== null) return fromUrl.toUpperCase();
+    try { return localStorage.getItem(MINE_KEY) ?? ''; } catch { return ''; }
+  });
+  const pickMine = (ini: string) => {
+    setMine(ini);
+    try { if (ini) localStorage.setItem(MINE_KEY, ini); else localStorage.removeItem(MINE_KEY); } catch { /* private mode */ }
+    setParams(ini ? { s: ini } : {}, { replace: true });
+  };
+  // A link opened while the page is already showing (only ?s= changes)
+  const urlMine = params.get('s');
+  useEffect(() => { if (urlMine !== null) setMine(urlMine.toUpperCase()); }, [urlMine]);
+  const selected = scholars.some(s => s.initials === mine) ? mine : '';
+  const next = cohortEvents(cohort).find(e => e.date >= today);
+
   return (
     <div className="scholars">
       <header className="sc-head">
-        <div className="sc-eyebrow">UCLA Center for East-West Medicine</div>
-        <h1>Cherng Scholar Curriculum &amp; Calendar <span className="sc-year">{cohort.label}</span></h1>
-        <p className="sc-sub">In-person acupuncture workshops and Zoom case review discussions with <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">{INSTRUCTOR.name}</a>, and each scholar's clinical training days.</p>
+        <div className="sc-brand">
+          <img className="sc-logo" src={logo} alt="UCLA Health Center for East-West Medicine" />
+          <a className="sc-btn sc-btn-outline" href={BRUIN_LEARN_URL} target="_blank" rel="noreferrer">Online course on Bruin Learn ↗</a>
+        </div>
+        <div className="sc-eyebrow">Cherng Scholars Program</div>
+        <h1><span className="k1">Cherng Scholar</span> <span className="k2">Curriculum &amp; Calendar <span className="sc-year">{cohort.label}</span></span></h1>
+        <p className="sc-credit">Curriculum developed by {INSTRUCTOR.credit} · <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">Learn more about Dr. Ma</a></p>
+        <p className="sc-sub">In-person acupuncture workshops, Zoom case review discussions, and each scholar's clinical training days.</p>
+        {next && <NextCard e={next} today={today} />}
         <div className="sc-links">
-          <a className="sc-btn sc-btn-primary" href={BRUIN_LEARN_URL} target="_blank" rel="noreferrer">Online course on Bruin Learn ↗</a>
           {COHORTS.length > 1 && (
             <label className="sc-cohort">Year
               <select value={cohortIdx} onChange={e => setCohortIdx(+e.target.value)}>
@@ -63,13 +89,32 @@ export default function ScholarsPage() {
         </div>
         {view === 'list'
           ? <ListView cohort={cohort} today={today} />
-          : <CalendarView cohort={cohort} scholars={scholars} today={today} calError={calError} />}
+          : <CalendarView cohort={cohort} scholars={scholars} mine={selected} onMine={pickMine} today={today} calError={calError} />}
       </main>
 
       <footer className="sc-foot">
         Clinical training days show scholars' initials only. Times, preceptors and locations come in each scholar's calendar invitation.
       </footer>
     </div>
+  );
+}
+
+// ---------- next session (blue card, as on the fellowship page) ----------
+function NextCard({ e, today }: { e: CalEvent; today: ISODate }) {
+  const d = at(e.date);
+  return (
+    <section className="sc-next" aria-label="Next session">
+      <div className="sc-next-date" aria-hidden>
+        <span>{d.toLocaleDateString('en-US', { weekday: 'short' })}</span>
+        <b>{d.getDate()}</b>
+        <span>{d.toLocaleDateString('en-US', { month: 'short' })}</span>
+      </div>
+      <div>
+        <div className="sc-next-lbl">{e.date === today ? 'Today' : 'Next session'} · {kindLabel(e)} · {d.toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric' })}</div>
+        <h2>{e.kind === 'workshop' ? cap(e.title.replace(/^Acupuncture workshop \d+:\s*/, '')) : e.title}</h2>
+        <div className="sc-next-meta">{e.time} · {e.format === 'zoom' ? '💻 Zoom' : '📍 In person'}</div>
+      </div>
+    </section>
   );
 }
 
@@ -108,7 +153,7 @@ function EventCard({ e, today, withDate }: { e: CalEvent; today: ISODate; withDa
         <div className="sc-event-meta">
           <span className={`sc-kind k-${e.kind}`}>{e.kind === 'workshop' ? `Workshop ${e.n}` : `Case review ${e.n}`}</span>
           <span>{withDate ? shortDate(e.date) + ' · ' : ''}{e.time}</span>
-          <span className={`sc-format f-${e.format}`}>{e.format === 'zoom' ? '💻 Remote (Zoom)' : '📍 In person'}</span>
+          <span className={`sc-format f-${e.format}`}>{e.format === 'zoom' ? '💻 Zoom' : '📍 In person'}</span>
           <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>
         </div>
         <h3>{e.kind === 'workshop' ? cap(e.title.replace(/^Acupuncture workshop \d+:\s*/, '')) : e.title}</h3>
@@ -130,15 +175,19 @@ function EventCard({ e, today, withDate }: { e: CalEvent; today: ISODate; withDa
 }
 
 // ---------- calendar ----------
-function Legend({ scholars }: { scholars: PublicScholar[] }) {
+function Legend({ scholars, mine, onMine }: { scholars: PublicScholar[]; mine: string; onMine: (ini: string) => void }) {
   return (
     <div className="sc-legend" aria-label="Legend">
       <span><i className="sw k-workshop" aria-hidden /> Acupuncture workshop</span>
       <span><i className="sw k-case" aria-hidden /> Case review</span>
       <span><i className="sw today" aria-hidden /> Today</span>
       {scholars.length > 0 && (
-        <span className="sc-legend-scholars">Clinical training:
-          {scholars.map(s => <Chip key={s.initials} s={s} />)}
+        <span className="sc-legend-scholars" role="group" aria-label="Show clinical training for">Clinical training:
+          <button className={'sc-pick' + (mine ? '' : ' on')} aria-pressed={!mine} onClick={() => onMine('')}>All</button>
+          {scholars.map(s => (
+            <button key={s.initials} className={`sc-pick sc-chip c${s.color}${mine === s.initials ? ' on' : ''}${mine && mine !== s.initials ? ' dim' : ''}`}
+              aria-pressed={mine === s.initials} aria-label={`Only ${s.initials}`} onClick={() => onMine(mine === s.initials ? '' : s.initials)}>{s.initials}</button>
+          ))}
         </span>
       )}
     </div>
@@ -147,20 +196,24 @@ function Legend({ scholars }: { scholars: PublicScholar[] }) {
 
 const Chip = ({ s }: { s: PublicScholar }) => <span className={`sc-chip c${s.color}`}>{s.initials}</span>;
 
-function CalendarView({ cohort, scholars, today, calError }: { cohort: Cohort; scholars: PublicScholar[]; today: ISODate; calError: boolean }) {
+function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
+  cohort: Cohort; scholars: PublicScholar[]; mine: string; onMine: (ini: string) => void; today: ISODate; calError: boolean;
+}) {
   const events = useMemo(() => cohortEvents(cohort), [cohort]);
   const eventsOn = useMemo(() => {
     const m = new Map<ISODate, CalEvent[]>();
     for (const e of events) m.set(e.date, [...(m.get(e.date) ?? []), e]);
     return m;
   }, [events]);
-  const clinic = useMemo(() => clinicByDate(scholars), [scholars]);
+  // Workshops and case reviews are for everyone; only clinic days follow the scholar picked
+  const clinic = useMemo(() => clinicByDate(mine ? scholars.filter(s => s.initials === mine) : scholars), [scholars, mine]);
   const months = useMemo(() => cohortMonths(cohort, scholars), [cohort, scholars]);
   const [picked, setPicked] = useState<ISODate>('');
   const day = picked || defaultDay([...eventsOn.keys(), ...clinic.keys()], today);
   return (
     <>
-      <Legend scholars={scholars} />
+      <Legend scholars={scholars} mine={mine} onMine={onMine} />
+      {mine && <div className="sc-note sc-mine" role="status">Showing {mine}'s clinical training days. <button className="sc-more" onClick={() => onMine('')}>Show all scholars</button></div>}
       {calError && <div className="sc-note" role="status">Clinical training days couldn't be loaded right now; workshops and case reviews are shown.</div>}
       <DayCard day={day} events={eventsOn.get(day) ?? []} clinic={clinic.get(day) ?? []} today={today} />
       <div className="sc-months">

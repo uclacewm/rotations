@@ -23,7 +23,7 @@ export interface Cohort {
   caseReviews: CohortSession[];
 }
 
-export const INSTRUCTOR = { name: 'Dr. Xiuling Ma', url: 'http://acupunctureworld.org/interview-with-dr-ma/' };
+export const INSTRUCTOR = { name: 'Dr. Xiuling Ma', credit: 'Xiuling Ma, PhD, OMD, LAc', url: 'http://acupunctureworld.org/interview-with-dr-ma/' };
 export const BRUIN_LEARN_URL = 'https://bruinlearn.ucla.edu/courses/196496';
 
 const CASE = 'Case review discussion';

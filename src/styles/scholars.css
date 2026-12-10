@@ -1,6 +1,6 @@
-/* Public Cherng Scholar page (#/scholars) */
+/* Public Cherng Scholar page (#/cherngscholars), UCLA CEWM look shared with the fellowship page */
 .scholars {
-  --bg: #F5F3EE; --surface: #FFFFFF; --surface-2: #F7F6F2; --border: #E3E0D8; --border-strong: #C9C4B8;
+  --bg: #F6F3EE; --surface: #FFFFFF; --surface-2: #F7F6F2; --border: #E3E0D8; --border-strong: #C9C4B8;
   --fg: #1F2933; --fg-2: #4B5563; --fg-3: #6B7280; --heading: #003B5C; --accent: #2774AE; --accent-soft: #DCEBFA;
   --ws-bg: #EDE9FE; --ws-fg: #5B21B6; --ws-bd: #C4B5FD;
   --cr-bg: #FEF3C7; --cr-fg: #92400E; --cr-bd: #FCD34D;
@@ -9,32 +9,37 @@
   --s0: #0E7490; --s1: #15803D; --s2: #BE185D; --s3: #1D4ED8; --s4: #C2410C; --s5: #4D7C0F; --s6: #9F1239; --s7: #475569;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  .scholars {
-    --bg: #0F1419; --surface: #1A2230; --surface-2: #202A3A; --border: #2C3748; --border-strong: #3E4C61;
-    --fg: #E6EAF0; --fg-2: #B8C1CC; --fg-3: #8D98A6; --heading: #9CC9F0; --accent: #7DB8EB; --accent-soft: #1C3550;
-    --ws-bg: #2E2350; --ws-fg: #CDBDFC; --ws-bd: #5B4A9C;
-    --cr-bg: #3A2E10; --cr-fg: #FCD38A; --cr-bd: #7A5E14;
-    --cl-fg: #5EEAD4;
-    --today: #9CC9F0; --ok: #86EFAC;
-    --s0: #0E7490; --s1: #15803D; --s2: #BE185D; --s3: #2F5FD0; --s4: #C2410C; --s5: #4D7C0F; --s6: #B4234B; --s7: #5B6B82;
-    color-scheme: dark;
-  }
-}
+/* Always light, like the fellowship page: the UCLA brand colors are made for a light page. */
 
-.scholars { min-height: 100vh; background: var(--bg); color: var(--fg); font: 15px/1.5 'Source Sans 3', system-ui, -apple-system, sans-serif; }
+.scholars { min-height: 100vh; background: var(--bg); color: var(--fg); font: 15px/1.5 'Helvetica Neue', Helvetica, Arial, sans-serif; }
 .scholars *, .scholars *::before, .scholars *::after { box-sizing: border-box; }
 .scholars a { color: var(--accent); }
 .scholars button { font: inherit; color: inherit; }
 
 .sc-head, .sc-main, .sc-foot { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .sc-head { padding-top: 36px; padding-bottom: 8px; }
-.sc-eyebrow { font-size: 12.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
-.sc-head h1 { margin: 6px 0 6px; font-size: clamp(26px, 4vw, 34px); line-height: 1.15; color: var(--heading); }
+.sc-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.sc-head h1 { margin: 6px 0 6px; font-size: clamp(26px, 4.5vw, 38px); line-height: 1.12; text-transform: uppercase; letter-spacing: -.005em; font-weight: 800; }
+.sc-head h1 .k1 { color: var(--heading); }
+.sc-head h1 .k2 { color: var(--accent); }
 .sc-sub { margin: 0; color: var(--fg-2); max-width: 70ch; }
+.sc-links:empty { display: none; }
 .sc-links { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 16px; }
 .sc-btn { display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 999px; font-weight: 600; text-decoration: none; border: 1px solid var(--border-strong); }
-.scholars .sc-btn-primary { background: var(--heading); border-color: var(--heading); color: var(--surface); }
+.scholars .sc-btn-outline { background: var(--surface); border: 1.5px solid var(--accent); color: var(--accent); white-space: nowrap; }
+.scholars .sc-btn-outline:hover { background: var(--accent-soft); }
+.sc-brand { display: flex; justify-content: space-between; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 22px; }
+.sc-logo { height: 34px; width: auto; display: block; }
+.sc-credit { margin: 0 0 4px; color: var(--fg-2); font-size: 15px; }
+.sc-credit a { white-space: nowrap; text-underline-offset: 2px; }
+
+/* next session: UCLA blue card */
+.sc-next { margin-top: 22px; padding: 22px; border-radius: 18px; background: #2774AE; color: #fff; display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
+.sc-next-date { min-width: 72px; padding: 10px 8px; border-radius: 12px; background: rgba(255,255,255,.16); display: flex; flex-direction: column; align-items: center; line-height: 1.15; text-transform: uppercase; font-size: 13px; letter-spacing: .06em; }
+.sc-next-date b { font-size: 32px; font-weight: 400; letter-spacing: 0; }
+.sc-next-lbl { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; opacity: .85; font-weight: 700; }
+.sc-next h2 { margin: 4px 0 6px; font-size: 22px; line-height: 1.25; }
+.sc-next-meta { opacity: .92; }
 .sc-cohort { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--fg-2); }
 .sc-cohort select { font: inherit; padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--fg); }
 
@@ -51,7 +56,15 @@
 .sc-legend .sw.k-workshop { background: var(--ws-bg); border-color: var(--ws-bd); }
 .sc-legend .sw.k-case { background: var(--cr-bg); border-color: var(--cr-bd); }
 .sc-legend .sw.today { border: 2px solid var(--today); }
-.sc-legend-scholars { gap: 6px !important; }
+.sc-legend-scholars { gap: 6px !important; flex-wrap: wrap; }
+.sc-pick { cursor: pointer; border: 2px solid transparent; }
+button.sc-pick:not(.sc-chip) { padding: 1px 10px; border-radius: 999px; background: var(--surface); border-color: var(--border-strong); font-size: 12.5px; font-weight: 700; color: var(--fg-2); line-height: 1.5; }
+button.sc-pick.on:not(.sc-chip) { background: var(--heading); border-color: var(--heading); color: #fff; }
+button.sc-chip.sc-pick { padding: 1px 8px; font-size: 12.5px; color: #fff; }
+button.sc-chip.sc-pick.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--heading); }
+button.sc-chip.sc-pick.dim { opacity: .35; }
+.sc-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sc-mine { background: var(--accent-soft); color: var(--heading); display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 
 .sc-chip { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; padding: 1px 6px; border-radius: 999px; color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .02em; line-height: 1.5; }
 .sc-chip.sm { min-width: 0; padding: 0 4px; font-size: 9.5px; line-height: 1.45; }
@@ -128,6 +141,10 @@
   .sc-event { gap: 12px; }
   .sc-event-date { flex-basis: 48px; }
   .sc-toolbar { justify-content: flex-start; }
+  .sc-logo { height: 26px; }
+  .sc-next { grid-template-columns: 1fr; gap: 12px; padding: 18px; }
+  .sc-next-date { flex-direction: row; gap: 8px; justify-self: start; padding: 6px 12px; min-width: 0; align-items: baseline; }
+  .sc-next-date b { font-size: 22px; }
 }
 
 .sc-head h1 .sc-year { white-space: nowrap; }
