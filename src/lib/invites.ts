@@ -3,7 +3,7 @@
 // with a short email. Event UIDs are stable per scholar, date and half, so a later file
 // updates the same events, and sessions dropped since the last version go out as cancelled.
 // Pure functions only.
-import { CLINICS } from '../data/clinics';
+import { CLINICS, clinicLines } from '../data/clinics';
 import { isRealProvider, type ISODate, type SchedRow } from './rotators';
 
 /** Usual session hours (24h). AM sessions start at 8:00, PM at 1:00. */
@@ -88,8 +88,8 @@ const VTIMEZONE = [
  * The calendar file: every upcoming session, plus sessions removed since the last version
  * marked cancelled. `sequence` should grow with each version so calendars take the update.
  */
-export function icsFile(opts: { events: SessionEvent[]; removed: SessionEvent[]; sequence: number; now: Date; today: ISODate }): string {
-  const { events, removed, sequence, now, today } = opts;
+export function icsFile(opts: { events: SessionEvent[]; removed: SessionEvent[]; sequence: number; now: Date; today: ISODate; pagers?: Record<string, string> }): string {
+  const { events, removed, sequence, now, today, pagers = {} } = opts;
   const vevent = (e: SessionEvent, cancelled: boolean) => [
     'BEGIN:VEVENT',
     `UID:${e.uid}`,
@@ -101,7 +101,8 @@ export function icsFile(opts: { events: SessionEvent[]; removed: SessionEvent[];
     ...(e.loc ? [`LOCATION:${esc(locWithAddress(e.loc))}`] : []),
     `DESCRIPTION:${esc(cancelled
       ? 'This clinical training session was removed from your schedule.'
-      : `Cherng Scholar clinical training\nPreceptor: ${drName(e.provider)}${e.loc ? `\nLocation: ${locWithAddress(e.loc)}` : ''}`)}`,
+      : [`Cherng Scholar clinical training`, `Preceptor: ${drName(e.provider)}`,
+        ...(CLINICS[e.loc] ? ['', CLINICS[e.loc].name, ...clinicLines(CLINICS[e.loc], pagers[e.loc])] : e.loc ? [`Location: ${e.loc}`] : [])].join('\n'))}`,
     `STATUS:${cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
     'TRANSP:OPAQUE',
     'END:VEVENT',
@@ -129,8 +130,8 @@ const hours = (e: SessionEvent) => (e.half === 'day' ? '8:00 AM–5:00 PM' : e.h
 const line = (e: SessionEvent) => `• ${longDay(e.date)}, ${hours(e)}: ${drName(e.provider)}${e.loc ? `, ${CLINICS[e.loc]?.short ?? e.loc}` : ''}`;
 
 /** Email to send with the file. First version: the full list; later versions lead with what changed. */
-export function inviteEmail(opts: { name: string; events: SessionEvent[]; changes: InviteChanges; version: number; today: ISODate; from: string }): { subject: string; body: string } {
-  const { name, events, changes, version, today, from } = opts;
+export function inviteEmail(opts: { name: string; events: SessionEvent[]; changes: InviteChanges; version: number; today: ISODate; from: string; pagers?: Record<string, string> }): { subject: string; body: string } {
+  const { name, events, changes, version, today, from, pagers = {} } = opts;
   const first = name.split(',')[0].replace(/\(.*?\)/g, ' ').trim().split(/\s+/)[0] || name;
   const upcoming = events.filter(e => e.date >= today);
   const subject = version > 1 ? 'Updated Cherng Scholar clinical training schedule' : 'Your Cherng Scholar clinical training schedule';
@@ -147,7 +148,7 @@ export function inviteEmail(opts: { name: string; events: SessionEvent[]; change
   }
   parts.push(`Upcoming sessions (${upcoming.length}):`, ...(upcoming.length ? upcoming.map(line) : ['• None scheduled']), '');
   const sites = [...new Set([...upcoming, ...changes.removed].map(e => e.loc))].filter(l => CLINICS[l]);
-  if (sites.length) parts.push('Locations:', ...sites.map(l => `• ${CLINICS[l].name}: ${CLINICS[l].address}`), '');
+  if (sites.length) parts.push('Locations:', '', ...sites.flatMap(l => [CLINICS[l].name, ...clinicLines(CLINICS[l], pagers[l]), '']));
   parts.push(
     'The attached calendar file (.ics) adds these sessions to your calendar: open it, or import it into Outlook, Google or Apple Calendar.'
     + (version > 1 ? ' It updates the sessions from the earlier file, and removed sessions show as cancelled.' : ''),
@@ -160,4 +161,9 @@ export function inviteEmail(opts: { name: string; events: SessionEvent[]; change
     from.trim() || '[Your Name]',
   );
   return { subject, body: parts.join('\n') };
+}
+
+/** Inpatient sites among these sessions that have no pager number yet. */
+export function missingPagers(events: SessionEvent[], pagers: Record<string, string>, today: ISODate): string[] {
+  return [...new Set(events.filter(e => e.date >= today && CLINICS[e.loc]?.pager && !pagers[e.loc]?.trim()).map(e => e.loc))];
 }

@@ -188,12 +188,20 @@ test('Rotators can be saved as planner records once, then every field is editabl
   const invite = page.getByRole('region', { name: '📅 Send the calendar invitation' });
   await expect(invite).toContainText('2 upcoming sessions');
   await expect(invite.getByRole('link', { name: '✉ Start email' })).toHaveAttribute('href', /^mailto:eve%40example\.org\?subject=Your%20Cherng%20Scholar/);
+  // The inpatient session needs the consult pager, which is kept in the database, not the code
+  await expect(invite.getByRole('alert')).toContainText('No consult pager number for Santa Monica Medical Center (inpatient)');
+  await invite.getByLabel('Santa Monica Medical Center (inpatient)').fill('p00001');
+  await invite.getByRole('button', { name: 'Save pagers' }).click();
+  await expect(invite).toContainText('✓ Saved for all coordinators');
+  expect(state.rotDocs.kv?.clinic_pagers).toEqual({ value: { 'SMMC Inpatient': 'p00001' } });
+  await expect(invite.getByRole('alert')).toHaveCount(0);
   const [dl] = await Promise.all([page.waitForEvent('download'), invite.getByRole('button', { name: '⬇ Download calendar file (.ics)' }).click()]);
   expect(dl.suggestedFilename()).toBe('cherng-sessions-scholar-v1.ics');
   const ics = await (await import('node:fs/promises')).readFile((await dl.path())!, 'utf8');
   expect(ics).toContain('DTSTART;TZID=America/Los_Angeles:20990312T080000');
-  expect(ics.replace(/\r\n /g, '')).toContain('LOCATION:UCLA Santa Monica Hospital – East-West Inpatient');
+  expect(ics.replace(/\r\n /g, '')).toContain('LOCATION:UCLA Santa Monica Medical Center – East-West Inpatient');
   expect(ics).toContain('DTSTART;TZID=America/Los_Angeles:20990414T130000');
+  expect(ics.replace(/\r\n /g, '')).toContain('consult pager at p00001');
   await invite.getByText(/^Preview:/).click();
   await expect(invite.locator('pre')).toContainText('Dear Eve,');
   await page.getByRole('button', { name: 'Close saved schedule' }).click();

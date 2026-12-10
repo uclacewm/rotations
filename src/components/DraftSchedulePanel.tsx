@@ -8,7 +8,8 @@ import type { LeaveEntry } from '../lib/leave';
 import {
   addCherngDate, byMonth, cherngKeyIn, cherngRows, sameSessions, sessionsFromRows, DATE_PROBLEM_TEXT, emptyCherngDates, moveCherngDate, preassignedFromRows, removeCherngDate,
 } from '../lib/cherngSchedule';
-import { icsFile, icsFileName, inviteChanges, inviteEmail, sessionEvents } from '../lib/invites';
+import { CLINICS, PAGER_SITES } from '../data/clinics';
+import { icsFile, icsFileName, inviteChanges, inviteEmail, missingPagers, sessionEvents } from '../lib/invites';
 import { takeIntent } from '../lib/plannerNav';
 import { cherngTables, isCompleted, type CherngTable } from '../lib/rotatorList';
 import { findRotator, isRealProvider, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
@@ -959,12 +960,27 @@ function InviteCard({ entry, rotator, history, today }: { entry: SchedEntry; rot
   const changes = useMemo(() => inviteChanges(prev ? sessionEvents(prev.resGrid || prev.ms4Grid || [], rotator.id) : null, events, today), [prev, events, rotator.id, today]);
   const [from, setFrom] = useState(() => { try { return localStorage.getItem('invite-from') || ''; } catch { return ''; } });
   const [status, setStatus] = useState('');
-  const mail = inviteEmail({ name: rotator.name, events, changes, version, today, from });
+  // Inpatient consult pager numbers live in Supabase (coordinators only), not in the public code
+  const [pagers, setPagers] = useState<Record<string, string>>({});
+  const [pagerEdit, setPagerEdit] = useState<Record<string, string>>({});
+  const [pagerMsg, setPagerMsg] = useState('');
+  useEffect(() => {
+    let live = true;
+    api.loadClinicPagers().then(p => { if (live) { setPagers(p); setPagerEdit(p); } }).catch(() => { if (live) setPagerMsg('Could not load the consult pagers.'); });
+    return () => { live = false; };
+  }, []);
+  const missing = missingPagers(events, pagers, today);
+  async function savePagers() {
+    const clean = Object.fromEntries(Object.entries(pagerEdit).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+    try { await api.saveClinicPagers(clean); setPagers(clean); setPagerMsg('✓ Saved for all coordinators'); }
+    catch (e) { setPagerMsg('Could not save: ' + (e as Error).message); }
+  }
+  const mail = inviteEmail({ name: rotator.name, events, changes, version, today, from, pagers });
   const upcoming = events.filter(e => e.date >= today).length;
   const email = typeof rotator.email === 'string' ? rotator.email : '';
 
   function download() {
-    const blob = new Blob([icsFile({ events, removed: changes.removed, sequence: version, now: new Date(), today })], { type: 'text/calendar;charset=utf-8' });
+    const blob = new Blob([icsFile({ events, removed: changes.removed, sequence: version, now: new Date(), today, pagers })], { type: 'text/calendar;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = icsFileName(rotator.name, version);
@@ -996,6 +1012,22 @@ function InviteCard({ entry, rotator, history, today }: { entry: SchedEntry; rot
         </li>
         <li className="muted">Then attach the downloaded file to the email and send it.</li>
       </ol>
+      {missing.length > 0 && (
+        <p className="invite-warn" role="alert">⚠ No consult pager number for {missing.map(l => CLINICS[l].short).join(' and ')} yet: the invitation will say to page the consult service without the number. Add it below.</p>
+      )}
+      <details className="invite-pagers" open={missing.length > 0}>
+        <summary>Inpatient consult pagers (coordinators only)</summary>
+        <p className="muted">Kept in the planner's database, not on the public site. Used in invitations for inpatient sessions.</p>
+        <div className="invite-pager-fields">
+          {PAGER_SITES.map(k => (
+            <label key={k}>{CLINICS[k].short}
+              <input value={pagerEdit[k] ?? ''} placeholder="e.g. p12345" onChange={e => setPagerEdit(p => ({ ...p, [k]: e.target.value }))} />
+            </label>
+          ))}
+          <button className="btn btn-ghost btn-sm" onClick={() => void savePagers()}>Save pagers</button>
+          <span className="copy-status" role="status">{pagerMsg}</span>
+        </div>
+      </details>
       <label className="invite-from">Sign as
         <input value={from} placeholder="Your name" onChange={e => { setFrom(e.target.value); try { localStorage.setItem('invite-from', e.target.value); } catch { /* private mode */ } }} />
       </label>

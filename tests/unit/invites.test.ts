@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { icsFile, icsFileName, inviteChanges, inviteEmail, sessionEvents } from '../../src/lib/invites';
+import { icsFile, icsFileName, inviteChanges, inviteEmail, missingPagers, sessionEvents } from '../../src/lib/invites';
 import type { SchedRow } from '../../src/lib/rotators';
 
 // Made-up scholar and sessions.
@@ -40,14 +40,17 @@ describe('calendar invitations', () => {
 
   it('writes a valid calendar file in Pacific time, with removed sessions cancelled', () => {
     const ev = sessionEvents(grid, 104);
-    const ics = icsFile({ events: ev, removed: [{ ...ev[2], uid: 'gone@x', date: '2099-04-01' }], sequence: 3, now: new Date('2099-02-01T12:00:00Z'), today: '2099-03-11' });
+    const ics = icsFile({ events: ev, removed: [{ ...ev[2], uid: 'gone@x', date: '2099-04-01' }], sequence: 3, now: new Date('2099-02-01T12:00:00Z'), today: '2099-03-11', pagers: { 'SMMC Inpatient': 'p00001' } });
     expect(ics.startsWith('BEGIN:VCALENDAR\r\nVERSION:2.0\r\n')).toBe(true);
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
     expect(ics).toContain('METHOD:PUBLISH');
     expect(ics).toContain('BEGIN:VTIMEZONE\r\nTZID:America/Los_Angeles');
     expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(4); // 3/10 is past; 3 upcoming + 1 cancelled
     expect(ics).toContain('DTSTART;TZID=America/Los_Angeles:20990312T080000');
-    expect(ics.replace(/\r\n /g, '')).toContain('LOCATION:UCLA Santa Monica Hospital – East-West Inpatient Consultative Service\\, 1250 16th Street\\, Santa Monica\\, CA 90404');
+    expect(ics.replace(/\r\n /g, '')).toContain('LOCATION:UCLA Santa Monica Medical Center – East-West Inpatient Consultative Service\\, 1250 16th Street\\, Santa Monica\\, CA 90404');
+    // Details in the event: pager instructions for inpatient, parking for the clinic
+    expect(ics.replace(/\r\n /g, '')).toContain('consult pager at p00001');
+    expect(ics.replace(/\r\n /g, '')).toContain('Phone: 310-998-9118');
     expect(ics).toContain('SUMMARY:Cherng clinical training with Dr. Mary Fok');
     expect(ics).toContain('SEQUENCE:3');
     expect(ics).toContain('UID:gone@x');
@@ -60,12 +63,18 @@ describe('calendar invitations', () => {
   it('drafts the email: full list first time, changes first on updates', () => {
     const ev = sessionEvents(grid, 104);
     const one = inviteEmail({ name: 'Ada (Addy) Example, MD', events: ev, changes: inviteChanges(null, ev, '2099-03-01'), version: 1, today: '2099-03-01', from: '' });
+    const noPager = one.body;
+    expect(noPager).toContain('Please contact the East-West consult pager during business hours');
     expect(one.subject).toBe('Your Cherng Scholar clinical training schedule');
     expect(one.body).toMatch(/^Dear Ada,/);
     expect(one.body).toContain('Upcoming sessions (4):');
     expect(one.body).toContain('8:00 AM–5:00 PM: Dr. Katie Hu, Santa Monica clinic');
-    expect(one.body).toContain('\n• UCLA Santa Monica Hospital – East-West Inpatient Consultative Service: 1250 16th Street, Santa Monica, CA 90404');
-    expect(one.body).toContain('Locations:\n• UCLA Center for East-West Medicine – Santa Monica Clinic: 2336 Santa Monica Blvd., Suite 301, Santa Monica, CA 90404');
+    expect(one.body).toContain('Locations:\n\nUCLA Center for East-West Medicine – Santa Monica Clinic\nAddress: 2336 Santa Monica Blvd, Suite 301, Santa Monica, CA 90404\nPhone: 310-998-9118\nParking:\n  - Parking garage available. Parking fee: $18/day');
+    expect(one.body).toContain('UCLA Santa Monica Medical Center – East-West Inpatient Consultative Service\nAddress: 1250 16th Street, Santa Monica, CA 90404\nPlease contact the East-West consult pager during business hours');
+    expect(inviteEmail({ name: 'Ada', events: ev, changes: inviteChanges(null, ev, '2099-03-01'), version: 1, today: '2099-03-01', from: '', pagers: { 'SMMC Inpatient': 'p00001' } }).body)
+      .toContain('consult pager at p00001 during business hours');
+    expect(missingPagers(ev, {}, '2099-03-01')).toEqual(['SMMC Inpatient']);
+    expect(missingPagers(ev, { 'SMMC Inpatient': 'p00001' }, '2099-03-01')).toEqual([]);
     expect(one.body).toContain('https://uclacewm.github.io/rotations/#/scholars');
     expect(one.body.trim().endsWith('[Your Name]')).toBe(true);
     const two = inviteEmail({ name: 'Ada Example', events: ev, changes: { added: [], changed: [ev[1]], removed: [] }, version: 2, today: '2099-03-01', from: 'Pat' });

@@ -178,3 +178,10 @@
 .planner .invite-preview { margin-top: 10px; font-size: 13px; }
 .planner .invite-preview summary { cursor: pointer; font-weight: 600; }
 .planner .invite-card .invite-preview pre { white-space: pre-wrap; font: 13.5px/1.5 'Source Sans 3', system-ui, sans-serif; margin: 8px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); max-height: 320px; overflow: auto; }
+.planner .invite-warn { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--warn-bg, #FFF1F2); color: var(--warn-fg, #BE123C); font-size: 13px; }
+.planner .invite-pagers { margin: 0 0 10px; font-size: 13px; }
+.planner .invite-pagers summary { cursor: pointer; font-weight: 600; }
+.planner .invite-pagers p { margin: 6px 0; }
+.planner .invite-pager-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.planner .invite-pager-fields label { display: flex; flex-direction: column; gap: 3px; font-weight: 600; }
+.planner .invite-pager-fields input { font: inherit; font-weight: 400; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); width: 150px; }
