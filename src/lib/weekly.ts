@@ -172,7 +172,9 @@ export function locAbbr(loc: string): string {
   if (!loc) return '';
   if (loc.includes('Westlake')) return 'WLV';
   if (loc.includes('Westwood') || loc.includes('WW Ext') || loc.includes('WWX')) return 'WW';
-  if (loc.includes('Inpatient') || loc.includes('RRUMC')) return 'Inpt';
+  if (loc.includes('SMMC')) return 'SMMC';
+  if (loc.includes('RRUMC')) return 'RRUMC';
+  if (loc.includes('Inpatient')) return 'Inpt';
   if (loc.includes('Torrance')) return 'Torrance';
   if (loc.includes('CSC')) return 'CSC';
   return 'SM';
@@ -206,15 +208,19 @@ export function cellFor(info: DayInfo | null, rotType: string, booked: Set<strin
   if (info.dayType === 'online' || info.dayType === 'jeopardy' || info.dayType === 'sick' || info.dayType === 'blocked') return { kind: info.dayType };
   const am = chipFor(info.am, rotType, info.amLoc || '', booked);
   const pm = chipFor(info.pm, rotType, info.pmLoc || '', booked);
-  const same = !!info.am && info.am === info.pm && info.am !== '__out__' && info.am !== '__conflict__';
+  const same = !!info.am && info.am === info.pm && info.am !== '__out__' && info.am !== '__conflict__' && (info.amLoc || '') === (info.pmLoc || '');
   return { kind: 'clinical', both: same ? am : null, am, pm };
 }
 
 // ---------- email ----------
 /** Rotators on the email: listed dates in the week, or a start–end overlapping it. */
-export function emailRotators(rotators: Rotator[], monday: ISODate): Rotator[] {
+export function emailRotators(rotators: Rotator[], monday: ISODate, cherng: CherngMap = {}): Rotator[] {
   const dates = weekDates(monday);
-  return rotators.filter(r => (r.dates?.length ? r.dates.some(d => dates.includes(d)) : !!(r.start && r.end && r.start <= dates[4] && r.end >= dates[0])));
+  return rotators.filter(r => {
+    // Cherng scholars come only on their session days, not every week of the year
+    if (r.type === 'cherng') return dates.some(d => r.dates?.includes(d) || !!cherng[`${r.id}:${d}`]);
+    return r.dates?.length ? r.dates.some(d => dates.includes(d)) : !!(r.start && r.end && r.start <= dates[4] && r.end >= dates[0]);
+  });
 }
 
 /** "MD, UCLA IM PGY2" style label. (Legacy: rotatorLabel.) */
@@ -283,31 +289,150 @@ export const fmtRecipients = (list: Recipient[]) => list.map(r => (r.email ? `${
 
 export const NO_PROVIDERS_TO = '(No providers scheduled — build schedules on the Draft Schedule tab first)';
 
-export interface WeeklyEmail { subject: string; to: string; cc: string; body: string }
+export interface WeeklyEmail {
+  subject: string;
+  to: string;
+  cc: string;
+  /** Plain-text body, with the schedule written out as text */
+  body: string;
+  /** Lines before and after the schedule (the copied HTML puts the calendar table between them) */
+  before: string[];
+  after: string[];
+  /** The week's calendar rows (same as the calendar above) */
+  rows: WeekRow[];
+  /** Addresses only, for a mailto link */
+  toEmails: string[];
+  ccEmails: string[];
+}
 
 export function weeklyEmail(monday: ISODate, rotators: Rotator[], history: SchedEntry[], cherng: CherngMap, fromName: string): WeeklyEmail {
   const range = weekRangeShort(monday);
-  const active = emailRotators(rotators, monday);
+  const active = emailRotators(rotators, monday, cherng);
   const { to, cc } = recipients(providersThisWeek(active, monday, history, cherng), fromName);
-  const lines = active.length ? active.map(r => `• ${r.name}, ${rotatorLabel(r)}`).join('\n') : '• [No rotators found for this week]';
-  const body = [
+  const rows = collectWeek(monday, rotators, history, cherng);
+  const lines = active.length ? active.map(r => `• ${r.name}, ${rotatorLabel(r)}`) : ['• [No rotators found for this week]'];
+  const before = [
     'Hi everyone,',
     '',
     "Please find next week's rotation schedule below for your reference.",
     '',
     `Rotators coming on the week of ${range}:`,
-    lines,
+    ...lines,
     '',
-    '[Please attach a screenshot of the weekly calendar above for the full schedule view.]',
-    '',
-    'Best regards,',
-    fromName.trim() || '[Your Name]',
-  ].join('\n');
-  return { subject: `Weekly Rotator's Schedule - ${range}`, to: to.length ? fmtRecipients(to) : NO_PROVIDERS_TO, cc: fmtRecipients(cc), body };
+  ];
+  const after = ['', 'Best regards,', fromName.trim() || '[Your Name]'];
+  const body = [...before, 'Schedule:', ...calendarText(monday, rows), ...after].join('\n');
+  return {
+    subject: `Weekly Rotator's Schedule - ${range}`, to: to.length ? fmtRecipients(to) : NO_PROVIDERS_TO, cc: fmtRecipients(cc),
+    body, before, after, rows, toEmails: to.map(t => t.email).filter(Boolean), ccEmails: cc.map(c => c.email).filter(Boolean),
+  };
 }
 
-/** Text put on the clipboard: Subject/To/Cc headers, a blank line, then the body. */
-export function emailClipboardText(e: WeeklyEmail): string {
-  return [`Subject: ${e.subject}`, `To: ${e.to}`, e.cc ? `Cc: ${e.cc}` : '', '', e.body]
-    .filter((l, i) => l !== '' || i === 3).join('\n');
+// ---------- the calendar in the email ----------
+const DAY_LONG = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+/** One half-day as email text: "Dr. Katie Hu (SM)", "TBD", "Online", or "" for nothing. */
+export function chipText(c: Chip): string {
+  switch (c.kind) {
+    case 'dash': return '';
+    case 'tbd': return 'TBD';
+    case 'blocked': return 'Not available';
+    case 'online': return 'Online curriculum';
+    case 'provider': return `${c.name}${c.cred ? ', ' + c.cred : ''}${c.loc ? ` (${c.loc})` : ''}`;
+  }
+}
+
+const SPECIAL_TEXT: Record<string, string> = { online: 'Online curriculum', jeopardy: 'Jeopardy', sick: 'Sick', blocked: '' };
+
+/** A day's cell as lines of text: ["Full day: Katie Hu, MD (SM)"] or ["AM: …", "PM: …"]. Empty when nothing is on. */
+export function cellLines(cell: Cell): string[] {
+  if (cell.kind === 'none') return [];
+  if (cell.kind !== 'clinical') return SPECIAL_TEXT[cell.kind] ? [SPECIAL_TEXT[cell.kind]] : [];
+  if (cell.both) { const t = chipText(cell.both); return t ? [`Full day: ${t}`] : []; }
+  const am = chipText(cell.am), pm = chipText(cell.pm);
+  return [...(am ? [`AM: ${am}`] : []), ...(pm ? [`PM: ${pm}`] : [])];
+}
+
+/** The schedule as plain text, day by day (for email apps that drop the table). */
+export function calendarText(monday: ISODate, rows: WeekRow[]): string[] {
+  const out: string[] = [];
+  weekDates(monday).forEach((d, i) => {
+    const head = `${DAY_LONG[i]} ${monthDay(d)}`;
+    if (holidayName(d)) { out.push(`${head}: ${holidayName(d)} (holiday)`); return; }
+    const items = rows.map(r => ({ r, lines: cellLines(cellFor(r.days[d], r.rotType, new Set())) })).filter(x => x.lines.length);
+    if (!items.length) return;
+    out.push(head);
+    for (const { r, lines } of items) out.push(`  • ${r.rotName}: ${lines.join('; ')}`);
+  });
+  return out.length ? out : ['  [No sessions scheduled yet]'];
+}
+
+// ---------- the email as HTML (pasted into Outlook / Gmail) ----------
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const TYPE_SHORT: Record<string, string> = {
+  ms4: 'MS4', fellow: 'Fellow', hpm: 'HPM Fellow', resident: 'Resident', external: 'Visiting', visiting: 'Visiting', cherng: 'Cherng Scholar',
+};
+// Fixed light colors: email clients have no dark-mode variables, and inline styles survive pasting.
+const TYPE_COLOR: Record<string, string> = {
+  ms4: '#1d4ed8', resident: '#047857', fellow: '#7c3aed', hpm: '#7c3aed', cherng: '#b45309',
+};
+const CELL = 'border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.35;';
+
+function cellHtml(cell: Cell): string {
+  const lines = cellLines(cell);
+  if (!lines.length) return '<span style="color:#94a3b8;">—</span>';
+  return lines.map(l => {
+    const m = /^(AM|PM|Full day): (.*)$/.exec(l);
+    return m ? `<b style="color:#475569;">${m[1]}</b> ${esc(m[2])}` : `<i>${esc(l)}</i>`;
+  }).join('<br>');
+}
+
+/** The week's calendar as an email-safe HTML table (inline styles only). */
+export function calendarHtml(monday: ISODate, rows: WeekRow[]): string {
+  const dates = weekDates(monday);
+  const head = dates.map((d, i) => {
+    const h = holidayName(d);
+    return `<th style="${CELL}background:${h ? '#fef3c7' : '#f1f5f9'};text-align:left;">${DAY_LONG[i]} ${monthDay(d)}</th>`;
+  }).join('');
+  const body = rows.length ? rows.map((r, ri) => {
+    const color = TYPE_COLOR[r.rotType] ?? '#475569';
+    const cells = dates.map(d => {
+      const h = holidayName(d);
+      if (h) return ri === 0 ? `<td rowspan="${rows.length}" style="${CELL}background:#fffbeb;text-align:center;"><i>${esc(h)}</i></td>` : '';
+      return `<td style="${CELL}">${cellHtml(cellFor(r.days[d], r.rotType, new Set()))}</td>`;
+    }).join('');
+    return `<tr><th style="${CELL}text-align:left;background:#f8fafc;"><span style="color:${color};font-size:11px;">${esc(TYPE_SHORT[r.rotType] ?? r.rotType)}</span><br>${esc(r.rotName || '—')}</th>${cells}</tr>`;
+  }).join('') : `<tr><td colspan="6" style="${CELL}"><i>No sessions scheduled yet</i></td></tr>`;
+  return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><thead><tr><th style="${CELL}background:#f1f5f9;text-align:left;">Rotator</th>${head}</tr></thead><tbody>${body}</tbody></table>`
+    + (legend(rows) ? `<p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#64748b;margin:4px 0 0;">${esc(legend(rows))}</p>` : '');
+}
+
+const LOC_NAMES: Record<string, string> = {
+  SM: 'Santa Monica', WLV: 'Westlake Village', WW: 'Westwood Extensivist', Torrance: '', SMMC: 'Santa Monica Medical Center (inpatient)',
+  RRUMC: 'Ronald Reagan (inpatient)', Inpt: 'Inpatient', CSC: 'Chinatown Service Center',
+};
+
+/** "SM = Santa Monica · WLV = Westlake Village", for the sites in the week's calendar. */
+export function legend(rows: WeekRow[]): string {
+  const used = new Set<string>();
+  for (const r of rows) for (const info of Object.values(r.days)) {
+    const c = cellFor(info, r.rotType, new Set());
+    if (c.kind !== 'clinical') continue;
+    for (const ch of [c.both, c.am, c.pm]) if (ch?.kind === 'provider' && ch.loc) used.add(ch.loc);
+  }
+  return Object.keys(LOC_NAMES).filter(k => used.has(k) && LOC_NAMES[k]).map(k => `${k} = ${LOC_NAMES[k]}`).join(' · ');
+}
+
+/** The whole body as HTML: the lines before, the calendar table, the lines after. */
+export function emailHtml(e: WeeklyEmail, monday: ISODate): string {
+  const p = (lines: string[]) => lines.map(l => (l ? esc(l) : '')).join('<br>');
+  const font = 'font-family:Arial,Helvetica,sans-serif;font-size:14px;';
+  return `<div style="${font}">${p(e.before)}<br>${calendarHtml(monday, e.rows)}<br>${p(e.after.slice(1))}</div>`;
+}
+
+/** mailto: link with To, Cc and Subject filled in (the body is pasted, since mailto can't carry a table). */
+export function emailMailto(e: WeeklyEmail): string {
+  const q = [`subject=${encodeURIComponent(e.subject)}`, ...(e.ccEmails.length ? [`cc=${encodeURIComponent(e.ccEmails.join(','))}`] : [])];
+  return `mailto:${e.toEmails.map(encodeURIComponent).join(',')}?${q.join('&')}`;
 }

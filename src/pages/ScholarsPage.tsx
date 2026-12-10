@@ -108,7 +108,7 @@ function EventCard({ e, today, withDate }: { e: CalEvent; today: ISODate; withDa
         <div className="sc-event-meta">
           <span className={`sc-kind k-${e.kind}`}>{e.kind === 'workshop' ? `Workshop ${e.n}` : `Case review ${e.n}`}</span>
           <span>{withDate ? shortDate(e.date) + ' · ' : ''}{e.time}</span>
-          <span className={`sc-format f-${e.format}`}>{e.format === 'zoom' ? '💻 Remote (Zoom)' : '📍 In person'}</span>
+          <span className={`sc-format f-${e.format}`}>{e.format === 'zoom' ? '💻 Zoom' : '📍 In person'}</span>
           <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>
         </div>
         <h3>{e.kind === 'workshop' ? cap(e.title.replace(/^Acupuncture workshop \d+:\s*/, '')) : e.title}</h3>

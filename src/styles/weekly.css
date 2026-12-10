@@ -78,3 +78,11 @@
 .planner .wc-chip.tbd.t-fellow, .planner .wc-chip.tbd.t-hpm { background: var(--badge-fellow-bg); color: var(--badge-fellow); }
 .planner .wc-loc { margin-left: 4px; padding: 0 3px; border-radius: 3px; font-size: 9px; font-weight: 600; background: var(--surface); color: var(--fg-2); }
 .planner .wc-warn { font-size: 10px; }
+
+/* Weekly Email: copy steps and the formatted email preview (kept light, like the pasted email) */
+.planner .recip-row { display: flex; gap: 6px; align-items: flex-start; }
+.planner .recip-row .recip { flex: 1; min-width: 0; }
+.planner .wk-steps { margin: 4px 0 6px; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; color: var(--text-2, inherit); }
+.planner .wk-steps .btn.disabled { opacity: .5; pointer-events: none; }
+.planner .wk-email { background: #fff; color: #0f172a; border: 1px solid var(--border); border-radius: 8px; padding: 14px; overflow-x: auto; }
+.planner .wk-email table { min-width: 640px; }

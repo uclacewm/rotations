@@ -21,7 +21,7 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   const day = page.getByRole('region', { name: 'Selected day' });
   await expect(day.getByRole('heading', { level: 2 })).toHaveText('Tuesday, December 15, 2026');
   await expect(day).toContainText('Case review 2');
-  await expect(day).toContainText('Remote (Zoom)');
+  await expect(day).toContainText('💻 Zoom');
   await expect(day.locator('.sc-clinic .sc-chip')).toHaveText(['YT', 'GL']);
 
   // Picking a workshop day shows its syllabus

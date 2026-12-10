@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rotator, SchedEntry } from '../../src/lib/rotators';
 import {
-  addDays, cellFor, chipFor, collectWeek, defaultWeek, doubleBooked, emailClipboardText, emailRotators, locAbbr,
+  addDays, cellFor, chipFor, calendarText, cellLines, collectWeek, defaultWeek, doubleBooked, emailHtml, emailMailto, emailRotators, legend, locAbbr,
   mondayOf, providerLoc, providersThisWeek, recipients, rotatorLabel, rotatorWeeks, weekDates, weekOptionLabel,
   weekRangeShort, weeklyEmail, NO_PROVIDERS_TO,
 } from '../../src/lib/weekly';
@@ -78,8 +78,8 @@ describe('calendar', () => {
   });
 
   it('abbreviates locations', () => {
-    expect(['Westlake Village', 'WW Extensivist', 'RRUMC Inpatient', 'Torrance', 'CSC Health', 'Santa Monica', ''].map(locAbbr))
-      .toEqual(['WLV', 'WW', 'Inpt', 'Torrance', 'CSC', 'SM', '']);
+    expect(['Westlake Village', 'WW Extensivist', 'RRUMC Inpatient', 'SMMC Inpatient', 'Torrance', 'CSC Health', 'Santa Monica', ''].map(locAbbr))
+      .toEqual(['WLV', 'WW', 'RRUMC', 'SMMC', 'Torrance', 'CSC', 'SM', '']);
     expect(providerLoc('Annie Law', '2026-12-07')).toBe('CSC Health'); // not in the template that day
     expect(providerLoc('__out__', '2026-12-07')).toBe('');
   });
@@ -116,8 +116,56 @@ describe('weekly email', () => {
     expect(e.to).toBe(NO_PROVIDERS_TO);
     expect(e.body).toContain('Rotators coming on the week of 12/7/26 – 12/11/26:\n• Ada Example, UCLA MS4\n• Ben Sample, MD, IM PGY2');
     expect(e.body.endsWith('Best regards,\n[Your Name]')).toBe(true);
-    const clip = emailClipboardText(e).split('\n');
-    expect(clip.slice(0, 5)).toEqual([`Subject: ${e.subject}`, `To: ${e.to}`, `Cc: ${e.cc}`, '', 'Hi everyone,']);
+    expect(e.body).not.toContain('screenshot');
     expect(weeklyEmail('2027-03-01', all, [], {}, 'Pat').body).toContain('• [No rotators found for this week]');
+  });
+});
+
+describe('calendar in the email', () => {
+  const B = new Set<string>();
+  it('merges a full day only when both halves are the same provider at the same site', () => {
+    const same = cellFor({ dayType: 'clinical', am: 'Katie Hu', pm: 'Katie Hu', amLoc: 'Santa Monica', pmLoc: 'Santa Monica' }, 'ms4', B);
+    expect(cellLines(same)).toEqual(['Full day: Katie Hu, MD (SM)']);
+    const moved = cellFor({ dayType: 'clinical', am: 'Katie Hu', pm: 'Katie Hu', amLoc: 'Santa Monica', pmLoc: 'SMMC Inpatient' }, 'ms4', B);
+    expect(cellLines(moved)).toEqual(['AM: Katie Hu, MD (SM)', 'PM: Katie Hu, MD (SMMC)']);
+    expect(cellLines(cellFor({ dayType: 'clinical', am: '', pm: '__locked__' }, 'ms4', B))).toEqual(['AM: TBD']);
+    expect(cellLines(cellFor({ dayType: 'online', am: '', pm: '' }, 'ms4', B))).toEqual(['Online curriculum']);
+    expect(cellLines(cellFor(null, 'ms4', B))).toEqual([]);
+  });
+
+  it('lists Cherng scholars only in weeks with a session', () => {
+    expect(emailRotators([cherng], '2026-12-14')).toEqual([]);
+    expect(emailRotators([cherng], '2026-12-14', { '4:2026-12-15': { am: 'Mary Fok' } }).map(r => r.id)).toEqual([4]);
+  });
+
+  it('writes the schedule into the email, as text and as a table', () => {
+    const history = [sched(ms4, [
+      { date: '2026-12-07', dayType: 'clinical', am: 'Katie Hu', pm: 'Katie Hu', amLoc: 'Santa Monica', pmLoc: 'Santa Monica' },
+      { date: '2026-12-08', dayType: 'clinical', am: 'Mary Fok', pm: '', amLoc: 'SMMC Inpatient' },
+    ])];
+    const e = weeklyEmail(MON, [ms4], history, {}, 'Pat');
+    const text = calendarText(MON, e.rows);
+    expect(text.slice(0, 4)).toEqual(['Mon 12/7', '  • Ada Example: Full day: Katie Hu, MD (SM)', 'Tue 12/8', '  • Ada Example: AM: Mary Fok, MD (SMMC); PM: TBD']);
+    expect(e.body).toContain('Schedule:\nMon 12/7');
+    expect(e.body.endsWith('Best regards,\nPat')).toBe(true);
+    expect(legend(e.rows)).toBe('SM = Santa Monica · SMMC = Santa Monica Medical Center (inpatient)');
+
+    const html = emailHtml(e, MON);
+    expect(html).toContain('<table');
+    expect(html).toContain('<b style="color:#475569;">Full day</b> Katie Hu, MD (SM)');
+    expect(html).toContain('Rotators coming on the week of 12/7/26 – 12/11/26:<br>• Ada Example, UCLA MS4');
+    expect(html).toContain('Best regards,<br>Pat');
+    expect(html).not.toMatch(/class=/); // inline styles only, so the look survives pasting
+
+    expect(emailMailto(e)).toBe(`mailto:KHu%40mednet.ucla.edu,MFok%40mednet.ucla.edu?subject=${encodeURIComponent(e.subject)}&cc=${encodeURIComponent(e.ccEmails.join(','))}`);
+  });
+
+  it('escapes names in the HTML and shows holidays', () => {
+    const odd: Rotator = { id: 7, name: 'A <b>&</b>', type: 'ms4', start: '2026-12-21', end: '2026-12-25' };
+    const e = weeklyEmail('2026-12-21', [odd], [], {}, '');
+    const html = emailHtml(e, '2026-12-21');
+    expect(html).toContain('A &lt;b&gt;&amp;&lt;/b&gt;');
+    expect(html).not.toContain('<b>&</b>');
+    expect(calendarText('2026-12-21', e.rows).join('\n')).toMatch(/Thu 12\/24: .+ \(holiday\)/);
   });
 });
