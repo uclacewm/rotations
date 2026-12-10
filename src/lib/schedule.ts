@@ -359,14 +359,17 @@ const fmtBlocked = (iso: string) => at(iso).toLocaleDateString('en-US', { month:
  * Dropdown choices for one half-day: Attendings, Fellows (Santa Monica only),
  * Acupuncturists, preferred (★) first; then providers who can't come that day.
  */
-export function providerGroups(ctx: OptionContext, date: ISODate, half: Half, current: string, assigned: Set<string>): ProvGroup[] {
+export function providerGroups(ctx: OptionContext, date: ISODate, half: Half, current: string, assigned: Set<string>, otherHalf = ''): ProvGroup[] {
   const day = dowOf(date);
   const maDate = MA_FELLOWSHIP_DATES.has(date);
   const avail = providersForHalfDay(ctx.index, ctx.overrides, day, half, () => false, SCHEDULE)
     .filter(p => p.name !== 'Xiuling Ma' || maDate); // Dr. Ma only on her teaching dates
   const leave = (n: string) => isOnLeave(ctx.leave, n, date, half);
   const closed = (loc: string) => !!siteBlock(loc, date, half);
-  const ok = avail.filter(p => !leave(p.name) && !dateConflict(p.name, date, half) && !closed(p.loc));
+  // Hard rule: never two acupuncturists on the same day for one rotator.
+  const otherIsLac = !!otherHalf && otherHalf.split(' / ').some(n => Object.values(ctx.index).some(l => l[n.trim()]?.tier === 'lac'));
+  const secondLac = (p: (typeof avail)[number]) => otherIsLac && p.tier === 'lac';
+  const ok = avail.filter(p => !leave(p.name) && !dateConflict(p.name, date, half) && !closed(p.loc) && !secondLac(p));
 
   const seen = new Set<string>();
   const option = (p: (typeof avail)[number]): ProvOption | null => {
@@ -403,6 +406,7 @@ export function providerGroups(ctx: OptionContext, date: ISODate, half: Half, cu
   for (const p of avail) { const b = siteBlock(p.loc, date, half); if (b) addOut(p.name, `🚫 ${p.name} · ${b.label}`, 'warn'); }
   for (const p of avail) if (leave(p.name)) addOut(p.name, `🏖️ ${p.name} · Out`, 'muted');
   for (const p of avail) { const c = dateConflict(p.name, date, half); if (c) addOut(p.name, `${c.icon || '⚠'} ${p.name} · ${c.label || c.note}`, 'warn'); }
+  for (const p of avail) if (secondLac(p)) addOut(p.name, `🚫 ${p.name} · acupuncturist already this day`, 'warn');
   if (unavailable.length) groups.push({ label: 'Not available', options: unavailable });
 
   // A saved provider who is no longer offered stays selectable so it isn't lost.

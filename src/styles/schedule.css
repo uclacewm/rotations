@@ -111,3 +111,16 @@
 .planner .cherng-table th:first-child { text-align: left; color: var(--fg-2); width: 60px; }
 .planner .cherng-table td + td, .planner .cherng-table th + th, .planner .cherng-table th + td { border-left: 1px solid var(--border); }
 .planner .cherng-table td.muted { color: var(--fg-3); }
+
+/* Rule checks under the grid (src/lib/scheduleRules.ts) */
+.planner .rule-checks { margin: 0 16px 12px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); font-size: 12.5px; }
+.planner .rule-checks.has-warn { border-color: var(--warn); background: var(--warn-light); }
+.planner .rule-checks.has-block { border-color: #BE123C; background: #FFF1F2; }
+.planner .rule-checks ul { margin: 6px 0 0; padding-left: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.planner .rule-checks .rc-ok { color: var(--ok); font-weight: 600; }
+.planner .rule-checks .rc-block { color: #BE123C; font-weight: 600; }
+.planner .rule-checks .rc-warn { color: var(--warn); }
+@media (prefers-color-scheme: dark) {
+  .planner .rule-checks.has-block { border-color: #FDA4AF; background: #3B0D18; }
+  .planner .rule-checks .rc-block { color: #FDA4AF; }
+}
