@@ -36,13 +36,18 @@ test('public scholars page: sessions, syllabus and clinic days as initials, no s
   await expect(day).toContainText('Battlefield acupuncture');
   await expect(page.getByRole('button', { name: 'December 8; clinical training YT' })).toBeVisible();
 
-  // List: workshops and case reviews only, upcoming by default; the next one (12/15) is on the blue card, not repeated
+  // List: upcoming by default; the next session (12/15) is on the blue card, not repeated.
+  // Academic Day talks (placeholders: 1st and 2nd Thursdays) are listed too, tagged Optional, not numbered.
   await page.getByRole('button', { name: '☰ List' }).click();
-  const items = page.locator('.sc-list > li');
+  const items = page.locator('.sc-list > li:not(:has(.k-academic))');
+  const talks = page.locator('.sc-list > li:has(.sc-event.k-academic)');
   await expect(items).toHaveCount(5); // 2/22, 3/30, 4/19, 6/15, 6/26
+  await expect(talks).toHaveCount(13); // Dec 10 – Jun 10
+  await expect(page.locator('.sc-list > li').first()).toContainText('Optional'); // Dec 10 comes first, by date
   await expect(items.first()).toContainText('Workshop 4');
   await page.getByRole('button', { name: 'All', exact: true }).click();
   await expect(items).toHaveCount(10);
+  await expect(talks).toHaveCount(24);
   await expect(page.locator('.sc-list')).not.toContainText('YT');
 });
 
@@ -116,15 +121,15 @@ test('first-time visitor: initials explained, calendar starts this month, detail
   await expect(months.first()).toHaveText('December 2026');
 
   // A tapped date's details sit right after its month
-  await page.getByRole('button', { name: 'January 14; clinical training YT' }).click();
+  await page.getByRole('button', { name: 'January 14; Academic Day (optional); clinical training YT' }).click(); // also an Academic Day placeholder (2nd Thursday)
   const day = page.getByRole('region', { name: 'Selected day' });
   await expect(day.getByRole('heading', { level: 2 })).toHaveText('Thursday, January 14, 2027');
   await expect(day).toBeInViewport();
   await expect(page.locator('.sc-months > section')).toContainText(['December 2026', 'January 2027', 'Thursday, January 14, 2027']);
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(day).toHaveCount(0);
-  await page.getByRole('button', { name: 'January 14; clinical training YT' }).click();
-  await page.getByRole('button', { name: 'January 14; clinical training YT' }).click(); // the same date again closes it
+  await page.getByRole('button', { name: 'January 14; Academic Day (optional); clinical training YT' }).click();
+  await page.getByRole('button', { name: 'January 14; Academic Day (optional); clinical training YT' }).click(); // the same date again closes it
   await expect(day).toHaveCount(0);
 
   // List: the next-session card sits under the tabs; status tags only where the tab doesn't already say it

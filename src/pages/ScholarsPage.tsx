@@ -139,28 +139,47 @@ function NextCard({ e, today }: { e: CalEvent; today: ISODate }) {
 // skip: the session already on the blue card, left out of Upcoming so it isn't listed twice
 function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Filter; today: ISODate; skip?: CalEvent }) {
   const events = cohortEvents(cohort);
-  const shown = events.filter(e => (filter === 'all' ? true : filter === 'past' ? e.date < today : e.date >= today && !(skip && e.kind === skip.kind && e.n === skip.n)));
+  const inView = (d: ISODate) => (filter === 'all' ? true : filter === 'past' ? d < today : d >= today);
+  const shown = events.filter(e => inView(e.date) && !(filter === 'upcoming' && skip && e.kind === skip.kind && e.n === skip.n));
+  // Academic Day & Case Conferences talks sit among the sessions by date, marked Optional (not numbered)
+  const talks = [...academicOn(cohort).values()].filter(s => inView(s.date));
+  const items = [
+    ...shown.map(e => ({ date: e.date, key: e.kind + e.n, el: <EventCard e={e} today={today} withDate status={filter === 'all'} /> })),
+    ...talks.map(s => ({ date: s.date, key: 'ad' + s.id, el: <TalkCard s={s} today={today} status={filter === 'all'} /> })),
+  ].sort((a, b) => a.date.localeCompare(b.date));
   return (
     <>
-      {shown.length === 0
+      {talks.length > 0 && (
+        <p className="sc-ad-line"><span className="sc-kind k-academic">Optional</span> {ACADEMIC_DAY.title}: Zoom talks, usually the 1st and 2nd Thursdays at lunch. Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year.</p>
+      )}
+      {items.length === 0
         ? <div className="sc-card sc-empty">{filter === 'upcoming' ? (skip ? 'No other sessions this year.' : 'No more sessions this year.') : 'No sessions yet.'}</div>
-        : <ol className="sc-list">{shown.map(e => <li key={e.kind + e.n}><EventCard e={e} today={today} withDate status={filter === 'all'} /></li>)}</ol>}
-      {filter !== 'past' && <AcademicNote next={[...academicOn(cohort).values()].sort((a, b) => a.date.localeCompare(b.date)).find(s => s.date >= today)} />}
+        : <ol className="sc-list">{items.map(i => <li key={i.key}>{i.el}</li>)}</ol>}
     </>
   );
 }
 
-// Academic Day & Case Conferences: optional, twice a month, so one note rather than a list entry per date
-function AcademicNote({ next }: { next?: CohortSession }) {
+// One Academic Day & Case Conferences talk in List view: lighter than the required sessions, tagged Optional
+function TalkCard({ s, today, status }: { s: CohortSession; today: ISODate; status: boolean }) {
+  const past = s.date < today;
   return (
-    <section className="sc-card sc-ad-note" aria-label={ACADEMIC_DAY.title}>
-      <span className="sc-kind k-academic">Optional</span>
-      <div>
-        <h3>{ACADEMIC_DAY.title}</h3>
-        <p>Talks on Zoom, usually the 1st and 3rd Thursdays at lunch. Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year. All dates are in the Calendar view.</p>
-        {next && <p className="sc-ad-next">Next: <b>{shortDate(next.date)}</b>, {next.time}{next.title && <> · {next.title}</>}{next.speaker && <> · {next.speaker}</>}</p>}
+    <article className={`sc-event k-academic${past ? ' past' : ''}`} aria-label={`${ACADEMIC_DAY.title} (optional), ${longDate(s.date)}`}>
+      <div className="sc-event-date" aria-hidden>
+        <span className="m">{at(s.date).toLocaleDateString('en-US', { month: 'short' })}</span>
+        <span className="d">{at(s.date).getDate()}</span>
+        <span className="w">{at(s.date).toLocaleDateString('en-US', { weekday: 'short' })}</span>
       </div>
-    </section>
+      <div className="sc-event-body">
+        <div className="sc-event-meta">
+          <span className="sc-kind k-academic">Optional</span>
+          <span>{shortDate(s.date)} · {s.time}</span>
+          <span className="sc-format f-zoom">💻 Zoom</span>
+          {status && <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>}
+        </div>
+        <h3>{s.title || ACADEMIC_DAY.title}</h3>
+        <p className="sc-talk-sub">{[s.speaker, s.title ? ACADEMIC_DAY.title : ''].filter(Boolean).join(' · ')}</p>
+      </div>
+    </article>
   );
 }
 

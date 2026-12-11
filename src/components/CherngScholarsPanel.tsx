@@ -239,20 +239,33 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
   );
 }
 
-// Academic Day & Case Conferences: Zoom talks, usually the 1st and 3rd Thursdays but not always.
-// Until a schedule is saved, the 1st and 3rd Thursdays stand in as placeholders. Edit the rows,
-// add or remove dates, then Save; attendance is ticked in Hours & Attendance.
-interface AdRow { id: string; date: string; time: string; title: string; speaker: string; cancelled: boolean }
-const toRows = (c: Cohort): AdRow[] => academicSessions(c).map(s => ({ id: s.id!, date: s.date, time: s.time, title: s.title, speaker: s.speaker ?? '', cancelled: !!s.cancelled }));
+// Academic Day & Case Conferences: Zoom talks, usually the 1st and 2nd Thursdays but not always.
+// Until a schedule is saved, the 1st and 2nd Thursdays stand in as placeholders. Edit the rows,
+// add or remove dates, then Save; attendance is ticked in Hours & Attendance. A talk that won't
+// happen is removed (no Cancelled box: optional talks just drop off the calendar).
+interface AdRow { id: string; date: string; time: string; title: string; speaker: string }
+const toRows = (c: Cohort): AdRow[] => academicSessions(c).filter(s => !s.cancelled)
+  .map(s => ({ id: s.id!, date: s.date, time: s.time, title: s.title, speaker: s.speaker ?? '' }));
 
 function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: string; busy: boolean; onSave: (c: Cohort) => Promise<boolean> }) {
   const [rows, setRows] = useState<AdRow[]>(() => toRows(cohort));
   const [problems, setProblems] = useState<string[]>([]);
   useEffect(() => { setRows(toRows(cohort)); setProblems([]); }, [cohort]);
+  // Attendance already ticked, to warn before a past talk with attendance is removed
+  const [attended, setAttended] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    api.loadCherngMissed().then(m => setAttended(new Set(Object.values(m).flatMap(o => Object.keys(o)))))
+      .catch(() => { /* no warning without it */ });
+  }, []);
+  const remove = (r: AdRow) => {
+    if (r.date && r.date < today && attended.has(`ad:${r.id}`)
+      && !confirm(`Remove the ${r.date} talk? Scholars are marked as attending it, and those ticks will stop counting.`)) return;
+    setRows(rs => rs.filter(x => x.id !== r.id));
+  };
   const placeholder = !cohort.academic;
   const dirty = JSON.stringify(rows) !== JSON.stringify(toRows(cohort));
   const put = (id: string, patch: Partial<AdRow>) => setRows(rs => rs.map(r => (r.id === id ? { ...r, ...patch } : r)));
-  const add = () => setRows(rs => [...rs, { id: newSessionId(), date: '', time: ACADEMIC_DAY.time, title: '', speaker: '', cancelled: false }]);
+  const add = () => setRows(rs => [...rs, { id: newSessionId(), date: '', time: ACADEMIC_DAY.time, title: '', speaker: '' }]);
 
   async function submit() {
     const p: string[] = [];
@@ -262,7 +275,7 @@ function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: 
     setProblems(p);
     if (p.length) return;
     const academic: CohortSession[] = [...rows].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({
-      id: r.id, date: r.date, time: r.time.trim(), format: 'zoom', title: r.title.trim(), ...(r.speaker.trim() ? { speaker: r.speaker.trim() } : {}), ...(r.cancelled ? { cancelled: true } : {}),
+      id: r.id, date: r.date, time: r.time.trim(), format: 'zoom', title: r.title.trim(), ...(r.speaker.trim() ? { speaker: r.speaker.trim() } : {}),
     }));
     await onSave({ ...cohort, academic });
   }
@@ -274,20 +287,19 @@ function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: 
         <div className="card-sub">Zoom talks · optional each time, at least {ACADEMIC_DAY.minimum} during the year · attendance is ticked in Hours &amp; Attendance</div></div>
       </div>
       <div className="card-body">
-        {placeholder && <div className="alert alert-info">Placeholder dates: the 1st and 3rd Thursdays. Change them to the real schedule, add or remove dates, then Save. Talk title and speaker can be filled in later.</div>}
+        {placeholder && <div className="alert alert-info">Placeholder dates: the 1st and 2nd Thursdays. Change them to the real schedule, add dates, or remove any with × (a talk that won't happen), then Save. Talk title and speaker can be filled in later.</div>}
         {problems.length > 0 && <div className="alert alert-warn" role="alert">{problems.join(' ')}</div>}
         <div className="hrs-wrap">
           <table className="hrs-table ad-table" aria-label={`Academic Day talks ${cohort.label}`}>
-            <thead><tr><th>Date</th><th>Time</th><th>Talk title</th><th>Speaker</th><th>Cancelled</th><th aria-label="Remove" /></tr></thead>
+            <thead><tr><th>Date</th><th>Time</th><th>Talk title</th><th>Speaker</th><th aria-label="Remove" /></tr></thead>
             <tbody>
               {rows.map((r, i) => (
-                <tr key={r.id} className={(r.cancelled ? 'cancelled' : '') + (r.date && r.date < today ? ' past' : '')}>
+                <tr key={r.id} className={r.date && r.date < today ? 'past' : ''}>
                   <td data-label="Date"><input type="date" aria-label={`Date, row ${i + 1}`} value={r.date} min={cohort.start} max={cohort.end} onChange={e => put(r.id, { date: e.target.value })} /></td>
                   <td data-label="Time"><input aria-label={`Time, row ${i + 1}`} value={r.time} onChange={e => put(r.id, { time: e.target.value })} /></td>
                   <td data-label="Talk title"><input aria-label={`Talk title, row ${i + 1}`} value={r.title} placeholder="Talk title" onChange={e => put(r.id, { title: e.target.value })} /></td>
                   <td data-label="Speaker"><input aria-label={`Speaker, row ${i + 1}`} value={r.speaker} placeholder="Speaker" onChange={e => put(r.id, { speaker: e.target.value })} /></td>
-                  <td data-label="Cancelled"><input type="checkbox" aria-label={`Cancelled, row ${i + 1}`} checked={r.cancelled} onChange={e => put(r.id, { cancelled: e.target.checked })} /></td>
-                  <td><button className="btn btn-ghost btn-sm" aria-label={`Remove row ${i + 1}`} onClick={() => setRows(rs => rs.filter(x => x.id !== r.id))}>×</button></td>
+                  <td><button className="btn btn-ghost btn-sm" aria-label={`Remove row ${i + 1}`} onClick={() => remove(r)}>×</button></td>
                 </tr>
               ))}
             </tbody>
