@@ -6,7 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 import '../styles/scholars.css';
 import logo from '../assets/cewm-logo.png';
 import * as api from '../lib/api';
-import { ACADEMIC_DAY, BRUIN_LEARN_URL, INSTRUCTOR, type Cohort, type CohortSession } from '../data/scholars';
+import { ACADEMIC_DAY, BRUIN_LEARN_URL, INSTRUCTOR, TALK_LABEL, type Cohort, type CohortSession } from '../data/scholars';
 import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { todayISO, type ISODate } from '../lib/rotators';
 import {
@@ -150,7 +150,7 @@ function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Fil
   return (
     <>
       {talks.length > 0 && (
-        <p className="sc-ad-line"><span className="sc-kind k-academic">Optional</span> {ACADEMIC_DAY.title}: Zoom talks, usually the 1st and 2nd Thursdays at lunch. Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year.</p>
+        <p className="sc-ad-line"><span className="sc-opt">Optional</span> {ACADEMIC_DAY.title}: Zoom talks, usually the 1st and 2nd Thursdays at lunch. Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year.</p>
       )}
       {items.length === 0
         ? <div className="sc-card sc-empty">{filter === 'upcoming' ? (skip ? 'No other sessions this year.' : 'No more sessions this year.') : 'No sessions yet.'}</div>
@@ -159,11 +159,17 @@ function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Fil
   );
 }
 
+// "Academic Day" or "Case Conference", then "Optional", like the Workshop 3 / Case review 2 tags
+function TalkTags({ s }: { s: CohortSession }) {
+  const t = s.talk ?? 'academic';
+  return <><span className={`sc-kind k-talk-${t}`}>{TALK_LABEL[t]}</span><span className="sc-opt">Optional</span></>;
+}
+
 // One Academic Day & Case Conferences talk in List view: lighter than the required sessions, tagged Optional
 function TalkCard({ s, today, status }: { s: CohortSession; today: ISODate; status: boolean }) {
   const past = s.date < today;
   return (
-    <article className={`sc-event k-academic${past ? ' past' : ''}`} aria-label={`${ACADEMIC_DAY.title} (optional), ${longDate(s.date)}`}>
+    <article className={`sc-event k-academic t-${s.talk ?? 'academic'}${past ? ' past' : ''}`} aria-label={`${TALK_LABEL[s.talk ?? 'academic']} (optional), ${longDate(s.date)}`}>
       <div className="sc-event-date" aria-hidden>
         <span className="m">{at(s.date).toLocaleDateString('en-US', { month: 'short' })}</span>
         <span className="d">{at(s.date).getDate()}</span>
@@ -171,13 +177,13 @@ function TalkCard({ s, today, status }: { s: CohortSession; today: ISODate; stat
       </div>
       <div className="sc-event-body">
         <div className="sc-event-meta">
-          <span className="sc-kind k-academic">Optional</span>
+          <TalkTags s={s} />
           <span>{shortDate(s.date)} · {s.time}</span>
           <span className="sc-format f-zoom">💻 Zoom</span>
           {status && <span className={'sc-status' + (past ? ' done' : '')}>{past ? 'Completed' : 'Upcoming'}</span>}
         </div>
-        <h3>{s.title || ACADEMIC_DAY.title}</h3>
-        <p className="sc-talk-sub">{[s.speaker, s.title ? ACADEMIC_DAY.title : ''].filter(Boolean).join(' · ')}</p>
+        <h3>{s.title || 'Topic to be announced'}</h3>
+        {s.speaker && <p className="sc-talk-sub">{s.speaker}</p>}
       </div>
     </article>
   );
@@ -186,8 +192,8 @@ function TalkCard({ s, today, status }: { s: CohortSession; today: ISODate; stat
 function AcademicBlock({ s }: { s: CohortSession }) {
   return (
     <div className="sc-ad-day">
-      <span className="sc-kind k-academic">Optional</span>
-      <span><b>{ACADEMIC_DAY.title}</b>{s.title && <> · {s.title}</>}{s.speaker && <> · {s.speaker}</>} · {s.time} · 💻 Zoom</span>
+      <TalkTags s={s} />
+      <span><b>{s.title || 'Topic to be announced'}</b>{s.speaker && <> · {s.speaker}</>} · {s.time} · 💻 Zoom</span>
       <span className="sc-muted">Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year.</span>
     </div>
   );

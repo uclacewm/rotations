@@ -86,6 +86,7 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await expect(save).toBeDisabled();
   await page.getByRole('button', { name: 'Remove row 12' }).click();  // Dec 10: no talk (future, no attendance: no question asked)
   await page.getByLabel('Date, row 13').fill('2027-01-21');            // Jan 14 (now row 13) moves a week
+  await page.getByLabel('Type, row 13').selectOption('Case Conference');
   await page.getByLabel('Talk title, row 12').fill('Integrative care for low back pain');
   await page.getByLabel('Speaker, row 12').fill('Dr. Sample Speaker');
   await page.getByRole('button', { name: '+ Add date' }).click();
@@ -96,12 +97,12 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await save.click();
   await expect(page.getByText('Placeholder dates: the 1st and 2nd Thursdays.')).toBeHidden();
   await expect(save).toBeDisabled();
-  type Talk = { id: string; date: string; title: string; speaker?: string };
+  type Talk = { id: string; date: string; title: string; speaker?: string; talk?: string };
   const saved = () => (state.rotDocs.public?.cherng_sessions as { cohorts: { label: string; academic?: Talk[] }[] } | undefined)?.cohorts.find(c => c.label === '2026–2027')?.academic;
   await expect.poll(() => saved()?.length).toBe(24);
   expect(saved()!.find(t => t.id === '2026-a12' || t.date === '2026-12-10')).toBeUndefined();
-  expect(saved()!.find(t => t.id === '2026-a14')).toEqual(expect.objectContaining({ date: '2027-01-21' }));
-  expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-07', title: 'Integrative care for low back pain', speaker: 'Dr. Sample Speaker' }));
+  expect(saved()!.find(t => t.id === '2026-a14')).toEqual(expect.objectContaining({ date: '2027-01-21', talk: 'case' }));
+  expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-07', title: 'Integrative care for low back pain', speaker: 'Dr. Sample Speaker', talk: 'academic' }));
   expect(saved()!.find(t => t.id === '2026-a1')).not.toHaveProperty('speaker');
 
   // Hours & Attendance: 0 attended until ticked
@@ -129,19 +130,20 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await page.getByRole('button', { name: '▦ Calendar' }).click();
   await expect(page.getByLabel('Legend')).toContainText('Academic Day (optional)');
   await page.getByRole('button', { name: /^December 3;.*Academic Day \(optional\)/ }).click();
-  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Academic Day & Case Conferences · 12:10–1:00 PM · 💻 Zoom');
+  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Academic DayOptionalTopic to be announced · 12:10–1:00 PM · 💻 Zoom');
   await expect(page.getByRole('button', { name: /^December 10\b/ })).not.toHaveAccessibleName(/Academic Day/);
   await expect(page.getByRole('button', { name: /^January 21;.*Academic Day/ })).toBeVisible();
   await page.getByRole('button', { name: /^January 7;.*Academic Day/ }).click();
   await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Integrative care for low back pain · Dr. Sample Speaker · 12:10–1:00 PM');
   await page.getByRole('button', { name: '☰ List' }).click();
   await expect(page.getByText('Academic Day & Case Conferences: Zoom talks, usually the 1st and 2nd Thursdays')).toBeVisible();
-  const talk = page.getByRole('article', { name: /^Academic Day & Case Conferences \(optional\), Thursday, January 7/ });
-  await expect(talk).toContainText('Optional');
+  const talk = page.getByRole('article', { name: /^Academic Day \(optional\), Thursday, January 7/ });
+  await expect(talk.locator('.sc-event-meta')).toContainText('Academic DayOptional');
   await expect(talk).toContainText('Integrative care for low back pain');
-  await expect(talk).toContainText('Dr. Sample Speaker · Academic Day & Case Conferences');
-  await expect(talk).not.toContainText(/Talk \d|Academic Day \d/);
-  await expect(page.getByRole('article', { name: /Case Conferences \(optional\), Thursday, December 10/ })).toHaveCount(0);
+  await expect(talk.locator('.sc-talk-sub')).toHaveText('Dr. Sample Speaker');
+  await expect(talk).not.toContainText(/Talk \d|Academic Day \d|Case Conferences/);
+  await expect(page.getByRole('article', { name: /^Case Conference \(optional\), Thursday, January 21/ })).toContainText('Topic to be announced');
+  await expect(page.getByRole('article', { name: /\(optional\), Thursday, December 10/ })).toHaveCount(0);
   // In date order among the required sessions
   const order = await page.locator('.sc-list > li article').evaluateAll(a => a.map(x => x.getAttribute('aria-label') ?? ''));
   expect(order.findIndex(l => l.includes('January 7'))).toBeLessThan(order.findIndex(l => l.includes('January 21')));

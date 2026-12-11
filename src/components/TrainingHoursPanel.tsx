@@ -186,14 +186,14 @@ function Attendance({ r, missed, today, saving, onToggle }: {
       </p>
       {!r.academic.held.length ? <div className="empty">None held yet.</div> : (
         <ul className="hrs-items" aria-label={`${ACADEMIC_DAY.title} attendance`}>
-          {r.academic.held.map(({ key, date, title, speaker }) => {
+          {r.academic.held.map(({ key, date, title, speaker, label }) => {
             const went = !!missed[key];
             return (
               <li key={key}>
                 <label>
                   <input type="checkbox" checked={went} disabled={saving === r.id + key} onChange={e => onToggle(key, e.target.checked)} />
                   <span className="hrs-date">{hoursDate(date)}</span>
-                  <span className="hrs-kind k-academic">{title || 'Academic Day'}</span>
+                  <span className="hrs-kind k-academic">{title ? `${label}: ${title}` : label}</span>
                   {speaker && <span className="hrs-speaker">{speaker}</span>}
                   {went && <span className="hrs-tag ok">Attended</span>}
                 </label>

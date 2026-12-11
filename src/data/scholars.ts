@@ -21,7 +21,13 @@ export interface CohortSession {
   note?: string;
   /** Speaker (Academic Day & Case Conferences talks) */
   speaker?: string;
+  /** Academic Day & Case Conferences: which of the two this talk is (missing: Academic Day) */
+  talk?: TalkType;
 }
+
+export type TalkType = 'academic' | 'case';
+/** Labels for the two kinds of optional talk, shown like "Workshop 3" / "Case review 2" */
+export const TALK_LABEL: Record<TalkType, string> = { academic: 'Academic Day', case: 'Case Conference' };
 
 export interface Cohort {
   /** "2026–2027" */
