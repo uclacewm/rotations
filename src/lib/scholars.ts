@@ -2,7 +2,7 @@
 // (rot_docs public/scholar_calendar) with, per scholar, only calendar initials, a colour
 // slot and approved clinic dates: no names, preceptors, locations or AM/PM. Scholars set to
 // "Hide from public calendar" are left out. Pure functions only.
-import type { Cohort, CohortSession } from '../data/scholars';
+import { ACADEMIC_DAY, type Cohort, type CohortSession } from '../data/scholars';
 import { scholarInitials } from './cherngSchedule';
 import type { CherngMap, ISODate, Preassigned, Rotator } from './rotators';
 
@@ -103,6 +103,30 @@ export function cohortEvents(c: Cohort): CalEvent[] {
     ...c.caseReviews.map((s, i) => ({ ...s, kind: 'case' as const, n: i + 1 })),
   ].sort((a, b) => a.date.localeCompare(b.date));
 }
+
+/** Placeholder Academic Day dates: the 1st and 3rd Thursdays of the program year (ids by year and order). */
+export function academicPlaceholders(c: Cohort): CohortSession[] {
+  const out: CohortSession[] = [];
+  for (let y = +c.start.slice(0, 4), m = +c.start.slice(5, 7); `${y}-${String(m).padStart(2, '0')}` <= c.end.slice(0, 7); m === 12 ? (y++, m = 1) : m++) {
+    const firstThu = 1 + ((4 - new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 7) % 7);
+    for (const d of [firstThu, firstThu + 14]) {
+      const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (date >= c.start && date <= c.end) out.push({ id: `${c.label.slice(0, 4)}-a${out.length + 1}`, date, time: ACADEMIC_DAY.time, format: 'zoom', title: '' });
+    }
+  }
+  return out;
+}
+
+/** The year's Academic Day talks: the saved schedule, or placeholders until there is one. */
+export const academicSessions = (c: Cohort): CohortSession[] => c.academic ?? academicPlaceholders(c);
+
+/** Academic Day talks that take place (not cancelled), by date. */
+export function academicOn(c: Cohort): Map<ISODate, CohortSession> {
+  return new Map(academicSessions(c).filter(s => !s.cancelled).map(s => [s.date, s]));
+}
+
+/** Dates an Academic Day talk takes place. */
+export const academicDates = (c: Cohort): ISODate[] => [...academicOn(c).keys()].sort();
 
 /** Months the calendar shows: the cohort's July–June, stretched to cover any later clinic day (extensions). */
 export function cohortMonths(c: Cohort, scholars: PublicScholar[]): string[] {

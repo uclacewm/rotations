@@ -1,11 +1,13 @@
 // Cherng Scholar training hours: clinic half-days, acupuncture workshops and case reviews,
 // counted over each scholar's program year (July 1 of the year they start to June 30, or
 // their own last day when one is set). A session counts as completed once its date has
-// passed, unless the coordinator marked it missed. Pure functions only; the panel is
-// src/components/TrainingHoursPanel.tsx and missed sessions live in rot_docs kv/cherng_missed.
-import { COHORTS, type Cohort } from '../data/scholars';
+// passed, unless the coordinator marked it missed. Academic Day & Case Conferences is counted
+// separately, as sessions attended (optional each time, at least 6 a year), and only when ticked.
+// Pure functions only; the panel is src/components/TrainingHoursPanel.tsx, and the marks
+// (missed sessions, attended Academic Days) live in rot_docs kv/cherng_missed.
+import { ACADEMIC_DAY, COHORTS, type Cohort } from '../data/scholars';
 import type { CherngMap, ISODate, Rotator } from './rotators';
-import { cohortLabel } from './scholars';
+import { academicSessions, cohortLabel } from './scholars';
 import { normalizeCohorts } from './cherngSessions';
 
 /** Hours in one half-day clinic (8–12 or 1–5). */
@@ -13,7 +15,8 @@ export const CLINIC_HALF_HOURS = 4;
 /** Clinical rotation requirement from the syllabus: 72 hours (18 half-day sessions). */
 export const CLINIC_REQUIRED_HOURS = 72;
 
-/** Missed sessions: rotator id → item key → true. */
+/** Marks per scholar: rotator id → key → true. For session keys ("ws:…", "cr:…", "2026-12-08:am") the
+ *  mark means missed; for Academic Day keys ("ad:<talk id>") it means attended. */
 export type MissedMap = Record<string, Record<string, true>>;
 
 export type HourKind = 'clinic' | 'workshop' | 'case';
@@ -40,7 +43,12 @@ export interface HoursRow {
   /** Past sessions marked missed */
   missed: number;
   items: HourItem[];
+  /** Academic Day & Case Conferences: conferences held so far in the scholar's year, how many they attended, how many are left */
+  academic: { held: AcademicItem[]; attended: number; ahead: number };
 }
+
+/** An Academic Day talk in a scholar's attendance list; key "ad:<talk id>" (survives a date change). */
+export interface AcademicItem { key: string; date: ISODate; title: string; speaker?: string }
 
 const NOT_PRECEPTOR = new Set(['', '__out__', '__locked__', '__conflict__', '__blocked__', 'Online Curriculum']);
 
@@ -107,7 +115,14 @@ export function hoursRows(rotators: Rotator[], cherngMap: CherngMap, missed: Mis
       const year = programYear(r)!;
       const items = scholarItems(r, cherngMap, cohorts);
       const off = missed[String(r.id)] ?? {};
-      const row: HoursRow = { id: String(r.id), name: r.name, from: year.from, to: year.to, clinic: zero(), workshop: zero(), case: zero(), total: zero(), missed: 0, items };
+      const cohort = normalizeCohorts(cohorts).find(c => c.label === label);
+      const ad: AcademicItem[] = cohort
+        ? academicSessions(cohort).filter(s => !s.cancelled && s.date >= year.from && s.date <= year.to && s.date >= r.start!)
+          .map(s => ({ key: `ad:${s.id}`, date: s.date, title: s.title, ...(s.speaker ? { speaker: s.speaker } : {}) })).sort((a, b) => a.date.localeCompare(b.date))
+        : [];
+      const held = ad.filter(a => a.date < today);
+      const academic = { held, attended: held.filter(a => off[a.key]).length, ahead: ad.length - held.length };
+      const row: HoursRow = { id: String(r.id), name: r.name, from: year.from, to: year.to, clinic: zero(), workshop: zero(), case: zero(), total: zero(), missed: 0, items, academic };
       for (const it of items) {
         const past = it.date < today;
         if (past && off[it.key]) { row.missed++; continue; }
@@ -135,13 +150,14 @@ const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt
 export function hoursReport(rows: HoursRow[], label: string, today: ISODate): { text: string; html: string } {
   const asOf = new Date(today + 'T00:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const title = `Cherng Scholar training hours, ${label} (completed as of ${asOf}, of scheduled for the year)`;
-  const head = ['Scholar', 'Clinic', 'Workshops', 'Case reviews', 'Total'];
-  const cells = (r: HoursRow) => [r.name, tallyText(r.clinic), tallyText(r.workshop), tallyText(r.case), tallyText(r.total)];
-  const text = [title, '', ...rows.map(r => `${r.name}: ${tallyText(r.total)} (clinic ${tallyText(r.clinic)}, ${CLINIC_REQUIRED_HOURS} h required; workshops ${tallyText(r.workshop)}; case reviews ${tallyText(r.case)})`)].join('\n');
+  const head = ['Scholar', 'Clinic', 'Workshops', 'Case reviews', 'Total', 'Academic Day'];
+  const adText = (r: HoursRow) => `${r.academic.attended} attended`;
+  const cells = (r: HoursRow) => [r.name, tallyText(r.clinic), tallyText(r.workshop), tallyText(r.case), tallyText(r.total), adText(r)];
+  const text = [title, '', ...rows.map(r => `${r.name}: ${tallyText(r.total)} (clinic ${tallyText(r.clinic)}, ${CLINIC_REQUIRED_HOURS} h required; workshops ${tallyText(r.workshop)}; case reviews ${tallyText(r.case)}); Academic Day ${adText(r)}, at least ${ACADEMIC_DAY.minimum} expected`)].join('\n');
   const td = 'border:1px solid #cfd6de;padding:6px 10px;text-align:left;';
   const html = `<p style="margin:0 0 8px;font-family:Arial,sans-serif;font-size:14px;"><b>${esc(title)}</b></p>`
     + `<table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:14px;"><thead><tr>${head.map(h => `<th style="${td}background:#eef3f8;">${h}</th>`).join('')}</tr></thead>`
     + `<tbody>${rows.map(r => `<tr>${cells(r).map((c, i) => `<td style="${td}${i === 4 ? 'font-weight:bold;' : ''}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`
-    + `<p style="margin:8px 0 0;font-family:Arial,sans-serif;font-size:12px;color:#555;">Clinic half-day = ${CLINIC_HALF_HOURS} h; clinical rotation requires ${CLINIC_REQUIRED_HOURS} h. Missed and cancelled sessions are not counted.</p>`;
+    + `<p style="margin:8px 0 0;font-family:Arial,sans-serif;font-size:12px;color:#555;">Clinic half-day = ${CLINIC_HALF_HOURS} h; clinical rotation requires ${CLINIC_REQUIRED_HOURS} h. Missed and cancelled sessions are not counted. Academic Day & Case Conferences is optional each time, with at least ${ACADEMIC_DAY.minimum} expected during the year.</p>`;
   return { text, html };
 }
