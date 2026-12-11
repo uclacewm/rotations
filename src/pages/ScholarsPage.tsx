@@ -2,7 +2,7 @@
 // review discussions, plus each scholar's clinic days as coloured initials (no names,
 // preceptors or times; details reach scholars by calendar invitation). No sign-in.
 import { Fragment, useEffect, useMemo, useRef, useState, type Ref } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import '../styles/scholars.css';
 import logo from '../assets/cewm-logo.png';
 import * as api from '../lib/api';
@@ -112,6 +112,8 @@ export default function ScholarsPage() {
           ? <ListView cohort={cohort} filter={filter} today={today} skip={next} />
           : <CalendarView cohort={cohort} scholars={scholars} mine={selected} onMine={pickMine} today={today} calError={calError} />}
       </main>
+      {/* Back to the planner, as on the preceptor page; not in the Bruin Learn embed */}
+      {!embed && <Link to="/planner" className="coord-link">🔐 Coordinator</Link>}
     </div>
   );
 }

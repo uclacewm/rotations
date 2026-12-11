@@ -164,6 +164,7 @@ test('embedded in Bruin Learn (?embed=1): no logo or Bruin Learn button; title, 
   await expect(page.getByRole('link', { name: 'Learn more about Dr. Ma' })).toBeVisible();
   await expect(page.getByRole('img', { name: /Center for East-West Medicine/ })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Online course on Bruin Learn ↗' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: '🔐 Coordinator' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'cewm@mednet.ucla.edu' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Next session' })).toBeVisible();
 
@@ -172,4 +173,12 @@ test('embedded in Bruin Learn (?embed=1): no logo or Bruin Learn button; title, 
   await expect(page).toHaveURL(/embed=1/);
   await expect(page).toHaveURL(/s=YT/);
   await expect(page.getByRole('img', { name: /Center for East-West Medicine/ })).toHaveCount(0);
+});
+
+test('Coordinator link (bottom right) goes back to the planner sign-in', async ({ page }) => {
+  await mockSupabase(page, defaultState());
+  await page.clock.setFixedTime(new Date('2026-12-09T10:00:00'));
+  await page.goto('./#/cherngscholars');
+  await page.getByRole('link', { name: '🔐 Coordinator' }).click();
+  await expect(page).toHaveURL(/#\/planner$/);
 });

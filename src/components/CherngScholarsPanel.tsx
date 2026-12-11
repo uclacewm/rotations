@@ -5,7 +5,7 @@
 //  • Hours & Attendance: TrainingHoursPanel.
 // Scholar records stay in Rotators and clinic days in Draft Schedule → Cherng Scholar (shared
 // with every other rotator); this panel links there.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '../styles/emails.css';
 import '../styles/hours.css';
 import * as api from '../lib/api';
@@ -265,7 +265,20 @@ function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: 
   const placeholder = !cohort.academic;
   const dirty = JSON.stringify(rows) !== JSON.stringify(toRows(cohort));
   const put = (id: string, patch: Partial<AdRow>) => setRows(rs => rs.map(r => (r.id === id ? { ...r, ...patch } : r)));
-  const add = () => setRows(rs => [...rs, { id: newSessionId(), date: '', time: ACADEMIC_DAY.time, talk: 'academic', title: '', speaker: '' }]);
+  // Add date sits at the top; the new row goes at the bottom, so bring it into view and focus its date
+  const focusId = useRef<string | null>(null);
+  const add = () => {
+    const id = newSessionId();
+    focusId.current = id;
+    setRows(rs => [...rs, { id, date: '', time: ACADEMIC_DAY.time, talk: 'academic', title: '', speaker: '' }]);
+  };
+  useEffect(() => {
+    if (!focusId.current) return;
+    const el = document.getElementById(`ad-date-${focusId.current}`);
+    focusId.current = null;
+    el?.scrollIntoView?.({ block: 'center' });
+    el?.focus();
+  }, [rows]);
 
   async function submit() {
     const p: string[] = [];
@@ -285,6 +298,9 @@ function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: 
       <div className="card-head"><span aria-hidden>🎤</span><div>
         <div className="card-title" id="ad-h">{ACADEMIC_DAY.title}</div>
         <div className="card-sub">Zoom talks · optional each time, at least {ACADEMIC_DAY.minimum} during the year · attendance is ticked in Hours &amp; Attendance</div></div>
+        <div className="card-head-actions">
+          <button className="btn btn-ghost btn-sm" onClick={add} disabled={busy}>+ Add date</button>
+        </div>
       </div>
       <div className="card-body">
         {placeholder && <div className="alert alert-info">Placeholder dates: the 1st and 2nd Thursdays. Change them to the real schedule, add dates, or remove any with × (a talk that won't happen), then Save. Pick Academic Day or Case Conference for each; talk title and speaker can be filled in later.</div>}
@@ -295,7 +311,7 @@ function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: 
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.id} className={r.date && r.date < today ? 'past' : ''}>
-                  <td data-label="Date"><input type="date" aria-label={`Date, row ${i + 1}`} value={r.date} min={cohort.start} max={cohort.end} onChange={e => put(r.id, { date: e.target.value })} /></td>
+                  <td data-label="Date"><input type="date" id={`ad-date-${r.id}`} aria-label={`Date, row ${i + 1}`} value={r.date} min={cohort.start} max={cohort.end} onChange={e => put(r.id, { date: e.target.value })} /></td>
                   <td data-label="Time"><input aria-label={`Time, row ${i + 1}`} value={r.time} onChange={e => put(r.id, { time: e.target.value })} /></td>
                   <td data-label="Type">
                     <select aria-label={`Type, row ${i + 1}`} value={r.talk} onChange={e => put(r.id, { talk: e.target.value as TalkType })}>
@@ -311,10 +327,9 @@ function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: 
           </table>
         </div>
         <div className="ad-actions">
-          <button className="btn btn-ghost btn-sm" onClick={add} disabled={busy}>+ Add date</button>
           <span className="ad-spacer" />
           {dirty && <button className="btn btn-ghost btn-sm" onClick={() => { setRows(toRows(cohort)); setProblems([]); }} disabled={busy}>Discard changes</button>}
-          <button className="btn btn-primary btn-sm" onClick={() => void submit()} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save Academic Day dates'}</button>
+          <button className="btn btn-primary btn-sm" onClick={() => void submit()} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button>
         </div>
       </div>
     </section>

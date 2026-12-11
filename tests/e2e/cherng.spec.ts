@@ -82,7 +82,8 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await expect(page.getByText('Placeholder dates: the 1st and 2nd Thursdays.')).toBeVisible();
   const talks = page.getByRole('table', { name: 'Academic Day talks 2026–2027' });
   await expect(talks.locator('tbody tr')).toHaveCount(24);
-  const save = page.getByRole('button', { name: 'Save Academic Day dates' });
+  const adCard = page.getByRole('region', { name: 'Academic Day & Case Conferences' });
+  const save = adCard.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeDisabled();
   await page.getByRole('button', { name: 'Remove row 12' }).click();  // Dec 10: no talk (future, no attendance: no question asked)
   await page.getByLabel('Date, row 13').fill('2027-01-21');            // Jan 14 (now row 13) moves a week
@@ -90,6 +91,7 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await page.getByLabel('Talk title, row 12').fill('Integrative care for low back pain');
   await page.getByLabel('Speaker, row 12').fill('Dr. Sample Speaker');
   await page.getByRole('button', { name: '+ Add date' }).click();
+  await expect(page.getByLabel('Date, row 24')).toBeFocused();        // new row at the bottom gets focus
   await page.getByLabel('Date, row 24').fill('2027-08-05');            // outside the year
   await save.click();
   await expect(page.getByRole('alert')).toContainText('Dates must be within 2026–2027');
