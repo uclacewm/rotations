@@ -46,8 +46,8 @@ export default function ScholarsPage() {
 
   // One scholar's clinic days only: from the link (?s=YT), else this device's last choice; '' shows everyone.
   const [params, setParams] = useSearchParams();
-  // ?embed=1: shown inside the Bruin Learn course, which already has its own header, so the logo,
-  // title, description and credit are left out.
+  // ?embed=1: shown inside the Bruin Learn course, so the logo and the Bruin Learn button are left out
+  // (title, description and credit stay).
   const embed = params.get('embed') === '1';
   const [mine, setMine] = useState(() => {
     const fromUrl = params.get('s');
@@ -68,17 +68,16 @@ export default function ScholarsPage() {
   return (
     <div className={'scholars' + (embed ? ' embed' : '')}>
       <header className="sc-head">
-        {!embed && <>
+        {!embed && (
         <div className="sc-brand">
           <img className="sc-logo" src={logo} alt="UCLA Health Center for East-West Medicine" />
           <a className="sc-btn sc-btn-outline" href={BRUIN_LEARN_URL} target="_blank" rel="noreferrer">Online course on Bruin Learn ↗</a>
         </div>
+        )}
         <div className="sc-eyebrow">Cherng Scholars Program · {cohort.label}</div>
         <h1><span className="k1">Cherng Scholar</span> <span className="k2">Training Calendar</span></h1>
         <p className="sc-sub">In-person acupuncture workshops, Zoom case review discussions, and each scholar's clinical training days.</p>
         <p className="sc-credit">Curriculum developed by {INSTRUCTOR.credit} · <a href={INSTRUCTOR.url} target="_blank" rel="noreferrer">Learn more about Dr. Ma</a></p>
-        </>}
-        {embed && <div className="sc-eyebrow">Cherng Scholars Program · {cohort.label}</div>}
         <p className="sc-sub sc-sub-2">
           {view === 'list' && <>Clinical training days are in the <button className="sc-more" onClick={() => setView('calendar')}>Calendar view</button>. </>}
           Locations and Zoom links are in your calendar invitations. Questions? Email <a href={`mailto:${CONTACT}`}>{CONTACT}</a>
