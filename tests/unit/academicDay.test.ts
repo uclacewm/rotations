@@ -8,7 +8,7 @@ import { hoursReport, hoursRows } from '../../src/lib/trainingHours';
 // Made-up people only.
 const Y: Cohort = { label: '2026–2027', start: '2026-07-01', end: '2027-06-30', workshops: [], caseReviews: [] };
 
-describe('Academic Day Case Conference', () => {
+describe('Academic Day & Case Conferences', () => {
   it('uses the 1st and 3rd Thursdays as placeholders until a schedule is saved', () => {
     const p = academicPlaceholders(Y);
     expect(p).toHaveLength(24);

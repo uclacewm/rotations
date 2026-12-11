@@ -1,6 +1,6 @@
 // Training Hours: each Cherng Scholar's completed and scheduled hours for the program year,
 // a copyable report for leadership, and attendance (every past session counts unless it is
-// marked missed; Academic Day Case Conference counts only when ticked). Logic lives in
+// marked missed; Academic Day & Case Conferences counts only when ticked). Logic lives in
 // src/lib/trainingHours.ts.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import '../styles/emails.css';
@@ -186,7 +186,7 @@ function Attendance({ r, missed, today, saving, onToggle }: {
       </p>
       {!r.academic.held.length ? <div className="empty">None held yet.</div> : (
         <ul className="hrs-items" aria-label={`${ACADEMIC_DAY.title} attendance`}>
-          {r.academic.held.map(({ key, date, title }) => {
+          {r.academic.held.map(({ key, date, title, speaker }) => {
             const went = !!missed[key];
             return (
               <li key={key}>
@@ -194,6 +194,7 @@ function Attendance({ r, missed, today, saving, onToggle }: {
                   <input type="checkbox" checked={went} disabled={saving === r.id + key} onChange={e => onToggle(key, e.target.checked)} />
                   <span className="hrs-date">{hoursDate(date)}</span>
                   <span className="hrs-kind k-academic">{title || 'Academic Day'}</span>
+                  {speaker && <span className="hrs-speaker">{speaker}</span>}
                   {went && <span className="hrs-tag ok">Attended</span>}
                 </label>
               </li>

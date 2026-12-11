@@ -86,7 +86,8 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await expect(save).toBeDisabled();
   await page.getByLabel('Cancelled, row 12').check();                 // Dec 17: no talk
   await page.getByLabel('Date, row 13').fill('2027-01-14');            // Jan 7 moves a week
-  await page.getByLabel('Talk, row 13').fill('Integrative care for low back pain');
+  await page.getByLabel('Talk title, row 13').fill('Integrative care for low back pain');
+  await page.getByLabel('Speaker, row 13').fill('Dr. Sample Speaker');
   await page.getByRole('button', { name: '+ Add date' }).click();
   await page.getByLabel('Date, row 25').fill('2027-08-05');            // outside the year
   await save.click();
@@ -95,11 +96,12 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await save.click();
   await expect(page.getByText('Placeholder dates: the 1st and 3rd Thursdays.')).toBeHidden();
   await expect(save).toBeDisabled();
-  type Talk = { id: string; date: string; title: string; cancelled?: boolean };
+  type Talk = { id: string; date: string; title: string; speaker?: string; cancelled?: boolean };
   const saved = () => (state.rotDocs.public?.cherng_sessions as { cohorts: { label: string; academic?: Talk[] }[] } | undefined)?.cohorts.find(c => c.label === '2026–2027')?.academic;
   await expect.poll(() => saved()?.length).toBe(25);
   expect(saved()!.find(t => t.date === '2026-12-17')).toEqual(expect.objectContaining({ id: '2026-a12', cancelled: true }));
-  expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-14', title: 'Integrative care for low back pain' }));
+  expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-14', title: 'Integrative care for low back pain', speaker: 'Dr. Sample Speaker' }));
+  expect(saved()!.find(t => t.id === '2026-a1')).not.toHaveProperty('speaker');
 
   // Hours & Attendance: 0 attended until ticked
   await page.getByRole('tab', { name: '⏱️ Hours & Attendance' }).click();
@@ -107,7 +109,7 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await expect(row).toContainText('0 attended');
   await expect(row).toContainText('6 more to reach 6');
   await page.getByRole('button', { name: 'Attendance for Gia Example' }).click();
-  const ad = page.getByRole('list', { name: 'Academic Day Case Conference attendance' });
+  const ad = page.getByRole('list', { name: 'Academic Day & Case Conferences attendance' });
   await expect(ad.getByRole('checkbox')).toHaveCount(5); // Oct 1 – Dec 3
   await ad.getByRole('checkbox').first().check();
   await expect(row).toContainText('1 attended');
@@ -118,12 +120,12 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await page.getByRole('button', { name: '▦ Calendar' }).click();
   await expect(page.getByLabel('Legend')).toContainText('Academic Day (optional)');
   await page.getByRole('button', { name: /^December 3;.*Academic Day \(optional\)/ }).click();
-  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Academic Day Case Conference · 12:10–1:00 PM · 💻 Zoom');
+  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Academic Day & Case Conferences · 12:10–1:00 PM · 💻 Zoom');
   await expect(page.getByRole('button', { name: /^December 17$/ })).toBeVisible();
   await page.getByRole('button', { name: /^January 14;.*Academic Day/ }).click();
-  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Integrative care for low back pain');
+  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Integrative care for low back pain · Dr. Sample Speaker · 12:10–1:00 PM');
   await page.getByRole('button', { name: '☰ List' }).click();
-  const note = page.getByRole('region', { name: 'Academic Day Case Conference' });
+  const note = page.getByRole('region', { name: 'Academic Day & Case Conferences' });
   await expect(note).toContainText('attend at least 6 during the year');
-  await expect(note).toContainText('Next: Thu, Jan 14, 12:10–1:00 PM · Integrative care for low back pain');
+  await expect(note).toContainText('Next: Thu, Jan 14, 12:10–1:00 PM · Integrative care for low back pain · Dr. Sample Speaker');
 });

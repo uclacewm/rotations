@@ -19,6 +19,8 @@ export interface CohortSession {
   cancelled?: boolean;
   /** Update note shown highlighted on the session (room change, speaker, etc.) */
   note?: string;
+  /** Speaker (Academic Day & Case Conferences talks) */
+  speaker?: string;
 }
 
 export interface Cohort {
@@ -28,13 +30,13 @@ export interface Cohort {
   end: string;
   workshops: CohortSession[];
   caseReviews: CohortSession[];
-  /** Academic Day Case Conference talks, as entered in the planner. Missing: placeholders on the
+  /** Academic Day & Case Conferences talks, as entered in the planner. Missing: placeholders on the
    *  1st and 3rd Thursdays (see academicSessions), until the real schedule is saved. */
   academic?: CohortSession[];
 }
 
-/** Academic Day Case Conference: Zoom talks, usually 1st and 3rd Thursdays; optional each time, at least 6 a year (syllabus). */
-export const ACADEMIC_DAY = { title: 'Academic Day Case Conference', time: '12:10–1:00 PM', format: 'zoom' as const, minimum: 6 };
+/** Academic Day & Case Conferences: Zoom talks, usually 1st and 3rd Thursdays; optional each time, at least 6 a year (syllabus). */
+export const ACADEMIC_DAY = { title: 'Academic Day & Case Conferences', time: '12:10–1:00 PM', format: 'zoom' as const, minimum: 6 };
 
 export const INSTRUCTOR = { name: 'Dr. Xiuling Ma', credit: 'Xiuling Ma, PhD, OMD, LAc', url: 'http://acupunctureworld.org/interview-with-dr-ma/' };
 export const BRUIN_LEARN_URL = 'https://bruinlearn.ucla.edu/courses/196496';

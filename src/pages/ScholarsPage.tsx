@@ -151,7 +151,7 @@ function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Fil
   );
 }
 
-// Academic Day Case Conference: optional, twice a month, so one note rather than a list entry per date
+// Academic Day & Case Conferences: optional, twice a month, so one note rather than a list entry per date
 function AcademicNote({ next }: { next?: CohortSession }) {
   return (
     <section className="sc-card sc-ad-note" aria-label={ACADEMIC_DAY.title}>
@@ -159,7 +159,7 @@ function AcademicNote({ next }: { next?: CohortSession }) {
       <div>
         <h3>{ACADEMIC_DAY.title}</h3>
         <p>Talks on Zoom, usually the 1st and 3rd Thursdays at lunch. Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year. All dates are in the Calendar view.</p>
-        {next && <p className="sc-ad-next">Next: <b>{shortDate(next.date)}</b>, {next.time}{next.title && <> · {next.title}</>}</p>}
+        {next && <p className="sc-ad-next">Next: <b>{shortDate(next.date)}</b>, {next.time}{next.title && <> · {next.title}</>}{next.speaker && <> · {next.speaker}</>}</p>}
       </div>
     </section>
   );
@@ -169,7 +169,7 @@ function AcademicBlock({ s }: { s: CohortSession }) {
   return (
     <div className="sc-ad-day">
       <span className="sc-kind k-academic">Optional</span>
-      <span><b>{ACADEMIC_DAY.title}</b>{s.title && <> · {s.title}</>} · {s.time} · 💻 Zoom</span>
+      <span><b>{ACADEMIC_DAY.title}</b>{s.title && <> · {s.title}</>}{s.speaker && <> · {s.speaker}</>} · {s.time} · 💻 Zoom</span>
       <span className="sc-muted">Join any you can; attend at least {ACADEMIC_DAY.minimum} during the year.</span>
     </div>
   );
