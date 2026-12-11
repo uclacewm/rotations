@@ -21,7 +21,13 @@ export interface CohortSession {
   note?: string;
   /** Speaker (Academic Day & Case Conferences talks) */
   speaker?: string;
+  /** Academic Day & Case Conferences: which of the two this talk is (missing: Academic Day) */
+  talk?: TalkType;
 }
+
+export type TalkType = 'academic' | 'case';
+/** Labels for the two kinds of optional talk, shown like "Workshop 3" / "Case review 2" */
+export const TALK_LABEL: Record<TalkType, string> = { academic: 'Academic Day', case: 'Case Conference' };
 
 export interface Cohort {
   /** "2026–2027" */
@@ -31,11 +37,11 @@ export interface Cohort {
   workshops: CohortSession[];
   caseReviews: CohortSession[];
   /** Academic Day & Case Conferences talks, as entered in the planner. Missing: placeholders on the
-   *  1st and 3rd Thursdays (see academicSessions), until the real schedule is saved. */
+   *  1st and 2nd Thursdays (see academicSessions), until the real schedule is saved. */
   academic?: CohortSession[];
 }
 
-/** Academic Day & Case Conferences: Zoom talks, usually 1st and 3rd Thursdays; optional each time, at least 6 a year (syllabus). */
+/** Academic Day & Case Conferences: Zoom talks, usually 1st and 2nd Thursdays; optional each time, at least 6 a year (syllabus). */
 export const ACADEMIC_DAY = { title: 'Academic Day & Case Conferences', time: '12:10–1:00 PM', format: 'zoom' as const, minimum: 6 };
 
 export const INSTRUCTOR = { name: 'Dr. Xiuling Ma', credit: 'Xiuling Ma, PhD, OMD, LAc', url: 'http://acupunctureworld.org/interview-with-dr-ma/' };

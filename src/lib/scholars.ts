@@ -104,12 +104,12 @@ export function cohortEvents(c: Cohort): CalEvent[] {
   ].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Placeholder Academic Day dates: the 1st and 3rd Thursdays of the program year (ids by year and order). */
+/** Placeholder Academic Day dates: the 1st and 2nd Thursdays of the program year (ids by year and order). */
 export function academicPlaceholders(c: Cohort): CohortSession[] {
   const out: CohortSession[] = [];
   for (let y = +c.start.slice(0, 4), m = +c.start.slice(5, 7); `${y}-${String(m).padStart(2, '0')}` <= c.end.slice(0, 7); m === 12 ? (y++, m = 1) : m++) {
     const firstThu = 1 + ((4 - new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 7) % 7);
-    for (const d of [firstThu, firstThu + 14]) {
+    for (const d of [firstThu, firstThu + 7]) {
       const date = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       if (date >= c.start && date <= c.end) out.push({ id: `${c.label.slice(0, 4)}-a${out.length + 1}`, date, time: ACADEMIC_DAY.time, format: 'zoom', title: '' });
     }

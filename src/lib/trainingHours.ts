@@ -5,7 +5,7 @@
 // separately, as sessions attended (optional each time, at least 6 a year), and only when ticked.
 // Pure functions only; the panel is src/components/TrainingHoursPanel.tsx, and the marks
 // (missed sessions, attended Academic Days) live in rot_docs kv/cherng_missed.
-import { ACADEMIC_DAY, COHORTS, type Cohort } from '../data/scholars';
+import { ACADEMIC_DAY, COHORTS, TALK_LABEL, type Cohort } from '../data/scholars';
 import type { CherngMap, ISODate, Rotator } from './rotators';
 import { academicSessions, cohortLabel } from './scholars';
 import { normalizeCohorts } from './cherngSessions';
@@ -48,7 +48,7 @@ export interface HoursRow {
 }
 
 /** An Academic Day talk in a scholar's attendance list; key "ad:<talk id>" (survives a date change). */
-export interface AcademicItem { key: string; date: ISODate; title: string; speaker?: string }
+export interface AcademicItem { key: string; date: ISODate; title: string; speaker?: string; label: string }
 
 const NOT_PRECEPTOR = new Set(['', '__out__', '__locked__', '__conflict__', '__blocked__', 'Online Curriculum']);
 
@@ -118,7 +118,7 @@ export function hoursRows(rotators: Rotator[], cherngMap: CherngMap, missed: Mis
       const cohort = normalizeCohorts(cohorts).find(c => c.label === label);
       const ad: AcademicItem[] = cohort
         ? academicSessions(cohort).filter(s => !s.cancelled && s.date >= year.from && s.date <= year.to && s.date >= r.start!)
-          .map(s => ({ key: `ad:${s.id}`, date: s.date, title: s.title, ...(s.speaker ? { speaker: s.speaker } : {}) })).sort((a, b) => a.date.localeCompare(b.date))
+          .map(s => ({ key: `ad:${s.id}`, date: s.date, title: s.title, label: TALK_LABEL[s.talk ?? 'academic'], ...(s.speaker ? { speaker: s.speaker } : {}) })).sort((a, b) => a.date.localeCompare(b.date))
         : [];
       const held = ad.filter(a => a.date < today);
       const academic = { held, attended: held.filter(a => off[a.key]).length, ahead: ad.length - held.length };

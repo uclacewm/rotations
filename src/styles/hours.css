@@ -70,10 +70,10 @@
 .planner .hrs-kind.k-academic { color: #1D4E89; }
 .planner .hrs-speaker { color: var(--fg-3); font-size: 12px; }
 .planner .hrs-tag.ok { color: var(--ok); border-color: currentColor; background: none; }
-.planner .ad-table input:not([type=checkbox]) { width: 100%; min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.planner .ad-table select, .planner .ad-table input:not([type=checkbox]) { width: 100%; min-width: 0; font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--fg); }
 .planner .ad-table td { padding-top: 4px; padding-bottom: 4px; }
 .planner .ad-table { table-layout: fixed; }
-.planner .ad-table th:nth-child(1) { width: 140px; } .planner .ad-table th:nth-child(2) { width: 112px; } .planner .ad-table th:nth-child(4) { width: 20%; } .planner .ad-table th:nth-child(5) { width: 84px; } .planner .ad-table th:nth-child(6) { width: 44px; }
+.planner .ad-table th:nth-child(1) { width: 140px; } .planner .ad-table th:nth-child(2) { width: 112px; } .planner .ad-table th:nth-child(3) { width: 150px; } .planner .ad-table th:nth-child(5) { width: 20%; } .planner .ad-table th:nth-child(6) { width: 44px; }
 .planner .ad-table tr.past input { color: var(--fg-3); }
 .planner .ad-table tr.cancelled input:not([type=checkbox]) { text-decoration: line-through; color: var(--fg-3); }
 .planner .ad-actions { display: flex; gap: 8px; align-items: center; margin-top: 10px; }

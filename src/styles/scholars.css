@@ -172,15 +172,23 @@ button.sc-chip.sc-pick.dim { opacity: .35; }
 .scholars.embed .sc-sub-2 { margin-top: 4px; }
 .scholars.embed .sc-main { padding-top: 16px; }
 
-/* Academic Day & Case Conferences (optional): a dashed outline on the date, a note in List view */
-.scholars { --ad: #1D4E89; }
+/* Academic Day & Case Conferences (optional): a dashed outline on the date; lighter, dashed cards in List view */
+.scholars { --ad: #1D4E89; --ad-bg: #DCEBFB; --ad-bd: #9CC3EE; --cc-fg: #0F5F5A; --cc-bg: #D5F3EF; --cc-bd: #7FD3C9; }
 .sc-legend .sw.k-academic { border: 1.5px dashed var(--ad); background: var(--surface); }
 .sc-cell.ad:not(.today):not(.on) { border: 1.5px dashed var(--ad); }
-.sc-ad-next { margin-top: 4px !important; }
 .sc-kind.k-academic { background: var(--surface); color: var(--ad); border-color: var(--ad); }
-.sc-ad-note { display: flex; gap: 12px; align-items: flex-start; margin-top: 14px; padding: 14px 16px; }
-.sc-ad-note h3 { margin: 0 0 2px; font-size: 16px; color: var(--heading); }
-.sc-ad-note p { margin: 0; color: var(--fg-2); }
+.sc-ad-line { margin: 0 0 12px; color: var(--fg-2); font-size: 14px; line-height: 1.6; }
+.sc-ad-line .sc-opt { margin-right: 4px; }
+.sc-kind.k-talk-academic { background: var(--ad-bg); color: var(--ad); border-color: var(--ad-bd); }
+.sc-kind.k-talk-case { background: var(--cc-bg); color: var(--cc-fg); border-color: var(--cc-bd); }
+.sc-opt { display: inline-block; padding: 1px 8px; border: 1px dashed var(--border-strong); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--fg-2); }
+/* half-white over the page background: lighter than the required sessions' white cards */
+.sc-list .sc-event.k-academic { border: 1.5px dashed var(--ad-bd); background: color-mix(in srgb, var(--surface) 50%, transparent); }
+.sc-list .sc-event.k-academic.t-case { border-color: var(--cc-bd); }
+.sc-event.t-academic .sc-event-date { background: var(--ad-bg); color: var(--ad); }
+.sc-event.t-case .sc-event-date { background: var(--cc-bg); color: var(--cc-fg); }
+.sc-talk-sub { margin: 0; color: var(--fg-2); font-size: 14px; }
+.sc-talk-sub:empty { display: none; }
 .sc-ad-day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--border); }
 .sc-day-head + .sc-ad-day { border-top: 0; padding-top: 0; }
 .sc-ad-day + .sc-clinic { border-top: 1px solid var(--border); margin-top: 0; padding-top: 12px; }
