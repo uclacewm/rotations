@@ -8,6 +8,7 @@ import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
 import type { MissedMap } from './trainingHours';
+import type { BoxFolderKind, BoxFolders } from './recordings';
 import type { Cohort } from '../data/scholars';
 import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSessions';
 
@@ -276,6 +277,19 @@ export async function loadClinicPagers(): Promise<Record<string, string>> {
 }
 export async function saveClinicPagers(value: Record<string, string>): Promise<void> {
   await setDoc('kv', 'clinic_pagers', { value }, false);
+}
+
+// ---------- Box folders for Zoom recordings (rot_docs kv/box_folders; coordinators only, never public) ----------
+export async function loadBoxFolders(): Promise<BoxFolders> {
+  const doc = await getDoc<{ value?: BoxFolders }>('kv', 'box_folders');
+  return doc?.value && typeof doc.value === 'object' ? doc.value : {};
+}
+/** Sets one folder link (re-reads first so the other is kept); an empty link removes it. */
+export async function saveBoxFolder(kind: BoxFolderKind, url: string): Promise<BoxFolders> {
+  const next: BoxFolders = { ...(await loadBoxFolders()) };
+  if (url.trim()) next[kind] = url.trim(); else delete next[kind];
+  await setDoc('kv', 'box_folders', { value: next });
+  return next;
 }
 
 // ---------- Cherng Scholar attendance (rot_docs kv/cherng_missed; coordinators only, never public) ----------

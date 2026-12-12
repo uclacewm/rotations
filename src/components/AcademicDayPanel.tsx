@@ -10,7 +10,12 @@ import { newSessionId } from '../lib/cherngSessions';
 import { openPanel } from '../lib/plannerNav';
 import { todayISO } from '../lib/rotators';
 import { academicSessions } from '../lib/scholars';
+import { recordingTaskId, zoomDeletes, type BoxFolderKind, type BoxFolders } from '../lib/recordings';
+import { monDay, type TaskState } from '../lib/tasks';
+import { useBoxFolders } from '../lib/useBoxFolders';
 import { useCherngCohorts } from '../lib/useCherngCohorts';
+import { useTaskState } from '../lib/useTaskState';
+import { BoxFolderLink } from './BoxFolderLink';
 
 export function AcademicDayPanel() {
   const { cohorts, loaded, error, set } = useCherngCohorts();
@@ -19,6 +24,8 @@ export function AcademicDayPanel() {
   const cohort = cohorts.find(c => c.label === picked) ?? cohorts.find(c => today >= c.start && today <= c.end) ?? cohorts[0];
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const { state: ticks, error: tickErr, toggle } = useTaskState();
+  const box = useBoxFolders();
 
   async function save(next: Cohort) {
     setBusy(true); setErr('');
@@ -29,17 +36,11 @@ export function AcademicDayPanel() {
 
   return (
     <div className="panel-body cherng">
-      <div className="cherng-bar">
-        <span className="cherng-links">
-          Open to everyone at the center. Shown on the{' '}
-          <a className="btn-link" href="#/cherngscholars" target="_blank" rel="noreferrer">Cherng Scholar Training Calendar ↗</a>; scholars' attendance is ticked in{' '}
-          <button className="btn-link" onClick={() => openPanel({ panel: 'cherng' })}>Cherng Scholars → Hours &amp; Attendance</button>.
-        </span>
-      </div>
       {error && <div className="alert alert-warn" role="alert">Could not load saved talks: {error}</div>}
-      {err && <div className="alert alert-warn" role="alert">{err}</div>}
+      {(err || tickErr) && <div className="alert alert-warn" role="alert">{err || tickErr}</div>}
       {!loaded || !cohort ? <div className="empty">Loading…</div> : (
-        <AcademicCard cohort={cohort} cohorts={cohorts} onPick={setPicked} today={today} busy={busy} onSave={save} />
+        <AcademicCard cohort={cohort} cohorts={cohorts} onPick={setPicked} today={today} busy={busy} onSave={save}
+          ticks={ticks ?? {}} onTick={(id, done) => void toggle(id, done)} folders={box.folders} onFolder={box.save} />
       )}
     </div>
   );
@@ -53,8 +54,11 @@ interface AdRow { id: string; date: string; time: string; talk: TalkType; title:
 const toRows = (c: Cohort): AdRow[] => academicSessions(c).filter(s => !s.cancelled)
   .map(s => ({ id: s.id!, date: s.date, time: s.time, talk: s.talk ?? 'academic', title: s.title, speaker: s.speaker ?? '' }));
 
-function AcademicCard({ cohort, cohorts, onPick, today, busy, onSave }: {
+function AcademicCard({ cohort, cohorts, onPick, today, busy, onSave, ticks, onTick, folders, onFolder }: {
   cohort: Cohort; cohorts: Cohort[]; onPick: (label: string) => void; today: string; busy: boolean; onSave: (c: Cohort) => Promise<boolean>;
+  /** Zoom recording uploaded to Box (Checklist checkmarks rec-<talk id>) */
+  ticks: TaskState; onTick: (taskId: string, done: boolean) => void;
+  folders: BoxFolders; onFolder: (kind: BoxFolderKind, url: string) => Promise<void>;
 }) {
   const [rows, setRows] = useState<AdRow[]>(() => toRows(cohort));
   const [problems, setProblems] = useState<string[]>([]);
@@ -71,6 +75,8 @@ function AcademicCard({ cohort, cohorts, onPick, today, busy, onSave }: {
     setRows(rs => rs.filter(x => x.id !== r.id));
   };
   const placeholder = !cohort.academic;
+  // Box ticks only for saved talks that have happened (placeholders and unsaved rows have no recording yet)
+  const savedIds = new Set((cohort.academic ?? []).map(s => s.id));
   const dirty = JSON.stringify(rows) !== JSON.stringify(toRows(cohort));
   const put = (id: string, patch: Partial<AdRow>) => setRows(rs => rs.map(r => (r.id === id ? { ...r, ...patch } : r)));
   // Add date sits at the top; the new row goes at the bottom, so bring it into view and focus its date
@@ -104,23 +110,29 @@ function AcademicCard({ cohort, cohorts, onPick, today, busy, onSave }: {
   return (
     <section className="card" aria-labelledby="ad-h">
       <div className="card-head"><span aria-hidden>🎤</span><div>
-        <div className="card-title" id="ad-h">{ACADEMIC_DAY.title}</div>
-        <div className="card-sub">Zoom talks, open to everyone · optional each time; Cherng Scholars attend at least {ACADEMIC_DAY.minimum} during the year</div></div>
+        <div className="card-title" id="ad-h">Talk schedule</div>
+        <div className="card-sub">Optional each time · Cherng Scholars attend at least {ACADEMIC_DAY.minimum} a year, ticked in{' '}
+          <button className="btn-link" onClick={() => openPanel({ panel: 'cherng' })}>Cherng Scholars → Hours &amp; Attendance</button></div></div>
         <div className="card-head-actions">
           <label className="sr-only" htmlFor="ad-year">Program year</label>
           <select id="ad-year" value={cohort.label} onChange={e => onPick(e.target.value)} disabled={dirty}
             title={dirty ? 'Save or discard changes before switching years' : undefined}>
             {cohorts.map(c => <option key={c.label} value={c.label}>{c.label}</option>)}
           </select>
-          <button className="btn btn-ghost btn-sm" onClick={add} disabled={busy}>+ Add date</button>
         </div>
       </div>
       <div className="card-body">
+        {/* Left: references to open; right: adding to the table */}
+        <div className="cs-toolbar">
+          <BoxFolderLink kind="talks" folders={folders} onSave={onFolder} />
+          <span className="cs-toolbar-gap" />
+          <button className="btn btn-primary btn-sm" onClick={add} disabled={busy}>+ Add date</button>
+        </div>
         {placeholder && <div className="alert alert-info">Placeholder dates: the 1st and 2nd Thursdays. Change them to the real schedule, add dates, or remove any with × (a talk that won't happen), then Save. Pick Academic Day or Case Conference for each; talk title and speaker can be filled in later.</div>}
         {problems.length > 0 && <div className="alert alert-warn" role="alert">{problems.join(' ')}</div>}
-        <div className="hrs-wrap">
+        <div className="hrs-wrap ad-wrap">
           <table className="hrs-table ad-table" aria-label={`Academic Day talks ${cohort.label}`}>
-            <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Talk title</th><th>Speaker</th><th aria-label="Remove" /></tr></thead>
+            <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Talk title</th><th>Speaker</th><th title="Zoom recording uploaded to Box (Zoom deletes it after 90 days)">On Box</th><th aria-label="Remove" /></tr></thead>
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.id} className={r.date && r.date < today ? 'past' : ''}>
@@ -133,6 +145,12 @@ function AcademicCard({ cohort, cohorts, onPick, today, busy, onSave }: {
                   </td>
                   <td data-label="Talk title"><input aria-label={`Talk title, row ${i + 1}`} value={r.title} placeholder="Talk title" onChange={e => put(r.id, { title: e.target.value })} /></td>
                   <td data-label="Speaker"><input aria-label={`Speaker, row ${i + 1}`} value={r.speaker} placeholder="Speaker" onChange={e => put(r.id, { speaker: e.target.value })} /></td>
+                  <td data-label="On Box" className="ad-box">
+                    {savedIds.has(r.id) && r.date <= today && (
+                      <input type="checkbox" checked={!!ticks[recordingTaskId(r.id)]} onChange={e => onTick(recordingTaskId(r.id), e.target.checked)}
+                        aria-label={`Recording uploaded to Box, row ${i + 1}`} title={`Zoom deletes it ${monDay(zoomDeletes(r.date))}`} />
+                    )}
+                  </td>
                   <td><button className="btn btn-ghost btn-sm" aria-label={`Remove row ${i + 1}`} onClick={() => remove(r)}>×</button></td>
                 </tr>
               ))}

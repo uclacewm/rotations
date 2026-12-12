@@ -16,10 +16,11 @@ import { PlanningPanel } from '../components/PlanningPanel';
 import { VisitingPanel } from '../components/VisitingPanel';
 import { DraftSchedulePanel } from '../components/DraftSchedulePanel';
 
-type PanelDef = { id: string; label: string; icon: string; sub: string };
+/** label: the sidebar name; title: the page heading when it differs (a longer, full name). */
+type PanelDef = { id: string; label: string; title?: string; icon: string; sub: string };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Planning', items: [
-    { id: 'planning', label: 'Checklist', icon: '📋', sub: 'Coordinator tasks by week, made from rotator dates' },
+    { id: 'planning', label: 'Checklist', icon: '📋', sub: 'Coordinator tasks by week, from rotator dates and Zoom recordings' },
   ] },
   { section: 'Scheduling', items: [
     { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },
@@ -29,7 +30,7 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
     { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates' },
   ] },
   { section: 'Programs', items: [
-    { id: 'academic', label: 'Academic Day & Case Conferences', icon: '🎤', sub: 'Zoom talks open to everyone: dates, type, title and speaker' },
+    { id: 'academic', label: 'Academic Day', title: 'Academic Day & Case Conferences', icon: '🎤', sub: 'Zoom talks open to everyone' },
     { id: 'cherng', label: 'Cherng Scholars', icon: '🎓', sub: 'Workshops & case reviews, training hours and attendance' },
     { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker' },
   ] },
@@ -144,7 +145,7 @@ function PlannerShell({ email }: { email: string }) {
             {ALL.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
           <div>
-            <div className="topbar-title">{panel.label}</div>
+            <div className="topbar-title">{panel.title ?? panel.label}</div>
             <div className="topbar-sub">{panel.sub}</div>
           </div>
           <div className="topbar-actions">

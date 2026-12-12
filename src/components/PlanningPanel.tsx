@@ -2,7 +2,10 @@
 // Tasks are generated from rotator dates in src/lib/tasks.ts.
 import { useMemo } from 'react';
 import { todayISO } from '../lib/rotators';
+import { recordingTasks } from '../lib/recordings';
 import { bucketTasks, planningTasks, type TaskGroup } from '../lib/tasks';
+import { useBoxFolders } from '../lib/useBoxFolders';
+import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { useRotatorData } from '../lib/useRotatorData';
 import { useTaskState } from '../lib/useTaskState';
 import { TaskList } from './TaskList';
@@ -11,7 +14,11 @@ export function PlanningPanel() {
   const { rotators, error: loadErr } = useRotatorData();
   const { state, error: saveErr, toggle } = useTaskState();
   const today = todayISO();
-  const tasks = useMemo(() => planningTasks(rotators ?? [], today), [rotators, today]);
+  const { cohorts, loaded: sessionsLoaded } = useCherngCohorts();
+  const { folders } = useBoxFolders();
+  // Rotator tasks, plus uploading each Zoom recording to Box before Zoom deletes it (90 days)
+  const tasks = useMemo(() => [...planningTasks(rotators ?? [], today), ...(sessionsLoaded ? recordingTasks(cohorts, today) : [])]
+    .sort((a, b) => a.due.localeCompare(b.due)), [rotators, cohorts, sessionsLoaded, today]);
   const b = useMemo(() => bucketTasks(tasks, state ?? {}, today), [tasks, state, today]);
   const err = loadErr || saveErr;
   const onToggle = (id: string, done: boolean) => void toggle(id, done);
@@ -25,8 +32,8 @@ export function PlanningPanel() {
         <div className="card"><div className="empty">✓ Nothing due in the next two weeks.</div></div>
       )}
       {b.upcoming.map(g => g.label === 'Overdue'
-        ? <Section key={g.label} group={g} icon="⚠️" overdue>{<TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} label={g.label} />}</Section>
-        : <Section key={g.label} group={g} icon="📅" open>{<TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} label={g.label} />}</Section>)}
+        ? <Section key={g.label} group={g} icon="⚠️" overdue>{<TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} folders={folders} label={g.label} />}</Section>
+        : <Section key={g.label} group={g} icon="📅" open>{<TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} folders={folders} label={g.label} />}</Section>)}
       {b.laterCount > 0 && (
         <details className="card task-section">
           <summary className="card-head"><span aria-hidden>🗓</span><div>
@@ -35,7 +42,7 @@ export function PlanningPanel() {
           {b.later.map(g => (
             <div key={g.label}>
               <div className="task-subhead">{g.label}</div>
-              <TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} label={g.label} />
+              <TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} folders={folders} label={g.label} />
             </div>
           ))}
         </details>
@@ -43,7 +50,7 @@ export function PlanningPanel() {
       {b.done.length > 0 && (
         <details className="card task-section">
           <summary className="card-head"><span aria-hidden>✅</span><div><div className="card-title">Completed ({b.done.length})</div></div></summary>
-          <TaskList tasks={b.done} state={state} today={today} onToggle={onToggle} label="Completed" />
+          <TaskList tasks={b.done} state={state} today={today} onToggle={onToggle} folders={folders} label="Completed" />
         </details>
       )}
     </div>

@@ -76,10 +76,11 @@ test('Academic Day & Case Conferences (own page under Programs): edit the placeh
   state.rotDocs.rotators = { 301: { id: 301, name: 'Gia Example', type: 'cherng', start: '2026-10-01', preassigned: {} } };
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
-  const go = async (label: string) => {
+  // label: the sidebar name; title: the page heading, when longer
+  const go = async (label: string, title = label) => {
     if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label });
     else await page.getByRole('navigation', { name: 'Planner sections' }).getByRole('button', { name: label, exact: true }).click();
-    await expect(page.locator('.topbar-title')).toHaveText(label);
+    await expect(page.locator('.topbar-title')).toHaveText(title);
   };
   await openPanel(page, isMobile, 'Cherng Scholars');
   // Not in Cherng Scholars → Sessions any more; a link there opens its own page
@@ -92,7 +93,7 @@ test('Academic Day & Case Conferences (own page under Programs): edit the placeh
   await expect(page.getByText('Placeholder dates: the 1st and 2nd Thursdays.')).toBeVisible();
   const talks = page.getByRole('table', { name: 'Academic Day talks 2026–2027' });
   await expect(talks.locator('tbody tr')).toHaveCount(24);
-  const adCard = page.getByRole('region', { name: 'Academic Day & Case Conferences' });
+  const adCard = page.getByRole('region', { name: 'Talk schedule' });
   const save = adCard.getByRole('button', { name: 'Save', exact: true });
   await expect(save).toBeDisabled();
   await page.getByRole('button', { name: 'Remove row 12' }).click();  // Dec 10: no talk (future, no attendance: no question asked)
@@ -131,7 +132,7 @@ test('Academic Day & Case Conferences (own page under Programs): edit the placeh
   await expect.poll(() => state.rotDocs.kv.cherng_missed).toEqual({ value: { 301: { 'ad:2026-a7': true } } });
 
   // Removing a past talk that someone attended asks first; saying no keeps it
-  await go('Academic Day & Case Conferences');
+  await go('Academic Day', 'Academic Day & Case Conferences');
   let asked = '';
   page.once('dialog', d => { asked = d.message(); void d.dismiss(); });
   await page.getByRole('button', { name: 'Remove row 7' }).click(); // Oct 1, attended

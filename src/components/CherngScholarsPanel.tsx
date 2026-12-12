@@ -16,7 +16,12 @@ import {
 } from '../lib/cherngSessions';
 import { openPanel } from '../lib/plannerNav';
 import { todayISO } from '../lib/rotators';
+import { recordingTaskId, sessionKey, zoomDeletes } from '../lib/recordings';
+import { monDay } from '../lib/tasks';
+import { useBoxFolders } from '../lib/useBoxFolders';
 import { useCherngCohorts } from '../lib/useCherngCohorts';
+import { useTaskState } from '../lib/useTaskState';
+import { BoxFolderLink } from './BoxFolderLink';
 import { Dialog } from './Dialog';
 import { TrainingHoursPanel } from './TrainingHoursPanel';
 
@@ -67,6 +72,8 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
   const [err, setErr] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [newYear, setNewYear] = useState<{ copy: boolean } | null>(null);
+  const { state: ticks, error: tickErr, toggle } = useTaskState();
+  const box = useBoxFolders();
 
   const rows = useMemo(() => {
     if (!cohort) return [];
@@ -133,23 +140,26 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
             {cohorts.map(c => <option key={c.label} value={c.label}>{c.label}</option>)}
           </select>
           <button className="btn btn-ghost btn-sm" onClick={() => setNewYear({ copy: true })} disabled={busy}>+ New year</button>
-          <a className="btn btn-ghost btn-sm" href={PUBLIC_URL} target="_blank" rel="noreferrer" title="The public page scholars see (no sign-in)">🌐 Training Calendar ↗</a>
         </div>
       </div>
       <div className="card-body">
         {error && <div className="alert alert-warn" role="alert">Could not load saved sessions: {error}</div>}
-        {err && <div className="alert alert-warn" role="alert">{err}</div>}
+        {(err || tickErr) && <div className="alert alert-warn" role="alert">{err || tickErr}</div>}
         {loaded && !saved && !error && (
           <div className="alert alert-info">These are the dates built into the site. Your first save stores them in the shared database; from then on, edits here are what everyone sees.</div>
         )}
-        <div className="cs-add">
+        {/* Left: references to open; right: adding to the table */}
+        <div className="cs-toolbar">
+          <a className="btn btn-ghost btn-sm" href={PUBLIC_URL} target="_blank" rel="noreferrer" title="The public page scholars see (no sign-in)">🌐 Training Calendar ↗</a>
+          <BoxFolderLink kind="caseReviews" folders={box.folders} onSave={box.save} />
+          <span className="cs-toolbar-gap" />
           <button className="btn btn-primary btn-sm" onClick={() => open('workshop')} disabled={busy}>+ Workshop</button>
           <button className="btn btn-primary btn-sm" onClick={() => open('case')} disabled={busy}>+ Case review</button>
         </div>
         {!rows.length ? <div className="empty">No sessions in {cohort.label} yet.</div> : (
           <div className="hrs-wrap">
             <table className="hrs-table cs-table" aria-label={`Sessions ${cohort.label}`}>
-              <thead><tr><th>Date</th><th>Session</th><th>Time</th><th>Title</th><th aria-label="Edit" /></tr></thead>
+              <thead><tr><th>Date</th><th>Session</th><th>Time</th><th>Title</th><th title="Zoom recording uploaded to Box (Zoom deletes it after 90 days)">On Box</th><th aria-label="Edit" /></tr></thead>
               <tbody>
                 {rows.map(({ s, kind, n }) => (
                   <tr key={s.id} className={(s.cancelled ? 'cancelled' : '') + (s.date < today ? ' past' : '')}>
@@ -161,6 +171,13 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
                       {s.cancelled && <span className="hrs-tag">Cancelled</span>}
                       {!!s.topics?.length && <span className="cs-meta"> · {s.topics.length} topic{s.topics.length > 1 ? 's' : ''}</span>}
                       {s.note && <div className="cs-note">📌 {s.note}</div>}
+                    </td>
+                    <td data-label="On Box" className="cs-box">
+                      {kind === 'case' && s.format === 'zoom' && !s.cancelled && s.date <= today && (() => {
+                        const id = recordingTaskId(sessionKey(s, 'case'));
+                        return <input type="checkbox" checked={!!ticks?.[id]} onChange={e => void toggle(id, e.target.checked)}
+                          aria-label={`Recording uploaded to Box, case review ${n}`} title={`Zoom deletes it ${monDay(zoomDeletes(s.date))}`} />;
+                      })()}
                     </td>
                     <td><button className="btn btn-ghost btn-sm" onClick={() => open(kind, s)} aria-label={`Edit ${kind === 'workshop' ? 'workshop' : 'case review'} ${n}`}>Edit</button></td>
                   </tr>
