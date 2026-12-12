@@ -12,7 +12,8 @@ import '../styles/hours.css';
 import * as api from '../lib/api';
 import type { Cohort, CohortSession } from '../data/scholars';
 import {
-  cleanTitle, newSessionId, nextCohort, parseTopics, putSession, removeSession, sessionProblems, topicsText, type SessionKind,
+  cleanTitle, copyYear, menuRange, newSessionId, notStarted, parseTopics, placeSession, removeSession, sessionProblems, topicsText,
+  yearMenu, yearOptionLabel, type SessionKind,
 } from '../lib/cherngSessions';
 import { openPanel } from '../lib/plannerNav';
 import { todayISO } from '../lib/rotators';
@@ -59,19 +60,20 @@ const DEFAULTS: Record<SessionKind, Pick<Draft, 'time' | 'format' | 'title'>> = 
   case: { time: '5:30–7:30 PM', format: 'zoom', title: 'Case review discussion' },
 };
 const dateLabel = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-/** Same date one year later (Feb 29 → Feb 28). */
-const plusYear = (iso: string) => { const y = +iso.slice(0, 4) + 1; const md = iso.slice(5) === '02-29' ? '02-28' : iso.slice(5); return `${y}-${md}`; };
 
 function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof useCherngCohorts>) {
   const today = todayISO();
   const [picked, setPicked] = useState('');
-  const cohort = cohorts.find(c => c.label === picked) ?? cohorts.find(c => today >= c.start && today <= c.end) ?? cohorts[0];
+  // Saved years plus this year and the next one ("not started" until something is saved in it)
+  const menu = useMemo(() => yearMenu(cohorts, today), [cohorts, today]);
+  const cohort = menu.find(c => c.label === picked) ?? menu.find(c => today >= c.start && today <= c.end) ?? menu[0];
+  const range = menuRange(menu);
+  const [moved, setMoved] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [newYear, setNewYear] = useState<{ copy: boolean } | null>(null);
   const { state: ticks, error: tickErr, toggle } = useTaskState();
   const box = useBoxFolders();
 
@@ -81,9 +83,9 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
     return [...tag(cohort.workshops, 'workshop'), ...tag(cohort.caseReviews, 'case')].sort((a, b) => a.s.date.localeCompare(b.s.date));
   }, [cohort]);
 
-  async function save(next: Cohort, label = next.label) {
-    setBusy(true); setErr('');
-    try { set(await api.saveCherngCohort(next, cohorts)); setPicked(label); return true; }
+  async function save(next: Cohort[], label = cohort?.label ?? '') {
+    setBusy(true); setErr(''); setMoved('');
+    try { set(await api.saveCherngCohorts(next, cohorts)); setPicked(label); return true; }
     catch (e) { setErr('Could not save: ' + (e as Error).message); return false; }
     finally { setBusy(false); }
   }
@@ -103,29 +105,27 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
       ...(draft.note.trim() ? { note: draft.note.trim() } : {}),
       ...(draft.cancelled ? { cancelled: true } : {}),
     };
-    const p = sessionProblems(s, cohort);
+    const p = sessionProblems(s, menu);
     setProblems(p);
     if (p.length) return;
-    if (await save(putSession(cohort, draft.kind, s))) setDraft(null);
+    // A date in another year saves the session there (creating that year if needed)
+    const changed = placeSession(menu, cohort, draft.kind, s);
+    const to = changed[changed.length - 1].label;
+    if (await save(changed)) {
+      setDraft(null);
+      if (to !== cohort.label) setMoved(`Saved in ${to} (its date is in that year).`);
+    }
   }
 
   async function remove() {
     if (!draft || !cohort) return;
     if (!confirmDelete) { setConfirmDelete(true); return; }
-    if (await save(removeSession(cohort, draft.id))) setDraft(null);
-  }
-
-  async function addYear() {
-    if (!newYear) return;
-    const base = nextCohort(cohorts, today);
-    const prev = cohorts[0];
-    const copy = (l: CohortSession[]) => l.map(s => ({ ...s, id: newSessionId() + s.date.slice(5), date: plusYear(s.date), cancelled: undefined, note: undefined }))
-      .filter(s => s.date >= base.start && s.date <= base.end);
-    const next = newYear.copy && prev ? { ...base, workshops: copy(prev.workshops), caseReviews: copy(prev.caseReviews) } : base;
-    if (await save(next)) setNewYear(null);
+    if (await save([removeSession(cohort, draft.id)])) setDraft(null);
   }
 
   if (!cohort) return <div className="empty">Loading…</div>;
+  // An empty year can start from the latest earlier year with sessions
+  const prev = !rows.length ? menu.find(c => c.start < cohort.start && (c.workshops.length || c.caseReviews.length)) : undefined;
   const set$ = (patch: Partial<Draft>) => setDraft(d => (d ? { ...d, ...patch } : d));
 
   return (
@@ -136,15 +136,15 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
         <div className="card-sub">What the public Training Calendar shows; changes appear there as soon as you save</div></div>
         <div className="card-head-actions">
           <label className="sr-only" htmlFor="cs-year">Program year</label>
-          <select id="cs-year" value={cohort.label} onChange={e => setPicked(e.target.value)}>
-            {cohorts.map(c => <option key={c.label} value={c.label}>{c.label}</option>)}
+          <select id="cs-year" value={cohort.label} onChange={e => { setPicked(e.target.value); setMoved(''); }}>
+            {menu.map(c => <option key={c.label} value={c.label}>{yearOptionLabel(cohorts, c)}</option>)}
           </select>
-          <button className="btn btn-ghost btn-sm" onClick={() => setNewYear({ copy: true })} disabled={busy}>+ New year</button>
         </div>
       </div>
       <div className="card-body">
         {error && <div className="alert alert-warn" role="alert">Could not load saved sessions: {error}</div>}
         {(err || tickErr) && <div className="alert alert-warn" role="alert">{err || tickErr}</div>}
+        {moved && <div className="alert alert-info" role="status">{moved}</div>}
         {loaded && !saved && !error && (
           <div className="alert alert-info">These are the dates built into the site. Your first save stores them in the shared database; from then on, edits here are what everyone sees.</div>
         )}
@@ -156,7 +156,15 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
           <button className="btn btn-primary btn-sm" onClick={() => open('workshop')} disabled={busy}>+ Workshop</button>
           <button className="btn btn-primary btn-sm" onClick={() => open('case')} disabled={busy}>+ Case review</button>
         </div>
-        {!rows.length ? <div className="empty">No sessions in {cohort.label} yet.</div> : (
+        {!rows.length ? (
+          <div className="empty cs-empty">
+            <p>No sessions in {cohort.label} yet{notStarted(cohorts, cohort) ? ' — the year starts when its first session is saved' : ''}.</p>
+            {prev && <>
+              <button className="btn btn-primary btn-sm" onClick={() => void save([copyYear(prev, cohort)])} disabled={busy}>Start from {prev.label}'s sessions</button>
+              <p className="muted">Same titles and topics, dates moved a year later; check each date.</p>
+            </>}
+          </div>
+        ) : (
           <div className="hrs-wrap">
             <table className="hrs-table cs-table" aria-label={`Sessions ${cohort.label}`}>
               <thead><tr><th>Date</th><th>Session</th><th>Time</th><th>Title</th><th title="Zoom recording uploaded to Box (Zoom deletes it after 90 days)">On Box</th><th aria-label="Edit" /></tr></thead>
@@ -211,7 +219,7 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
             </div>
             <div className="field">
               <label htmlFor="cs-date">Date</label>
-              <input id="cs-date" type="date" value={draft.date} min={cohort.start} max={cohort.end} onChange={e => set$({ date: e.target.value })} />
+              <input id="cs-date" type="date" value={draft.date} min={range.min} max={range.max} onChange={e => set$({ date: e.target.value })} />
             </div>
             <div className="field">
               <label htmlFor="cs-where">Where</label>
@@ -243,14 +251,6 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
         </>}
       </Dialog>
 
-      <Dialog open={!!newYear} title={`Add ${nextCohort(cohorts, today).label}`} onClose={() => setNewYear(null)}
-        actions={<>
-          <button className="btn btn-ghost btn-sm" onClick={() => setNewYear(null)}>Cancel</button>
-          <button className="btn btn-primary btn-sm" onClick={() => void addYear()} disabled={busy}>{busy ? 'Saving…' : 'Add year'}</button>
-        </>}>
-        <p>A new program year, July 1 – June 30. The public page switches to it on its first day; earlier years stay in its Year menu.</p>
-        <label className="cs-check"><input type="checkbox" checked={!!newYear?.copy} onChange={e => setNewYear({ copy: e.target.checked })} /> Start from {cohorts[0]?.label}'s sessions <span className="muted">— same titles and topics, dates moved one year later; check each date</span></label>
-      </Dialog>
     </section>
     </>
   );
