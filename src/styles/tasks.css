@@ -38,3 +38,6 @@
 .planner .vis-bar > div { height: 100%; background: var(--accent); border-radius: 3px; transition: width .3s; }
 .planner .vis-bar > div.complete { background: var(--ok); }
 .planner .rot-degree { font-weight: 400; color: var(--fg-2); }
+
+/* Zoom recording tasks: link to the Box folder */
+.planner .task-box { font-size: 12px; white-space: nowrap; margin-left: 8px; color: var(--accent); }

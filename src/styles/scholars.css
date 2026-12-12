@@ -192,3 +192,7 @@ button.sc-chip.sc-pick.dim { opacity: .35; }
 .sc-ad-day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 0; border-top: 1px solid var(--border); }
 .sc-day-head + .sc-ad-day { border-top: 0; padding-top: 0; }
 .sc-ad-day + .sc-clinic { border-top: 1px solid var(--border); margin-top: 0; padding-top: 12px; }
+
+/* Coordinator link back to the planner (bottom right, as on the preceptor page) */
+.scholars a.coord-link { position: fixed; bottom: 16px; right: 16px; background: var(--heading); color: #fff; border-radius: 20px; padding: 8px 16px; font-size: 12px; font-weight: 600; text-decoration: none; box-shadow: 0 2px 8px rgba(0,0,0,.3); z-index: 100; opacity: .6; }
+.scholars a.coord-link:hover, .scholars a.coord-link:focus-visible { opacity: 1; }

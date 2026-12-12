@@ -9,16 +9,18 @@ import { AvailabilityPanel } from '../components/AvailabilityPanel';
 import { RulesGuidePanel } from '../components/RulesGuidePanel';
 import { RotatorEmailsPanel } from '../components/RotatorEmailsPanel';
 import { WeeklyEmailPanel } from '../components/WeeklyEmailPanel';
+import { AcademicDayPanel } from '../components/AcademicDayPanel';
 import { CherngScholarsPanel } from '../components/CherngScholarsPanel';
 import { RotatorsPanel } from '../components/RotatorsPanel';
 import { PlanningPanel } from '../components/PlanningPanel';
 import { VisitingPanel } from '../components/VisitingPanel';
 import { DraftSchedulePanel } from '../components/DraftSchedulePanel';
 
-type PanelDef = { id: string; label: string; icon: string; sub: string };
+/** label: the sidebar name; title: the page heading when it differs (a longer, full name). */
+type PanelDef = { id: string; label: string; title?: string; icon: string; sub: string };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Planning', items: [
-    { id: 'planning', label: 'Checklist', icon: '✅', sub: 'Coordinator tasks by week, made from rotator dates' },
+    { id: 'planning', label: 'Checklist', icon: '📋', sub: 'Coordinator tasks by week, from rotator dates and Zoom recordings' },
   ] },
   { section: 'Scheduling', items: [
     { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },
@@ -28,11 +30,12 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
     { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates' },
   ] },
   { section: 'Programs', items: [
+    { id: 'academic', label: 'Academic Day', title: 'Academic Day & Case Conferences', icon: '🎤', sub: 'Zoom talks open to everyone' },
     { id: 'cherng', label: 'Cherng Scholars', icon: '🎓', sub: 'Workshops & case reviews, training hours and attendance' },
     { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker' },
   ] },
   { section: 'Reference', items: [
-    { id: 'rules', label: 'Rules & Guide', icon: '📋', sub: 'How to use this system' },
+    { id: 'rules', label: 'Rules & Guide', icon: '📖', sub: 'How to use this system' },
   ] },
 ];
 const ALL = PANELS.flatMap(s => s.items);
@@ -142,7 +145,7 @@ function PlannerShell({ email }: { email: string }) {
             {ALL.map(p => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
           <div>
-            <div className="topbar-title">{panel.label}</div>
+            <div className="topbar-title">{panel.title ?? panel.label}</div>
             <div className="topbar-sub">{panel.sub}</div>
           </div>
           <div className="topbar-actions">
@@ -158,6 +161,7 @@ function PlannerShell({ email }: { email: string }) {
           {panel.id === 'schedule' && <DraftSchedulePanel />}
           {panel.id === 'weekly' && <WeeklyEmailPanel />}
           {panel.id === 'emails' && <RotatorEmailsPanel />}
+          {panel.id === 'academic' && <AcademicDayPanel />}
           {panel.id === 'cherng' && <CherngScholarsPanel />}
           {panel.id === 'rules' && <RulesGuidePanel onOpen={setActive} panelLabel={id => ALL.find(p => p.id === id)?.label} />}
         </div>

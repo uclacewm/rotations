@@ -5,7 +5,7 @@
 import { type ISODate, type Rotator } from './rotators';
 import { addDays, mondayOf } from './weekly';
 
-export type TaskCategory = 'scheduling' | 'eval' | 'visiting';
+export type TaskCategory = 'scheduling' | 'eval' | 'visiting' | 'recording';
 export interface Task {
   id: string;
   label: string;
@@ -14,6 +14,8 @@ export interface Task {
   rotName: string;
   category: TaskCategory;
   milestone?: string;
+  /** Zoom recording tasks: the Box folder it goes to (see recordings.ts) */
+  folder?: 'talks' | 'caseReviews';
 }
 export type TaskState = Record<string, boolean>;
 
