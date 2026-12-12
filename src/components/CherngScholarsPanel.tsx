@@ -2,20 +2,20 @@
 //  • Sessions: each program year's acupuncture workshops and case reviews (date, time, Zoom or
 //    in person, title, syllabus topics, update note, cancelled). Saved to rot_docs
 //    public/cherng_sessions, which the public #/cherngscholars page reads.
-//  • Hours & Attendance: TrainingHoursPanel.
+//  • Hours & Attendance: TrainingHoursPanel (including Academic Day & Case Conference attendance).
+// The talks themselves are edited in their own panel (AcademicDayPanel), as they are open to everyone.
 // Scholar records stay in Rotators and clinic days in Draft Schedule → Cherng Scholar (shared
 // with every other rotator); this panel links there.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import '../styles/emails.css';
 import '../styles/hours.css';
 import * as api from '../lib/api';
-import { ACADEMIC_DAY, TALK_LABEL, type Cohort, type CohortSession, type TalkType } from '../data/scholars';
+import type { Cohort, CohortSession } from '../data/scholars';
 import {
   cleanTitle, newSessionId, nextCohort, parseTopics, putSession, removeSession, sessionProblems, topicsText, type SessionKind,
 } from '../lib/cherngSessions';
 import { openPanel } from '../lib/plannerNav';
 import { todayISO } from '../lib/rotators';
-import { academicSessions } from '../lib/scholars';
 import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { Dialog } from './Dialog';
 import { TrainingHoursPanel } from './TrainingHoursPanel';
@@ -37,7 +37,8 @@ export function CherngScholarsPanel() {
         </div>
         <span className="cherng-links">
           Scholars are added in <button className="btn-link" onClick={() => openPanel({ panel: 'rotators' })}>Rotators</button>; clinic days are scheduled in{' '}
-          <button className="btn-link" onClick={() => openPanel({ panel: 'schedule', tab: 'cherng' })}>Draft Schedule → Cherng Scholar</button>.
+          <button className="btn-link" onClick={() => openPanel({ panel: 'schedule', tab: 'cherng' })}>Draft Schedule → Cherng Scholar</button>; talks in{' '}
+          <button className="btn-link" onClick={() => openPanel({ panel: 'academic' })}>Academic Day &amp; Case Conferences</button>.
         </span>
       </div>
       {tab === 'sessions' ? <SessionsTab {...data} /> : <TrainingHoursPanel cohorts={data.cohorts} />}
@@ -234,104 +235,6 @@ function SessionsTab({ cohorts, saved, loaded, error, set }: ReturnType<typeof u
         <label className="cs-check"><input type="checkbox" checked={!!newYear?.copy} onChange={e => setNewYear({ copy: e.target.checked })} /> Start from {cohorts[0]?.label}'s sessions <span className="muted">— same titles and topics, dates moved one year later; check each date</span></label>
       </Dialog>
     </section>
-    <AcademicCard cohort={cohort} today={today} busy={busy} onSave={next => save(next)} />
     </>
-  );
-}
-
-// Academic Day & Case Conferences: Zoom talks, usually the 1st and 2nd Thursdays but not always.
-// Until a schedule is saved, the 1st and 2nd Thursdays stand in as placeholders. Edit the rows,
-// add or remove dates, then Save; attendance is ticked in Hours & Attendance. A talk that won't
-// happen is removed (no Cancelled box: optional talks just drop off the calendar).
-interface AdRow { id: string; date: string; time: string; talk: TalkType; title: string; speaker: string }
-const toRows = (c: Cohort): AdRow[] => academicSessions(c).filter(s => !s.cancelled)
-  .map(s => ({ id: s.id!, date: s.date, time: s.time, talk: s.talk ?? 'academic', title: s.title, speaker: s.speaker ?? '' }));
-
-function AcademicCard({ cohort, today, busy, onSave }: { cohort: Cohort; today: string; busy: boolean; onSave: (c: Cohort) => Promise<boolean> }) {
-  const [rows, setRows] = useState<AdRow[]>(() => toRows(cohort));
-  const [problems, setProblems] = useState<string[]>([]);
-  useEffect(() => { setRows(toRows(cohort)); setProblems([]); }, [cohort]);
-  // Attendance already ticked, to warn before a past talk with attendance is removed
-  const [attended, setAttended] = useState<Set<string>>(new Set());
-  useEffect(() => {
-    api.loadCherngMissed().then(m => setAttended(new Set(Object.values(m).flatMap(o => Object.keys(o)))))
-      .catch(() => { /* no warning without it */ });
-  }, []);
-  const remove = (r: AdRow) => {
-    if (r.date && r.date < today && attended.has(`ad:${r.id}`)
-      && !confirm(`Remove the ${r.date} talk? Scholars are marked as attending it, and those ticks will stop counting.`)) return;
-    setRows(rs => rs.filter(x => x.id !== r.id));
-  };
-  const placeholder = !cohort.academic;
-  const dirty = JSON.stringify(rows) !== JSON.stringify(toRows(cohort));
-  const put = (id: string, patch: Partial<AdRow>) => setRows(rs => rs.map(r => (r.id === id ? { ...r, ...patch } : r)));
-  // Add date sits at the top; the new row goes at the bottom, so bring it into view and focus its date
-  const focusId = useRef<string | null>(null);
-  const add = () => {
-    const id = newSessionId();
-    focusId.current = id;
-    setRows(rs => [...rs, { id, date: '', time: ACADEMIC_DAY.time, talk: 'academic', title: '', speaker: '' }]);
-  };
-  useEffect(() => {
-    if (!focusId.current) return;
-    const el = document.getElementById(`ad-date-${focusId.current}`);
-    focusId.current = null;
-    el?.scrollIntoView?.({ block: 'center' });
-    el?.focus();
-  }, [rows]);
-
-  async function submit() {
-    const p: string[] = [];
-    if (rows.some(r => !/^\d{4}-\d{2}-\d{2}$/.test(r.date))) p.push('Every row needs a date.');
-    else if (rows.some(r => r.date < cohort.start || r.date > cohort.end)) p.push(`Dates must be within ${cohort.label} (${cohort.start} to ${cohort.end}).`);
-    if (rows.some(r => !r.time.trim())) p.push('Every row needs a time.');
-    setProblems(p);
-    if (p.length) return;
-    const academic: CohortSession[] = [...rows].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({
-      id: r.id, date: r.date, time: r.time.trim(), format: 'zoom', talk: r.talk, title: r.title.trim(), ...(r.speaker.trim() ? { speaker: r.speaker.trim() } : {}),
-    }));
-    await onSave({ ...cohort, academic });
-  }
-
-  return (
-    <section className="card" aria-labelledby="ad-h">
-      <div className="card-head"><span aria-hidden>🎤</span><div>
-        <div className="card-title" id="ad-h">{ACADEMIC_DAY.title}</div>
-        <div className="card-sub">Zoom talks · optional each time, at least {ACADEMIC_DAY.minimum} during the year · attendance is ticked in Hours &amp; Attendance</div></div>
-        <div className="card-head-actions">
-          <button className="btn btn-ghost btn-sm" onClick={add} disabled={busy}>+ Add date</button>
-        </div>
-      </div>
-      <div className="card-body">
-        {placeholder && <div className="alert alert-info">Placeholder dates: the 1st and 2nd Thursdays. Change them to the real schedule, add dates, or remove any with × (a talk that won't happen), then Save. Pick Academic Day or Case Conference for each; talk title and speaker can be filled in later.</div>}
-        {problems.length > 0 && <div className="alert alert-warn" role="alert">{problems.join(' ')}</div>}
-        <div className="hrs-wrap">
-          <table className="hrs-table ad-table" aria-label={`Academic Day talks ${cohort.label}`}>
-            <thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Talk title</th><th>Speaker</th><th aria-label="Remove" /></tr></thead>
-            <tbody>
-              {rows.map((r, i) => (
-                <tr key={r.id} className={r.date && r.date < today ? 'past' : ''}>
-                  <td data-label="Date"><input type="date" id={`ad-date-${r.id}`} aria-label={`Date, row ${i + 1}`} value={r.date} min={cohort.start} max={cohort.end} onChange={e => put(r.id, { date: e.target.value })} /></td>
-                  <td data-label="Time"><input aria-label={`Time, row ${i + 1}`} value={r.time} onChange={e => put(r.id, { time: e.target.value })} /></td>
-                  <td data-label="Type">
-                    <select aria-label={`Type, row ${i + 1}`} value={r.talk} onChange={e => put(r.id, { talk: e.target.value as TalkType })}>
-                      {(Object.keys(TALK_LABEL) as TalkType[]).map(t => <option key={t} value={t}>{TALK_LABEL[t]}</option>)}
-                    </select>
-                  </td>
-                  <td data-label="Talk title"><input aria-label={`Talk title, row ${i + 1}`} value={r.title} placeholder="Talk title" onChange={e => put(r.id, { title: e.target.value })} /></td>
-                  <td data-label="Speaker"><input aria-label={`Speaker, row ${i + 1}`} value={r.speaker} placeholder="Speaker" onChange={e => put(r.id, { speaker: e.target.value })} /></td>
-                  <td><button className="btn btn-ghost btn-sm" aria-label={`Remove row ${i + 1}`} onClick={() => remove(r)}>×</button></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="ad-actions">
-          <span className="ad-spacer" />
-          {dirty && <button className="btn btn-ghost btn-sm" onClick={() => { setRows(toRows(cohort)); setProblems([]); }} disabled={busy}>Discard changes</button>}
-          <button className="btn btn-primary btn-sm" onClick={() => void submit()} disabled={busy || !dirty}>{busy ? 'Saving…' : 'Save'}</button>
-        </div>
-      </div>
-    </section>
   );
 }

@@ -70,15 +70,25 @@ test('Cherng Scholars → Sessions: edit, cancel and add sessions; the public pa
   await expect(page.getByLabel('Year')).toHaveValue('2026–2027');
 });
 
-test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attendance, shown on the public calendar', async ({ page, isMobile }) => {
+test('Academic Day & Case Conferences (own page under Programs): edit the placeholder dates, tick attendance in Cherng Scholars, shown on the public calendar', async ({ page, isMobile }) => {
   const state = defaultState();
   state.rotDocs.kv = { rotators_consolidated: { value: { at: '2026-11-01T00:00:00Z', count: 1 } } };
   state.rotDocs.rotators = { 301: { id: 301, name: 'Gia Example', type: 'cherng', start: '2026-10-01', preassigned: {} } };
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2026-12-10T10:00:00'));
+  const go = async (label: string) => {
+    if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label });
+    else await page.getByRole('navigation', { name: 'Planner sections' }).getByRole('button', { name: label, exact: true }).click();
+    await expect(page.locator('.topbar-title')).toHaveText(label);
+  };
   await openPanel(page, isMobile, 'Cherng Scholars');
+  // Not in Cherng Scholars → Sessions any more; a link there opens its own page
+  await expect(page.getByRole('table', { name: /Academic Day talks/ })).toHaveCount(0);
+  await page.locator('.cherng-links').getByRole('button', { name: 'Academic Day & Case Conferences' }).click();
+  await expect(page.locator('.topbar-title')).toHaveText('Academic Day & Case Conferences');
+  await expect(page.getByLabel('Program year')).toHaveValue('2026–2027');
 
-  // Sessions: placeholders (1st and 2nd Thursdays) until a schedule is saved
+  // Placeholders (1st and 2nd Thursdays) until a schedule is saved
   await expect(page.getByText('Placeholder dates: the 1st and 2nd Thursdays.')).toBeVisible();
   const talks = page.getByRole('table', { name: 'Academic Day talks 2026–2027' });
   await expect(talks.locator('tbody tr')).toHaveCount(24);
@@ -107,7 +117,8 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-07', title: 'Integrative care for low back pain', speaker: 'Dr. Sample Speaker', talk: 'academic' }));
   expect(saved()!.find(t => t.id === '2026-a1')).not.toHaveProperty('speaker');
 
-  // Hours & Attendance: 0 attended until ticked
+  // Cherng Scholars → Hours & Attendance: 0 attended until ticked
+  await go('Cherng Scholars');
   await page.getByRole('tab', { name: '⏱️ Hours & Attendance' }).click();
   const row = page.getByRole('table', { name: 'Training hours' }).getByRole('row').filter({ has: page.getByRole('rowheader', { name: /Gia Example/ }) });
   await expect(row).toContainText('0 attended');
@@ -120,7 +131,7 @@ test('Cherng Scholars → Academic Day: edit the placeholder dates, tick attenda
   await expect.poll(() => state.rotDocs.kv.cherng_missed).toEqual({ value: { 301: { 'ad:2026-a7': true } } });
 
   // Removing a past talk that someone attended asks first; saying no keeps it
-  await page.getByRole('tab', { name: /Sessions/ }).click();
+  await go('Academic Day & Case Conferences');
   let asked = '';
   page.once('dialog', d => { asked = d.message(); void d.dismiss(); });
   await page.getByRole('button', { name: 'Remove row 7' }).click(); // Oct 1, attended
