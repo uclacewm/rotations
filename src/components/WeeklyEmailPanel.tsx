@@ -1,12 +1,13 @@
-// Weekly Email: the week's rotator calendar and the email to preceptors (calendar included, ready to paste).
-// Logic lives in src/lib/weekly.ts.
+// Weekly Email: the week's rotator calendar and the email to preceptors (calendar included, ready to
+// paste). Sent before the week (Thu/Fri), so it opens on next week. Calendar, rotator list and To line
+// come from approved schedules only, with checks to look at before sending. Logic: src/lib/weekly.ts.
 import { useEffect, useMemo, useState } from 'react';
 import '../styles/emails.css';
 import '../styles/weekly.css';
 import { todayISO } from '../lib/rotators';
 import { useRotatorData } from '../lib/useRotatorData';
 import {
-  collectWeek, defaultWeek, emailHtml, emailMailto, rotatorWeeks, weekOptionLabel, weeklyEmail,
+  defaultWeek, emailHtml, emailMailto, nextMonday, rotatorWeeks, weekChecks, weekOptionLabel, weeklyEmail,
 } from '../lib/weekly';
 import { WeekCalendar } from './WeekCalendar';
 
@@ -24,13 +25,15 @@ export function WeeklyEmailPanel() {
   const [picked, setPicked] = useState('');
   const week = picked && weeks.includes(picked) ? picked : defaultWeek(weeks, today);
   const idx = weeks.indexOf(week);
-  const current = defaultWeek(weeks, today);
+  const toSend = defaultWeek(weeks, today);
 
   const [from, setFrom] = useState(readFrom);
   useEffect(() => { try { if (from.trim()) localStorage.setItem(FROM_KEY, from.trim()); } catch { /* private mode */ } }, [from]);
 
-  const rows = useMemo(() => (week ? collectWeek(week, list, history, cherngMap) : []), [week, list, history, cherngMap]);
+  // One source: the calendar shown is the one in the email, and its preceptors are the To line
   const email = useMemo(() => (week ? weeklyEmail(week, list, history, cherngMap, from) : null), [week, list, history, cherngMap, from]);
+  const rows = email?.rows ?? [];
+  const checks = useMemo(() => (email ? weekChecks(email, history) : []), [email, history]);
 
   const html = useMemo(() => (email && week ? emailHtml(email, week) : ''), [email, week]);
 
@@ -63,8 +66,8 @@ export function WeeklyEmailPanel() {
 
       <section className="card" aria-labelledby="wk-cal-h">
         <div className="card-head"><span aria-hidden>📅</span><div>
-          <div className="card-title" id="wk-cal-h">Draft Schedule to Preceptors</div>
-          <div className="card-sub">Weekly rotator calendar from saved schedules — it goes into the email below</div></div>
+          <div className="card-title" id="wk-cal-h">{week && week === nextMonday(today) ? 'Next week' : 'Week calendar'}</div>
+          <div className="card-sub">From approved schedules; it goes into the email below</div></div>
           {weeks.length > 0 && (
             <div className="card-head-actions week-nav">
               <button className="btn btn-ghost btn-sm" onClick={() => setPicked(weeks[idx - 1])} disabled={idx <= 0} aria-label="Previous week">‹ Prev</button>
@@ -73,7 +76,8 @@ export function WeeklyEmailPanel() {
                 {weeks.map(w => <option key={w} value={w}>{weekOptionLabel(w)}</option>)}
               </select>
               <button className="btn btn-ghost btn-sm" onClick={() => setPicked(weeks[idx + 1])} disabled={idx >= weeks.length - 1} aria-label="Next week">Next ›</button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setPicked(current)} disabled={week === current}>Today</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setPicked(toSend)} disabled={week === toSend}
+                title="The next week with rotators, starting next Monday">Next week to send</button>
             </div>
           )}
         </div>
@@ -113,6 +117,12 @@ export function WeeklyEmailPanel() {
               <button className="btn btn-ghost btn-sm" onClick={() => void copyText(email!.ccEmails.join('; '), 'Cc')} disabled={!email?.ccEmails.length}>Copy</button>
             </div>
           </div>
+          {email && (checks.length ? (
+            <div className="alert alert-warn wk-checks" role="region" aria-label="Before sending">
+              <strong>Before sending</strong>
+              <ul>{checks.map(c => <li key={c.kind + c.text}>{c.text}</li>)}</ul>
+            </div>
+          ) : <div className="alert alert-info wk-checks" role="region" aria-label="Before sending">✓ Every day has an approved schedule, nothing is TBD, and everyone has an email address.</div>)}
           <ol className="wk-steps">
             <li><a className={'btn btn-ghost btn-sm' + (email?.toEmails.length ? '' : ' disabled')} href={email?.toEmails.length ? emailMailto(email) : undefined}
               aria-disabled={!email?.toEmails.length}>✉️ Open in email app</a> — To, Cc and Subject are filled in</li>

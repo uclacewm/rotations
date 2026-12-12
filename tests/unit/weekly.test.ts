@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Rotator, SchedEntry } from '../../src/lib/rotators';
 import {
   addDays, cellFor, chipFor, calendarText, cellLines, collectWeek, defaultWeek, doubleBooked, emailHtml, emailMailto, emailRotators, legend, locAbbr,
-  mondayOf, providerLoc, providersThisWeek, recipients, rotatorLabel, rotatorWeeks, weekDates, weekOptionLabel,
-  weekRangeShort, weeklyEmail, NO_PROVIDERS_TO,
+  doubleBookedDays, mondayOf, providerLoc, providersThisWeek, recipients, rotatorLabel, rotatorOn, rotatorWeeks, weekChecks, weekDates,
+  weekOptionLabel, weekRangeShort, weeklyEmail, NO_PROVIDERS_TO,
 } from '../../src/lib/weekly';
 
 // Made-up rotators only: real names never go in the repo. Providers are real
@@ -17,7 +17,7 @@ const later: Rotator = { id: 5, name: 'Eve Later', type: 'ms4', start: '2027-01-
 const all = [ms4, res, fel, cherng, later];
 
 const sched = (r: Rotator, rows: SchedEntry['resGrid'], over: Partial<SchedEntry> = {}): SchedEntry =>
-  ({ key: `${r.id}`, rotatorId: r.id, rotatorName: r.name, resGrid: rows, savedAt: '2026-12-01', ...over });
+  ({ key: `${r.id}`, rotatorId: r.id, rotatorName: r.name, resGrid: rows, savedAt: '2026-12-01', approved: true, ...over });
 
 describe('weeks', () => {
   it('does date arithmetic on local days', () => {
@@ -29,11 +29,24 @@ describe('weeks', () => {
     expect(weekRangeShort(MON)).toBe('12/7/26 – 12/11/26');
   });
 
-  it('lists every week a rotator is on, and picks the current one', () => {
+  it('lists every week a rotator is on, and opens on next week (the email goes out before the week)', () => {
     const weeks = rotatorWeeks([ms4, fel, { id: 9, name: 'x', dateRanges: [{ start: '2027-02-05', end: '2027-02-08' }] }]);
     expect(weeks).toEqual(['2026-11-30', MON, '2026-12-14', '2027-02-01', '2027-02-08']);
-    expect(defaultWeek(weeks, '2026-12-09')).toBe(MON);
+    expect(defaultWeek(weeks, '2026-12-03')).toBe(MON);           // Thursday → next week
+    expect(defaultWeek(weeks, '2026-12-11')).toBe('2026-12-14');  // Friday → next week
+    expect(defaultWeek(weeks, '2026-12-18')).toBe('2027-02-01');  // no rotators next week: the next week that has some
     expect(defaultWeek(weeks, '2026-01-01')).toBe('2026-11-30');
+    expect(defaultWeek(weeks, '2027-06-01')).toBe('2027-02-08');  // all past: the last week
+  });
+
+  it('a scattered rotator is on only their own dates, even with a start–end around them', () => {
+    const r: Rotator = { id: 8, name: 'x', type: 'fellow', start: '2026-12-10', end: '2026-12-17', dateSessions: [{ date: '2026-12-10' }, { date: '2026-12-17' }] };
+    expect(rotatorOn(r, '2026-12-11')).toBe(false);
+    expect(rotatorOn(r, '2026-12-17')).toBe(true);
+    expect(rotatorWeeks([r])).toEqual([MON, '2026-12-14']);
+    // A two-block rotator isn't listed in the gap between blocks
+    const two: Rotator = { id: 9, name: 'y', type: 'ms4', start: '2026-11-30', end: '2026-12-18', dateRanges: [{ start: '2026-11-30', end: '2026-12-04' }, { start: '2026-12-14', end: '2026-12-18' }] };
+    expect(emailRotators([two], MON)).toEqual([]);
   });
 });
 
@@ -62,8 +75,13 @@ describe('calendar', () => {
     expect(c.days['2026-12-10']).toMatchObject({ dayType: 'unbuilt', am: '__locked__', pm: '' });
   });
 
-  it('flags providers booked for two rotators in the week', () => {
-    expect([...doubleBooked(rows)]).toEqual(['Katie Hu']);
+  it('flags preceptors with two rotators the same day (Dr. Ka-Kit Hui excepted), not the same week', () => {
+    expect([...doubleBooked(rows)]).toEqual(['Katie Hu']); // 12/9: Ada AM, Ben PM
+    const r2 = collectWeek(MON, [ms4, res], [
+      sched(ms4, [{ date: '2026-12-09', dayType: 'clinical', am: 'Mary Fok', pm: 'Ka-Kit Hui' }]),
+      sched(res, [{ date: '2026-12-10', dayType: 'clinical', am: 'Mary Fok', pm: 'Ka-Kit Hui' }, { date: '2026-12-09', dayType: 'clinical', am: '', pm: 'Ka-Kit Hui' }]),
+    ], {});
+    expect([...doubleBookedDays(r2)]).toEqual([]);
   });
 
   it('turns days into cells', () => {
@@ -95,12 +113,39 @@ describe('weekly email', () => {
     expect(emailRotators(all, MON).map(r => r.id)).toEqual([1, 2, 3, 4]);
   });
 
-  it('collects providers from the best saved schedule and Cherng pre-assignments', () => {
+  it('uses approved schedules only: the calendar and the To line always agree, never a newer draft', () => {
     const history = [
       sched(ms4, [{ date: '2026-12-07', dayType: 'clinical', am: 'Alan Chu', pm: 'Online Curriculum' }], { key: 'draft', approved: false, savedAt: '2026-12-05' }),
       sched(ms4, [{ date: '2026-12-07', dayType: 'clinical', am: 'Katie Hu', pm: '__out__' }], { key: 'ok', approved: true, savedAt: '2026-12-01' }),
     ];
-    expect(providersThisWeek(emailRotators(all, MON), MON, history, { '4:2026-12-08': { am: 'Mary Fok' } })).toEqual(['Katie Hu', 'Mary Fok']);
+    const e = weeklyEmail(MON, all, history, { '4:2026-12-08': { am: 'Mary Fok', pm: '' } }, '');
+    expect(providersThisWeek(e.rows)).toEqual(['Katie Hu', 'Mary Fok']);
+    expect(e.rows[0].days['2026-12-07']).toMatchObject({ am: 'Katie Hu' });
+    expect(e.toEmails).toEqual(['KHu@mednet.ucla.edu', 'MFok@mednet.ucla.edu']);
+    expect(e.body).not.toContain('Alan Chu');
+  });
+
+  it('lists what to check before sending', () => {
+    const history = [
+      sched(ms4, [
+        { date: '2026-12-07', dayType: 'clinical', am: 'Katie Hu', pm: '' },
+        { date: '2026-12-08', dayType: 'clinical', am: 'Tracey Tan', pm: 'Nova Newdoc' },
+        { date: '2026-12-09', dayType: 'clinical', am: 'Mary Fok', pm: 'Mary Fok' },
+        { date: '2026-12-10', dayType: 'online' }, { date: '2026-12-11', dayType: 'online' },
+      ]),
+      sched(res, [{ date: '2026-12-09', dayType: 'clinical', am: 'Mary Fok', pm: '' }, { date: '2026-12-10', dayType: 'online' }]),
+      sched(res, [{ date: '2026-12-11', dayType: 'clinical', am: 'Alan Chu', pm: '' }], { key: 'd', approved: false }),
+    ];
+    const e = weeklyEmail(MON, [ms4, res], history, {}, '');
+    expect(e.toEmails).toContain('QTan@mednet.ucla.edu');
+    expect(weekChecks(e, history).map(c => c.text)).toEqual([
+      'Ben Sample: no approved schedule for Fri 12/11 (a draft is saved; approve it in Draft Schedule)',
+      'Half-days still TBD: Ada Example (1), Ben Sample (1)',
+      'Mary Fok has two rotators on Wed 12/9',
+      'No email address on file for Nova Newdoc: add them to the To line by hand',
+    ]);
+    const ok = weeklyEmail(MON, [ms4], [sched(ms4, weekDates(MON).map(date => ({ date, dayType: 'online' })))], {}, '');
+    expect(weekChecks(ok, [])).toEqual([]);
   });
 
   it('builds To and Cc: scheduled providers move out of Cc, and the sender is left off', () => {

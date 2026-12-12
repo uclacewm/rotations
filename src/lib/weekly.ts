@@ -2,8 +2,9 @@
 // (getAllWeeksAcrossGrids, collectWeekData, renderSharedCalTable/provChip, buildWeeklyEmail).
 import { LOC_OVERRIDES, PROVIDER_EMAILS, WEEKLY_CC } from '../data/contacts';
 import { UCLA_HOLIDAYS } from '../data/holidays';
+import { MULTI_OK } from '../data/scheduling';
 import { SCHEDULE, DAYS, type Day, type Tier } from './providers';
-import { todayISO, type CherngMap, type ISODate, type Rotator, type SchedEntry } from './rotators';
+import { sessionDates, todayISO, type CherngMap, type ISODate, type Rotator, type SchedEntry } from './rotators';
 
 // ---------- dates ----------
 const toDate = (iso: ISODate) => new Date(iso + 'T00:00:00');
@@ -46,36 +47,53 @@ function weekdaysBetween(start: ISODate, end: ISODate): ISODate[] {
   return out;
 }
 
+/**
+ * Whether a rotator is on a date: their specific dates (scattered rotators), else their date
+ * ranges, else start–end. One rule for the week list, the calendar and the email.
+ */
+export function rotatorOn(r: Rotator, d: ISODate): boolean {
+  const days = sessionDates(r);
+  if (days) return days.includes(d);
+  if (r.dateRanges?.length) return r.dateRanges.some(({ start, end }) => d >= start && d <= end);
+  return !!(r.start && r.end && d >= r.start && d <= r.end);
+}
+
 /** Every Monday on which any rotator has a day. */
 export function rotatorWeeks(rotators: Rotator[]): ISODate[] {
   const weeks = new Set<ISODate>();
   for (const r of rotators) {
-    r.dates?.forEach(d => weeks.add(mondayOf(d)));
-    r.dateRanges?.forEach(({ start, end }) => weekdaysBetween(start, end).forEach(d => weeks.add(mondayOf(d))));
-    if (!r.dates && !r.dateRanges && r.start && r.end) weekdaysBetween(r.start, r.end).forEach(d => weeks.add(mondayOf(d)));
+    const days = sessionDates(r);
+    if (days) days.forEach(d => weeks.add(mondayOf(d)));
+    else if (r.dateRanges?.length) r.dateRanges.forEach(({ start, end }) => weekdaysBetween(start, end).forEach(d => weeks.add(mondayOf(d))));
+    else if (r.start && r.end) weekdaysBetween(r.start, r.end).forEach(d => weeks.add(mondayOf(d)));
   }
   return [...weeks].sort();
 }
 
-/** The latest week that has started, else the first week. */
+/** Monday of the week after the date's week. */
+export const nextMonday = (iso: ISODate) => addDays(mondayOf(iso), 7);
+
+/**
+ * The week to send: the email goes out before the week (Thu/Fri), so next week, or the first
+ * later week with rotators; the last week once all are past.
+ */
 export function defaultWeek(weeks: ISODate[], today: ISODate): ISODate {
-  const mon = mondayOf(today);
-  let best = weeks[0] ?? '';
-  for (const w of weeks) if (w <= mon) best = w;
-  return best;
+  const next = nextMonday(today);
+  return weeks.find(w => w >= next) ?? weeks[weeks.length - 1] ?? '';
 }
 
 // ---------- calendar ----------
 export interface DayInfo { dayType: string; am: string; pm: string; amLoc?: string; pmLoc?: string }
 export interface WeekRow { rotId: string; rotName: string; rotType: string; days: Record<ISODate, DayInfo | null> }
 
-function activeDatesInWeek(r: Rotator, dates: ISODate[]): Set<ISODate> {
-  const out = new Set<ISODate>();
-  r.dates?.forEach(d => { if (dates.includes(d)) out.add(d); });
-  r.dateRanges?.forEach(({ start, end }) => dates.forEach(d => { if (d >= start && d <= end) out.add(d); }));
-  if (!r.dates && !r.dateRanges && r.start && r.end) dates.forEach(d => { if (d >= r.start! && d <= r.end!) out.add(d); });
-  return out;
+/** The rotator's days in the week. Cherng scholars come only on their session dates (approved, or listed), not every day of the year. */
+function activeDatesInWeek(r: Rotator, dates: ISODate[], cherng: CherngMap): Set<ISODate> {
+  if (r.type === 'cherng') return new Set(dates.filter(d => r.dates?.includes(d) || !!cherng[`${r.id}:${d}`]));
+  return new Set(dates.filter(d => rotatorOn(r, d)));
 }
+
+/** Only approved schedules: what preceptors are sent. */
+export const approvedOnly = (history: SchedEntry[]) => history.filter(h => h.approved);
 
 const DOW: Day[] = ['mon', 'tue', 'wed', 'thu', 'fri'];
 function dayKey(iso: ISODate): Day | undefined {
@@ -108,12 +126,14 @@ export function providerLoc(name: string, iso: ISODate): string {
 export function collectWeek(monday: ISODate, rotators: Rotator[], history: SchedEntry[], cherng: CherngMap): WeekRow[] {
   const dates = weekDates(monday);
   const saved = new Map<string, DayInfo>();
+  // An entry saved without a rotator id is matched by name
+  const idOf = (h: SchedEntry) => String(h.rotatorId ?? rotators.find(r => r.name === h.rotatorName)?.id ?? '');
   for (const h of history) { // newest first: first match wins
     const grid = h.ms4Grid || h.resGrid;
     if (!grid) continue;
     for (const row of grid) {
       if (!row.date) continue;
-      const k = `${h.rotatorId ?? ''}:${row.date}`;
+      const k = `${idOf(h)}:${row.date}`;
       if (saved.has(k)) continue;
       saved.set(k, {
         dayType: row.dayType || 'clinical', am: row.am || '', pm: row.pm || '',
@@ -124,10 +144,7 @@ export function collectWeek(monday: ISODate, rotators: Rotator[], history: Sched
   const rows: WeekRow[] = [];
   for (const r of rotators) {
     const id = String(r.id);
-    // Cherng scholars come only on their session dates, not every day of the year.
-    const active = r.type === 'cherng'
-      ? new Set(dates.filter(d => saved.has(`${id}:${d}`) || cherng[`${id}:${d}`]))
-      : activeDatesInWeek(r, dates);
+    const active = activeDatesInWeek(r, dates, cherng);
     if (!active.size) continue;
     // (Scholars' sessions carry their own AM/PM providers, so their per-date half-day settings don't lock a half.)
     const locks = new Map(r.type === 'cherng' ? [] : (r.dateSessions ?? []).filter(s => s.date && s.session).map(s => [s.date, s.session!.toLowerCase()]));
@@ -156,17 +173,24 @@ export function collectWeek(monday: ISODate, rotators: Rotator[], history: Sched
 const NOT_PROVIDERS = new Set(['', 'Online Curriculum', '__out__', '__conflict__', '__locked__', '__blocked__']);
 
 /**
- * Providers booked for two or more rotators in the week (shown with a warning).
- * Counts rotators, so AM and PM with the same rotator isn't flagged (legacy counted half-days).
+ * Preceptors with two or more rotators on the same day, by date (the one-rotator-per-preceptor-
+ * per-day rule; Dr. Ka-Kit Hui and Dr. Ma excepted). AM and PM with the same rotator is fine.
  */
-export function doubleBooked(rows: WeekRow[]): Set<string> {
-  const who = new Map<string, Set<string>>();
-  for (const r of rows) for (const info of Object.values(r.days)) {
+export function doubleBookedDays(rows: WeekRow[]): Map<string, ISODate[]> {
+  const who = new Map<string, Set<string>>(); // "date|name" → rotator ids
+  for (const r of rows) for (const [d, info] of Object.entries(r.days)) {
     if (!info || info.dayType !== 'clinical') continue;
-    for (const v of [info.am, info.pm]) if (!NOT_PROVIDERS.has(v)) (who.get(v) ?? who.set(v, new Set()).get(v)!).add(r.rotId);
+    for (const v of [info.am, info.pm]) if (!NOT_PROVIDERS.has(v) && !MULTI_OK.has(v)) {
+      const k = `${d}|${v}`;
+      (who.get(k) ?? who.set(k, new Set()).get(k)!).add(r.rotId);
+    }
   }
-  return new Set([...who].filter(([, s]) => s.size >= 2).map(([v]) => v));
+  const out = new Map<string, ISODate[]>();
+  for (const [k, ids] of who) if (ids.size >= 2) { const [d, v] = k.split('|'); out.set(v, [...(out.get(v) ?? []), d].sort()); }
+  return out;
 }
+/** Preceptors with two rotators on some day of the week (marked ⚠️ in the calendar). */
+export const doubleBooked = (rows: WeekRow[]): Set<string> => new Set(doubleBookedDays(rows).keys());
 
 export function locAbbr(loc: string): string {
   if (!loc) return '';
@@ -216,11 +240,7 @@ export function cellFor(info: DayInfo | null, rotType: string, booked: Set<strin
 /** Rotators on the email: listed dates in the week, or a start–end overlapping it. */
 export function emailRotators(rotators: Rotator[], monday: ISODate, cherng: CherngMap = {}): Rotator[] {
   const dates = weekDates(monday);
-  return rotators.filter(r => {
-    // Cherng scholars come only on their session days, not every week of the year
-    if (r.type === 'cherng') return dates.some(d => r.dates?.includes(d) || !!cherng[`${r.id}:${d}`]);
-    return r.dates?.length ? r.dates.some(d => dates.includes(d)) : !!(r.start && r.end && r.start <= dates[4] && r.end >= dates[0]);
-  });
+  return rotators.filter(r => activeDatesInWeek(r, dates, cherng).size > 0);
 }
 
 /** "MD, UCLA IM PGY2" style label. (Legacy: rotatorLabel.) */
@@ -239,22 +259,12 @@ export function rotatorLabel(r: Rotator): string {
   return join([degree, join([affil || 'UCLA', specialty, year], ' ')], ', ') || r.type || '';
 }
 
-/** Providers with a clinical session this week, from saved schedules and Cherng pre-assignments. */
-export function providersThisWeek(active: Rotator[], monday: ISODate, history: SchedEntry[], cherng: CherngMap): string[] {
-  const dates = weekDates(monday);
+/** Providers with a clinical half-day in the week's calendar: the To line is exactly who the calendar shows. */
+export function providersThisWeek(rows: WeekRow[]): string[] {
   const used = new Set<string>();
-  const add = (v: string | undefined) => { if (v && !NOT_PROVIDERS.has(v)) used.add(v); };
-  for (const r of active) {
-    const entries = history.filter(h => (String(h.rotatorId) === String(r.id) || h.rotatorName === r.name)
-      && (h.ms4Grid || h.resGrid)?.some(row => dates.includes(row.date)));
-    if (entries.length) {
-      // Approved first, then newest
-      entries.sort((a, b) => (a.approved !== b.approved ? (a.approved ? -1 : 1) : (b.savedAt || '').localeCompare(a.savedAt || '')));
-      for (const row of entries[0].ms4Grid || entries[0].resGrid || []) {
-        if (dates.includes(row.date) && row.dayType === 'clinical') { add(row.am); add(row.pm); }
-      }
-    }
-    if ((r.type || '').toLowerCase() === 'cherng') for (const d of dates) { const c = cherng[`${r.id}:${d}`]; add(c?.am); add(c?.pm); }
+  for (const r of rows) for (const info of Object.values(r.days)) {
+    if (!info || info.dayType !== 'clinical') continue;
+    for (const v of [info.am, info.pm]) if (v && !NOT_PROVIDERS.has(v)) used.add(v);
   }
   return [...used].sort();
 }
@@ -303,13 +313,20 @@ export interface WeeklyEmail {
   /** Addresses only, for a mailto link */
   toEmails: string[];
   ccEmails: string[];
+  /** Scheduled preceptors with no address on file (left off the To addresses) */
+  noEmail: string[];
 }
 
+/**
+ * The email for a week. Calendar, rotator list and To line all come from the same rows, built
+ * from approved schedules only (drafts are never sent to preceptors; see weekChecks).
+ */
 export function weeklyEmail(monday: ISODate, rotators: Rotator[], history: SchedEntry[], cherng: CherngMap, fromName: string): WeeklyEmail {
   const range = weekRangeShort(monday);
-  const active = emailRotators(rotators, monday, cherng);
-  const { to, cc } = recipients(providersThisWeek(active, monday, history, cherng), fromName);
-  const rows = collectWeek(monday, rotators, history, cherng);
+  const rows = collectWeek(monday, rotators, approvedOnly(history), cherng);
+  const ids = new Set(rows.map(r => r.rotId));
+  const active = rotators.filter(r => ids.has(String(r.id)));
+  const { to, cc } = recipients(providersThisWeek(rows), fromName);
   const lines = active.length ? active.map(r => `• ${r.name}, ${rotatorLabel(r)}`) : ['• [No rotators found for this week]'];
   const before = [
     'Hi everyone,',
@@ -325,7 +342,43 @@ export function weeklyEmail(monday: ISODate, rotators: Rotator[], history: Sched
   return {
     subject: `Weekly Rotator's Schedule - ${range}`, to: to.length ? fmtRecipients(to) : NO_PROVIDERS_TO, cc: fmtRecipients(cc),
     body, before, after, rows, toEmails: to.map(t => t.email).filter(Boolean), ccEmails: cc.map(c => c.email).filter(Boolean),
+    noEmail: to.filter(t => !t.email).map(t => t.name),
   };
+}
+
+// ---------- checks before sending ----------
+export interface WeekCheck { kind: 'unapproved' | 'tbd' | 'double' | 'noEmail'; text: string }
+
+const shortDay = (iso: ISODate) => `${DAY_LONG[toDate(iso).getDay() - 1] ?? ''} ${monthDay(iso)}`;
+
+/**
+ * What to look at before sending (warnings only; they never stop the email): rotators whose days
+ * have no approved schedule (a draft saved in this browser is named), half-days still TBD,
+ * preceptors with two rotators the same day, and preceptors with no email address.
+ */
+export function weekChecks(e: WeeklyEmail, history: SchedEntry[]): WeekCheck[] {
+  const out: WeekCheck[] = [];
+  const tbd: string[] = [];
+  for (const r of e.rows) {
+    const days = Object.entries(r.days).filter(([, i]) => i?.dayType === 'unbuilt').map(([d]) => d).sort();
+    // Cherng scholars' sessions are approved in Draft Schedule → Cherng Scholar and come through as pre-assignments
+    if (days.length) {
+      const draft = history.some(h => !h.approved && (String(h.rotatorId) === r.rotId || h.rotatorName === r.rotName)
+        && (h.ms4Grid || h.resGrid)?.some(row => days.includes(row.date)));
+      const when = days.length === 1 ? shortDay(days[0]) : `${days.length} days`;
+      out.push({ kind: 'unapproved', text: `${r.rotName}: no approved schedule for ${when}${draft ? ' (a draft is saved; approve it in Draft Schedule)' : ''}` });
+    }
+    let n = 0;
+    for (const info of Object.values(r.days)) {
+      if (!info || info.dayType !== 'clinical') continue;
+      for (const v of [info.am, info.pm]) if (chipFor(v, r.rotType, '', new Set()).kind === 'tbd') n++;
+    }
+    if (n) tbd.push(`${r.rotName} (${n})`);
+  }
+  if (tbd.length) out.push({ kind: 'tbd', text: `Half-days still TBD: ${tbd.join(', ')}` });
+  for (const [name, days] of doubleBookedDays(e.rows)) out.push({ kind: 'double', text: `${name} has two rotators on ${days.map(shortDay).join(', ')}` });
+  if (e.noEmail.length) out.push({ kind: 'noEmail', text: `No email address on file for ${e.noEmail.join(', ')}: add them to the To line by hand` });
+  return out;
 }
 
 // ---------- the calendar in the email ----------

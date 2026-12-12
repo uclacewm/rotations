@@ -12,15 +12,22 @@ test('Weekly Email shows the week calendar and builds the preceptor email', asyn
   else await page.getByRole('button', { name: 'Weekly Email' }).click();
   await expect(page.locator('.topbar-title')).toHaveText('Weekly Email');
 
-  // All mock rotators are in the future, so the first week is shown
+  // All mock rotators are in the future, so the first week with rotators after this one is shown
   const week = page.getByLabel('Week', { exact: true });
   await expect(week).toHaveValue('2099-03-02');
+  await expect(page.getByRole('button', { name: 'Next week to send' })).toBeDisabled();
   await expect(page.getByRole('table', { name: /Rotator schedule/ }).getByRole('row', { name: /Ada Example/ })).toContainText('TBD');
+  const checks = page.getByRole('region', { name: 'Before sending' });
+  await expect(checks).toContainText('Ada Example: no approved schedule for 5 days');
 
   await week.selectOption({ label: 'May 4 – May 8, 2099' });
   const row = page.getByRole('table', { name: /Rotator schedule/ }).getByRole('row', { name: /Cy Test/ });
   await expect(row).toContainText('Mary Fok, MD');
   await expect(page.getByLabel('Previous week')).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Next week to send' })).toBeEnabled();
+  // Cy Test comes on their own dates only (Thu 5/7 PM), not the Friday after
+  await expect(row.locator('td').nth(4)).not.toContainText('TBD');
+  await expect(checks).toContainText('✓ Every day has an approved schedule');
 
   await page.getByLabel('From name').fill('Pat');
   await expect(page.locator('#wk-subject')).toHaveText("Weekly Rotator's Schedule - 5/4/99 – 5/8/99");
