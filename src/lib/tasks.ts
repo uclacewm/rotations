@@ -108,7 +108,7 @@ function lastActiveDay(r: Rotator, today: ISODate): ISODate {
 
 /**
  * Every task for rotators that aren't finished, plus one "weekly provider email"
- * per clinic week (due the Monday of the week before), sorted by due date.
+ * per clinic week (due the Thursday of the week before), sorted by due date.
  * Legacy also made provider-email tasks for finished block rotators; those are left out.
  */
 export function planningTasks(rotators: Rotator[], today: ISODate): Task[] {
@@ -117,7 +117,7 @@ export function planningTasks(rotators: Rotator[], today: ISODate): Task[] {
     ...schedulingTasks(r, today),
     ...((r.type || '').toLowerCase() === 'visiting' ? visitingTasks(r) : []),
   ]);
-  const provWeeks = new Map<ISODate, ISODate>(); // email Monday → clinic week Monday
+  const provWeeks = new Map<ISODate, ISODate>(); // Monday of the week before → clinic week Monday
   for (const r of current) {
     const dates = sessionDateList(r);
     if (dates.length) {
@@ -129,8 +129,9 @@ export function planningTasks(rotators: Rotator[], today: ISODate): Task[] {
       provWeeks.set(mondayWeekBefore(r.start!), mondayOf(r.start!));
     }
   }
-  for (const [due, wk] of provWeeks) {
-    tasks.push({ id: `prov-email-week-${due}`, label: 'Send weekly provider email', due, rotName: `${monDay(wk)} – ${monDay(addDays(wk, 4))}`, category: 'scheduling' });
+  // Sent on the Thursday before the clinic week; the id keeps the Monday so saved checkmarks still apply.
+  for (const [key, wk] of provWeeks) {
+    tasks.push({ id: `prov-email-week-${key}`, label: 'Send weekly provider email', due: addDays(key, 3), rotName: `${monDay(wk)} – ${monDay(addDays(wk, 4))}`, category: 'scheduling' });
   }
   return tasks.sort((a, b) => a.due.localeCompare(b.due));
 }

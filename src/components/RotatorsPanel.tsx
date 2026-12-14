@@ -16,7 +16,6 @@ import {
 } from '../lib/rotatorList';
 import { useRotatorData } from '../lib/useRotatorData';
 import { Dialog } from './Dialog';
-import { EvaluationsCard } from './EvaluationsCard';
 import { Toast, useToast } from './Toast';
 
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -85,7 +84,6 @@ export function RotatorsPanel() {
       )}
       {/* Folded cards first, so the top stays short; "Add a rotator" sits right above the list it adds to. */}
       <MonthCalendar rotators={list} today={today} />
-      <EvaluationsCard rotators={list} history={history} today={today} />
       <AddRotator onAdd={add} busy={busy} />
 
       <section className="card" aria-labelledby="rot-list-h">

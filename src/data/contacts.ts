@@ -8,6 +8,7 @@ export const PROVIDER_EMAILS: Record<string, string> = {
   'Edward Hui': 'EHui@mednet.ucla.edu',
   'Katie Hu': 'KHu@mednet.ucla.edu',
   'Mary Fok': 'MFok@mednet.ucla.edu',
+  'Tracey Tan': 'QTan@mednet.ucla.edu',
   'Sara Ptasnik': 'SPtasnik@mednet.ucla.edu',
   'Pranav Sharma': 'PJSharma@mednet.ucla.edu',
   'Payam Bokhoor': 'PBBokhoor@mednet.ucla.edu',

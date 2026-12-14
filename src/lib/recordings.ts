@@ -1,6 +1,6 @@
 // Zoom recordings → Box. Zoom keeps cloud recordings for 90 days, so every Zoom session the
-// coordinator records (Academic Day & Case Conference talks, Cherng case reviews) gets a Checklist
-// task to upload it to Box, due a week after the session. The tick is a normal Checklist
+// coordinator records (Academic Day & Case Conference talks, Cherng case reviews) gets a Home
+// task to upload it to Box, due a week after the session. The tick is a normal task
 // checkmark (rot_docs task_state/rec-<session id>, coordinators only) and is shared with the
 // "Box" checkboxes on the Academic Day and Cherng Scholars pages. Pure.
 import { TALK_LABEL, type Cohort, type CohortSession } from '../data/scholars';
