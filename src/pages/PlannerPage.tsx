@@ -21,7 +21,7 @@ type PanelDef = { id: string; label: string; title?: string; icon: string; sub: 
 export const PANELS: { section: string; items: PanelDef[] }[] = [
   // Home has no section heading: it sits on its own at the top. Its id stays "planning" so a saved panel still opens it.
   { section: '', items: [
-    { id: 'planning', label: 'Home', icon: '🏠', sub: 'What needs you, what’s coming up and what’s happening this week' },
+    { id: 'planning', label: 'Home', icon: '🏠', sub: 'What to do, what’s happening this week and what’s coming up' },
   ] },
   { section: 'Scheduling', items: [
     { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },
