@@ -66,7 +66,7 @@ export interface SchedEntry {
 
 export const TYPE_LABELS: Record<string, string> = {
   ms4: 'MS4', fellow: 'Fellow', hpm: 'HPM Fellow', resident: 'Resident',
-  external: 'Visiting', visiting: 'Visiting', cherng: 'Cherng Scholar',
+  visiting: 'Visiting', cherng: 'Cherng Scholar',
 };
 
 const sameId = (a: unknown, b: unknown) => String(a) === String(b);
@@ -141,6 +141,12 @@ export function consolidateRotators(seed: Rotator[], saved: Rotator[], tombstone
 }
 
 /** The planner's rotator list once consolidated: saved records, minus deleted ones. */
+/** Older records say "external" for a visiting rotator; it means the same, so it's read as "visiting". */
+export function withVisitingType<T extends { type?: string; rotatorType?: string }>(r: T): T {
+  if (!r || (r.type !== 'external' && r.rotatorType !== 'external')) return r;
+  return { ...r, ...(r.type === 'external' ? { type: 'visiting' } : {}), ...(r.rotatorType === 'external' ? { rotatorType: 'visiting' } : {}) };
+}
+
 export function recordRotators(saved: Rotator[], tombstones: Iterable<string>): Rotator[] {
   const dead = new Set([...tombstones].map(String));
   return saved.filter(r => r && r.id != null && r.name && !dead.has(String(r.id)))

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { VISITING_STEPS } from '../../src/data/visiting';
-import type { Rotator } from '../../src/lib/rotators';
+import { withVisitingType, type Rotator } from '../../src/lib/rotators';
 import { planningTasks, visitingTasks } from '../../src/lib/tasks';
 import { stepHow, stepStatus, visitingCards, waitingIds, withSkipped, type VisitingInfo } from '../../src/lib/visiting';
 
 // Made-up people only. Today is Wed 2099-03-04.
 const today = '2099-03-04';
 const dee: Rotator = { id: 4, name: 'Dee Visit', type: 'visiting', start: '2099-09-07', end: '2099-09-18' };
-const eli: Rotator = { id: 6, name: 'Eli External', type: 'external', start: '2099-05-04', end: '2099-05-15' };
-const old: Rotator = { id: 5, name: 'Eve Past', type: 'external', start: '2098-01-05', end: '2098-01-16' };
+const eli: Rotator = { id: 6, name: 'Eli Later', type: 'visiting', start: '2099-05-04', end: '2099-05-15' };
+const old: Rotator = { id: 5, name: 'Eve Past', type: 'visiting', start: '2098-01-05', end: '2098-01-16' };
 const none: VisitingInfo = { steps: {}, rotators: {} };
 
 describe('visitingTasks', () => {
@@ -25,7 +25,7 @@ describe('visitingTasks', () => {
 });
 
 describe('planningTasks for visiting rotators', () => {
-  it('treats "external" like "visiting", with no separate rotator email or evaluation task', () => {
+  it('gives onboarding steps, with no separate rotator email or evaluation task', () => {
     const tasks = planningTasks([dee, eli], today);
     expect(tasks.filter(t => t.id.endsWith('-6') && t.category === 'visiting')).toHaveLength(VISITING_STEPS.length);
     expect(tasks.map(t => t.id)).toEqual(expect.arrayContaining(['draft-4', 'draft-6']));
@@ -55,12 +55,21 @@ describe('visitingCards', () => {
   it('shows the next step, overdue and waiting counts; current rotators first', () => {
     const info: VisitingInfo = { steps: { 'vis-confirm-6': 'waiting', 'vis-pd-6': 'skipped' }, rotators: {} };
     const cards = visitingCards([old, dee, eli], { 'vis-inquiry-6': true }, info, today);
-    expect(cards.map(c => [c.rotator.name, c.finished])).toEqual([['Eli External', false], ['Dee Visit', false], ['Eve Past', true]]);
+    expect(cards.map(c => [c.rotator.name, c.finished])).toEqual([['Eli Later', false], ['Dee Visit', false], ['Eve Past', true]]);
     const e = cards[0];
     expect([e.done, e.waiting, e.next?.id]).toEqual([2, 1, 'vis-aa-6']);
     expect(e.overdue).toBe(5); // aa, pla, docs, lra and gme are past due
     expect(e.phases.map(p => p.label)[0]).toBe('6+ months · Inquiry and approval');
     expect(cards[1].next?.id).toBe('vis-inquiry-4');
     expect(visitingCards([dee], {}, none, today)[0].overdue).toBe(0);
+  });
+});
+
+describe('withVisitingType', () => {
+  it('reads older "external" records and schedules as "visiting"', () => {
+    expect(withVisitingType({ id: 1, name: 'A', type: 'external' }).type).toBe('visiting');
+    expect(withVisitingType({ key: 'k', rotatorType: 'external' }).rotatorType).toBe('visiting');
+    const r = { id: 2, name: 'B', type: 'resident' };
+    expect(withVisitingType(r)).toBe(r);
   });
 });

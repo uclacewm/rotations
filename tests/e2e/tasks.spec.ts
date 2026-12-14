@@ -50,12 +50,12 @@ test('Home: first-visit tip opens the Guide and can be hidden', async ({ page, i
 test('Visiting Onboarding: next step, step status, how-to, Box link and notes; Home follows', async ({ page, isMobile }) => {
   const state = defaultState();
   (state.rotDocs.private.seed as { seed_rotators: unknown[] }).seed_rotators.push(
-    { id: 104, name: 'Dee Visit', type: 'external', start: '2099-08-17', end: '2099-08-28', affil: 'UCSF' });
+    { id: 104, name: 'Dee Visit', type: 'visiting', start: '2099-08-17', end: '2099-08-28', affil: 'UCSF' });
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2099-03-04T10:00:00'));
   await openPanel(page, isMobile, 'Visiting Onboarding');
 
-  // Folded to the next step ("external" is a visiting rotator too)
+  // Folded to the next step
   const card = page.locator('details.vis-card', { hasText: 'Dee Visit' });
   await expect(card).not.toHaveAttribute('open');
   await expect(card.locator('> summary')).toContainText('Next: Request CV, statement of purpose and dates');

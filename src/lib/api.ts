@@ -2,7 +2,7 @@
 // decides what each visitor can read or write; the anon key is public by design.
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
-import { recordRotators, type CherngMap, type Rotator, type SchedEntry } from './rotators';
+import { recordRotators, withVisitingType, type CherngMap, type Rotator, type SchedEntry } from './rotators';
 import { sameCalendar, scholarCalendar, withCherngDays, type PublicScholarCalendar } from './scholars';
 import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
@@ -113,10 +113,11 @@ export async function loadRotatorData(): Promise<RotatorData> {
     getDoc<{ value?: { at?: string } }>('kv', CONSOLIDATED_ID),
   ]);
   return {
-    seed: priv?.seed_rotators ?? [],
-    saved: saved.filter(Boolean),
+    // "external" (older records) is read as "visiting" from here on.
+    seed: (priv?.seed_rotators ?? []).map(withVisitingType),
+    saved: saved.filter(Boolean).map(withVisitingType),
     tombstones: tomb.map(t => String(t?.id ?? '')).filter(Boolean),
-    approvedSchedules: approvedSchedules.filter(Boolean),
+    approvedSchedules: approvedSchedules.filter(Boolean).map(withVisitingType),
     cherngMap: priv?.cherng_provider_map ?? {},
     cherngCardsHtml: priv?.cherng_cards_html ?? '',
     draftSchedules: priv?.draft_schedules ?? {},

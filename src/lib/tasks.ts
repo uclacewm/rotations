@@ -33,7 +33,7 @@ export const wednesdayBefore = (iso: ISODate) => addDays(mondayOf(iso), -5);
 /** Monday one full week before the start's week (legacy: daysToMonday + 7). */
 const mondayWeekBefore = (iso: ISODate) => addDays(mondayOf(iso), -7);
 
-export const isVisitingType = (t?: string) => t === 'visiting' || t === 'external';
+export const isVisitingType = (t?: string) => t === 'visiting';
 
 /** Scattered rotators' session dates (dateSessions and dates), deduplicated and sorted. */
 export function sessionDateList(r: Rotator): ISODate[] {

@@ -8,7 +8,7 @@ export interface SessionDate { date: ISODate; session: '' | 'AM' | 'PM' }
 /** One Cherng scholar session with its pre-assigned provider(s). */
 export interface PreassignRow { date: ISODate; am: string; pm: string }
 
-/** Types offered in the add/edit form ('fellow' and 'external' still appear in older data). */
+/** Types offered in the add/edit form ('fellow' still appears in older data). */
 export const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'ms4', label: 'Medical student — ME 207.01 elective' },
   { value: 'hpm', label: 'Fellow (HPM, Extensivist, Clinical Nutrition, etc.)' },
@@ -31,7 +31,7 @@ export const GME_STATUS: { group?: string; value: string; label: string }[] = [
   { value: 'ready', label: '✅ Ready — badge & system access confirmed' },
 ];
 
-export const isVisiting = (t?: string) => t === 'visiting' || t === 'external';
+export const isVisiting = (t?: string) => t === 'visiting';
 export const isFellow = (t?: string) => t === 'fellow' || t === 'hpm';
 /** Coordinator contact applies to fellows, residents and visiting rotators. */
 export const hasCoordinator = (t?: string) => isFellow(t) || t === 'resident' || isVisiting(t);

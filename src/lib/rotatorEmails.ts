@@ -13,7 +13,7 @@ export const EVAL_URL = 'https://uclahs.az1.qualtrics.com/jfe/form/SV_bEEQoVtc2Y
 export type SessionTime = '' | '8:00 AM' | '1:00 PM';
 
 /** Resident/fellow emails go to these types. Cherng scholars use a different course. */
-export const RES_TYPES = new Set(['fellow', 'hpm', 'resident', 'external', 'visiting']);
+export const RES_TYPES = new Set(['fellow', 'hpm', 'resident', 'visiting']);
 
 const sameId = (a: unknown, b: unknown) => String(a) === String(b);
 const drName = (p: string) => (p.startsWith('Dr.') ? p : `Dr. ${p}`);

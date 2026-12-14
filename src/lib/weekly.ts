@@ -255,7 +255,7 @@ export function rotatorLabel(r: Rotator): string {
   if (t === 'resident') return join([degree, join([specialty, year], ' ')], ', ');
   if (t === 'fellow') return join([degree, join([affil || 'UCLA', specialty, 'Fellow'], ' ')], ', ');
   if (t === 'cherng') return join([degree, 'UCLA Cherng Scholar'], ', ');
-  if (t === 'external' || t === 'visiting') return join([degree, join([affil, specialty, year], ' ')], ', ') || 'Visiting';
+  if (t === 'visiting') return join([degree, join([affil, specialty, year], ' ')], ', ') || 'Visiting';
   return join([degree, join([affil || 'UCLA', specialty, year], ' ')], ', ') || r.type || '';
 }
 
@@ -424,7 +424,7 @@ export function calendarText(monday: ISODate, rows: WeekRow[]): string[] {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const TYPE_SHORT: Record<string, string> = {
-  ms4: 'MS4', fellow: 'Fellow', hpm: 'HPM Fellow', resident: 'Resident', external: 'Visiting', visiting: 'Visiting', cherng: 'Cherng Scholar',
+  ms4: 'MS4', fellow: 'Fellow', hpm: 'HPM Fellow', resident: 'Resident', visiting: 'Visiting', cherng: 'Cherng Scholar',
 };
 // Fixed light colors: email clients have no dark-mode variables, and inline styles survive pasting.
 const TYPE_COLOR: Record<string, string> = {
