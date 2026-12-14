@@ -1,6 +1,6 @@
-// This Week: who to send evaluations to, with the email to copy or the CSV for the Qualtrics
+// Home → Needs you: who to send evaluations to, with the email to copy or the CSV for the Qualtrics
 // mailer. Sending (either way) records the date shared by all coordinators (rot_docs kv/ewm_eval_sent).
-// Logic lives in src/lib/thisWeek.ts and src/lib/evaluations.ts.
+// Logic lives in src/lib/home.ts and src/lib/evaluations.ts.
 import { useState } from 'react';
 import '../styles/rotators.css';
 import * as api from '../lib/api';
@@ -8,9 +8,9 @@ import { evaluationCsv } from '../lib/evaluations';
 import { evalDefaults, evalEmail, type EvalSent } from '../lib/rotatorEmails';
 import { fmtDate } from '../lib/rotatorList';
 import { mondayOf } from '../lib/weekly';
-import type { EvalDue } from '../lib/thisWeek';
+import type { EvalDue } from '../lib/home';
 
-export function EvaluationsCard({ rows, today, onSent, onError }: {
+export function EvaluationsList({ rows, today, onSent, onError }: {
   rows: EvalDue[]; today: string;
   /** The saved sent dates after a change */
   onSent: (sent: EvalSent) => void;
@@ -49,15 +49,11 @@ export function EvaluationsCard({ rows, today, onSent, onError }: {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
 
-  const sub = rows.length
-    ? `${unsent.length ? `${unsent.length} to send` : 'All sent'} · finishing this week, or finished in the last 4 weeks and not sent`
-    : 'Nobody finishing this week';
+  if (!rows.length) return null;
   return (
-    <section className="card" aria-labelledby="tw-eval-h">
-      <div className="card-head"><span aria-hidden>📝</span><div>
-        <div className="card-title" id="tw-eval-h">Evaluations</div>
-        <div className="card-sub">{sub}</div></div></div>
-      {rows.length > 0 && <div className="card-body">
+    <div className="home-evals">
+      <div className="task-subhead" id="home-eval-h">Evaluations to send{unsent.length ? ` (${unsent.length})` : ' · all sent'}</div>
+      <div className="card-body">
         <ul className="eval-list" aria-label="Evaluations to send">
           {rows.map(r => {
             const id = String(r.rotator.id);
@@ -93,10 +89,10 @@ export function EvaluationsCard({ rows, today, onSent, onError }: {
           <button className="btn btn-primary btn-sm" onClick={download} disabled={!ready.length}>
             Download CSV{ready.length ? ` (${ready.length})` : ''}
           </button>
-          <span className="hint">For the Qualtrics mailer: Contacts → “EWM rotator evaluations” → Import contacts, then Mark sent.
+          <span className="hint">Listed: finishing this week, or finished in the last 4 weeks and not sent. For the Qualtrics mailer: Contacts → “EWM rotator evaluations” → Import contacts, then Mark sent.
             Copy email puts the reminder with the survey link on the clipboard and records today as sent.</span>
         </div>
-      </div>}
-    </section>
+      </div>
+    </div>
   );
 }

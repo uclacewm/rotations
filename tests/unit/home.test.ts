@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Cohort } from '../../src/data/scholars';
 import type { Rotator } from '../../src/lib/rotators';
-import { evaluationsDue, evalTaskIds, startMinutes, weekEvents, withEvalSent } from '../../src/lib/thisWeek';
+import { evaluationsDue, evalTaskIds, homeSummary, homeTasks, startMinutes, taskPanel, weekEvents, weekHeading, withEvalSent } from '../../src/lib/home';
+import type { Task } from '../../src/lib/tasks';
 
 // Made-up people only. Today is Wed 2099-04-15; the week runs Mon 4/13 – Sun 4/19.
 const today = '2099-04-15';
@@ -68,5 +69,49 @@ describe('startMinutes', () => {
     expect(startMinutes('5:30–9:00 PM')).toBe(17 * 60 + 30);
     expect(startMinutes('11:00–1:00 PM')).toBe(11 * 60);
     expect(startMinutes('TBD')).toBe(24 * 60);
+  });
+});
+
+describe('homeTasks', () => {
+  const t = (id: string, due: string, category: Task['category'] = 'scheduling'): Task => ({ id, label: id, due, rotName: 'X', category });
+  const tasks = [t('a-old', '2099-04-08'), t('b-today', '2099-04-15'), t('c-sun', '2099-04-19'), t('d-next', '2099-04-21'),
+    t('e-later', '2099-05-06'), t('eval-1', '2099-04-14', 'eval'), t('done-1', '2099-04-10')];
+  it('splits open tasks into due by Sunday and coming up by week, and keeps ticked ones', () => {
+    const h = homeTasks(tasks, { 'done-1': true }, [], today);
+    expect(h.needs.map(x => x.id)).toEqual(['a-old', 'b-today', 'c-sun', 'eval-1']);
+    expect(h.comingUp.map(g => [g.label, g.tasks.map(x => x.id)])).toEqual([
+      ['Next week (Apr 20–Apr 26)', ['d-next']],
+      ['Week of May 4–May 10', ['e-later']],
+    ]);
+    expect(h.comingUpCount).toBe(2);
+    expect(h.done.map(x => x.id)).toEqual(['done-1']);
+  });
+  it('leaves out reminder tasks of rotators listed under Evaluations to send', () => {
+    const evals = evaluationsDue([now], [], {}, today);
+    expect(homeTasks(tasks, {}, evals, today).needs.map(x => x.id)).not.toContain('eval-1');
+  });
+});
+
+describe('taskPanel', () => {
+  const t = (id: string, category: Task['category'], folder?: Task['folder']): Task => ({ id, label: '', due: today, rotName: '', category, folder });
+  it('names the page where each task gets done', () => {
+    expect([
+      t('prov-email-week-2099-04-13', 'scheduling'), t('rot-email-1', 'scheduling'), t('draft-1', 'scheduling'),
+      t('mycourses-1', 'scheduling'), t('eval-day-1', 'eval'), t('vis-gme-1', 'visiting'),
+      t('rec-t1', 'recording', 'talks'), t('rec-c1', 'recording', 'caseReviews'),
+    ].map(x => taskPanel(x)?.panel)).toEqual(['weekly', 'emails', 'schedule', 'rotators', 'emails', 'visiting', 'academic', 'cherng']);
+  });
+});
+
+describe('weekHeading and homeSummary', () => {
+  it('names the week relative to today', () => {
+    expect(weekHeading('2099-04-13', today)).toBe('This week · Apr 13 – Apr 17');
+    expect(weekHeading('2099-04-20', today)).toBe('Next week · Apr 20 – Apr 24');
+    expect(weekHeading('2099-04-06', today)).toBe('Last week · Apr 6 – Apr 10');
+    expect(weekHeading('2099-04-27', today)).toBe('Week of Apr 27 – May 1');
+  });
+  it('sums up the week', () => {
+    expect(homeSummary(3, 2, 1)).toBe('3 things to do · 2 rotators · 1 talk or session');
+    expect(homeSummary(0, 1, 0)).toBe('Nothing due · 1 rotator · 0 talks and sessions');
   });
 });

@@ -1,11 +1,12 @@
-// This Week (the Planner's home page): talks and sessions this week, and who to send
-// evaluations to. Pure; no Supabase.
+// Home (the Planner's first page): what needs the coordinator (tasks due by the end of this
+// week, evaluations to send), what's coming up, and what's happening in a week (talks and
+// sessions). Pure; no Supabase.
 import { TALK_LABEL, type Cohort } from '../data/scholars';
 import { finishingInWeek, type EvalRow } from './evaluations';
 import { RES_TYPES, type EvalSent } from './rotatorEmails';
 import { lastDay, type ISODate, type Rotator, type SchedEntry } from './rotators';
 import { academicSessions } from './scholars';
-import type { TaskState } from './tasks';
+import { monDay, weekLabel, type Task, type TaskGroup, type TaskState } from './tasks';
 import { addDays, mondayOf } from './weekly';
 
 export interface WeekEvent {
@@ -79,7 +80,7 @@ export function evaluationsDue(rotators: Rotator[], history: SchedEntry[], sent:
   return rows.map(r => ({ ...r, sent: sent[String(r.rotator.id)] }));
 }
 
-/** Checklist tasks that sending the evaluation completes (the last-day follow-up stays). */
+/** Reminder tasks that sending the evaluation completes (the last-day follow-up stays). */
 export const evalTaskIds = (rotatorId: string | number) => [`eval-wed-${rotatorId}`, `eval-${rotatorId}`, `vis-eval-${rotatorId}`];
 
 /** Checkmarks with every sent rotator's evaluation tasks ticked. */
@@ -87,4 +88,69 @@ export function withEvalSent(state: TaskState, sent: EvalSent): TaskState {
   const out = { ...state };
   for (const id of Object.keys(sent)) for (const t of evalTaskIds(id)) out[t] = true;
   return out;
+}
+
+/** The Planner page where a task gets done, for its "Open" button. */
+export function taskPanel(t: Task): { panel: string; label: string } | null {
+  if (t.id.startsWith('prov-email')) return { panel: 'weekly', label: 'Weekly Email' };
+  if (t.id.startsWith('rot-email') || t.category === 'eval') return { panel: 'emails', label: 'Rotator Emails' };
+  if (t.id.startsWith('draft-')) return { panel: 'schedule', label: 'Draft Schedule' };
+  if (t.id.startsWith('mycourses-')) return { panel: 'rotators', label: 'Rotators' };
+  if (t.category === 'visiting') return { panel: 'visiting', label: 'Visiting Rotators' };
+  if (t.category === 'recording') return t.folder === 'caseReviews' ? { panel: 'cherng', label: 'Cherng Scholars' } : { panel: 'academic', label: 'Academic Day' };
+  return null;
+}
+
+/** "This week (Dec 14–18)", "Next week (Dec 21–25)" or "Week of Dec 28 – Jan 1" (Mon–Fri). */
+export function weekHeading(monday: ISODate, today: ISODate): string {
+  const range = `${monDay(monday)} – ${monDay(addDays(monday, 4))}`;
+  const thisMon = mondayOf(today);
+  if (monday === thisMon) return `This week · ${range}`;
+  if (monday === addDays(thisMon, 7)) return `Next week · ${range}`;
+  if (monday === addDays(thisMon, -7)) return `Last week · ${range}`;
+  return `Week of ${range}`;
+}
+
+export interface HomeTasks {
+  /** Open tasks due by Sunday of this week (overdue first, as they sort by due date) */
+  needs: Task[];
+  /** Open tasks after this week, by week */
+  comingUp: TaskGroup[];
+  comingUpCount: number;
+  /** Ticked tasks, most recent due first */
+  done: Task[];
+}
+
+/**
+ * Splits tasks for Home. Evaluation reminder tasks of rotators already listed under
+ * "Evaluations to send" are left out (that row is where they get sent), so nothing shows twice.
+ */
+export function homeTasks(tasks: Task[], state: TaskState, evals: EvalDue[], today: ISODate): HomeTasks {
+  const shown = new Set(evals.flatMap(r => evalTaskIds(r.rotator.id)));
+  const sunday = addDays(mondayOf(today), 6);
+  const open = tasks.filter(t => !state[t.id] && !shown.has(t.id));
+  const after = open.filter(t => t.due > sunday);
+  const comingUp: TaskGroup[] = [];
+  for (const t of after) {
+    const mon = mondayOf(t.due);
+    const label = mon === addDays(mondayOf(today), 7) ? `Next week (${monDay(mon)}–${monDay(addDays(mon, 6))})` : weekLabel(t.due, today);
+    const g = comingUp.find(x => x.label === label);
+    if (g) g.tasks.push(t); else comingUp.push({ label, tasks: [t] });
+  }
+  return {
+    needs: open.filter(t => t.due <= sunday),
+    comingUp,
+    comingUpCount: after.length,
+    done: tasks.filter(t => state[t.id]).sort((a, b) => b.due.localeCompare(a.due)),
+  };
+}
+
+/** "3 to do · 2 rotators · 1 talk or session" for the top of Home. */
+export function homeSummary(toDo: number, rotators: number, events: number): string {
+  const n = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
+  return [
+    toDo ? n(toDo, 'thing to do', 'things to do') : 'Nothing due',
+    n(rotators, 'rotator', 'rotators'),
+    n(events, 'talk or session', 'talks and sessions'),
+  ].join(' · ');
 }

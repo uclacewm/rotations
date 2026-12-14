@@ -4,12 +4,12 @@ import { defaultState, mockSupabase } from './mock-supabase';
 
 // Tue May 12, 2099: Cy Test (fellow) finishes Thu May 14; Ben Sample (resident) finished Apr 17
 // and hasn't been sent an evaluation; Ada is an MS4 (MyCourses), so she is never listed.
-test('This Week: evaluations to send, this week’s rotators and talks', async ({ page, isMobile }) => {
+test('Home: evaluations to send, this week’s rotators and talks', async ({ page, isMobile }) => {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   const state = defaultState();
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2099-05-12T10:00:00'));
-  await openPanel(page, isMobile, 'This Week');
+  await openPanel(page, isMobile, 'Home');
 
   const evals = page.getByRole('list', { name: 'Evaluations to send' });
   await expect(evals.locator('li')).toHaveCount(2);
@@ -33,7 +33,7 @@ test('This Week: evaluations to send, this week’s rotators and talks', async (
 
   // Mark sent (after the Qualtrics mailer), then undo
   await page.getByRole('button', { name: 'Mark sent for Cy Test' }).click();
-  await expect(page.locator('#tw-eval-h + .card-sub')).toContainText('All sent');
+  await expect(page.locator('#home-eval-h')).toContainText('all sent');
   await page.getByRole('button', { name: 'Undo sent for Cy Test' }).click();
   await expect(page.getByRole('button', { name: 'Mark sent for Cy Test' })).toBeVisible();
 
@@ -44,6 +44,15 @@ test('This Week: evaluations to send, this week’s rotators and talks', async (
 
   // No Academic Day or Cherng sessions this week in the test data
   await expect(page.getByText('No talks or sessions this week.')).toBeVisible();
+
+  // ‹ › look at other weeks; the summary at the top stays on this week
+  const happening = page.locator('#home-happening-h + .card-sub');
+  await expect(happening).toHaveText('This week · May 11 – May 15');
+  await page.getByRole('button', { name: 'Next week' }).click();
+  await expect(happening).toHaveText('Next week · May 18 – May 22');
+  await expect(page.getByText('No talks or sessions that week.')).toBeVisible();
+  await page.getByRole('button', { name: 'This week', exact: true }).click();
+  await expect(happening).toHaveText('This week · May 11 – May 15');
 });
 
 test('Rotators no longer has the Evaluations card', async ({ page, isMobile }) => {

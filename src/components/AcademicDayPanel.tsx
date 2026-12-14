@@ -56,7 +56,7 @@ const toRows = (c: Cohort): AdRow[] => academicSessions(c).filter(s => !s.cancel
 
 function AcademicCard({ cohort, cohorts, onPick, today, busy, onSave, ticks, onTick, folders, onFolder }: {
   cohort: Cohort; cohorts: Cohort[]; onPick: (label: string) => void; today: string; busy: boolean; onSave: (c: Cohort) => Promise<boolean>;
-  /** Zoom recording uploaded to Box (Checklist checkmarks rec-<talk id>) */
+  /** Zoom recording uploaded to Box (Home task checkmarks rec-<talk id>) */
   ticks: TaskState; onTick: (taskId: string, done: boolean) => void;
   folders: BoxFolders; onFolder: (kind: BoxFolderKind, url: string) => Promise<void>;
 }) {

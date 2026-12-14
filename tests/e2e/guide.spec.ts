@@ -8,8 +8,8 @@ test('Rules & Guide is a React panel whose steps open other panels', async ({ pa
   await page.getByLabel('Password').fill('correct-horse');
   await page.getByRole('button', { name: 'Sign in' }).click();
 
-  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Rules & Guide' });
-  else await page.getByRole('button', { name: 'Rules & Guide' }).click();
+  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Guide' });
+  else await page.getByRole('button', { name: 'Guide', exact: true }).click();
 
   await expect(page.locator('.topbar-title')).toHaveText('Rules & Guide');
   await expect(page.getByRole('region', { name: 'How to Use This System' })).toBeVisible();

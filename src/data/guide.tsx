@@ -48,12 +48,12 @@ export const GUIDE_STEPS: GuideStep[] = [
 ];
 
 export const PLANNING_TIPS: ReactNode[] = [
-  <>Tasks are <strong>auto-generated from each rotator’s start date</strong> — no manual entry needed</>,
-  <>Grouped by week, with <strong>overdue and upcoming tasks flagged</strong> at the top; later tasks collapsed below</>,
-  <><strong>The Planner opens on This Week:</strong> check it at the start of each week to catch anything due soon</>,
-  <>Check off tasks as you complete them — they move to the Completed section</>,
-  <><strong>Evaluations:</strong> everyone finishing this week, plus anyone finished in the last 4 weeks who hasn’t been sent one. Copy the email or download the CSV for the Qualtrics mailer; sending records the date and completes the reminder task</>,
-  <>Below that: <strong>this week’s rotators</strong> from approved schedules, and this week’s talks and sessions</>,
+  <><strong>The Planner opens on Home.</strong> The line at the top sums up the week: things to do, rotators on site, talks and sessions</>,
+  <><strong>Needs you:</strong> tasks due by Sunday, overdue first. Tasks are <strong>worked out from each rotator’s dates</strong> (no manual entry); each has a button to the page where it’s done. Tick it when it’s done</>,
+  <><strong>Evaluations to send</strong> (in Needs you): everyone finishing this week, plus anyone finished in the last 4 weeks who hasn’t been sent one. Copy the email or download the CSV for the Qualtrics mailer; sending records the date and completes the reminder task</>,
+  <><strong>Coming up</strong> folds the tasks after this week, by week. Open it on Thursday to see next week</>,
+  <><strong>Happening:</strong> rotators from approved schedules and the talks and sessions, for this week. Use ‹ › to look at other weeks</>,
+  <><strong>Done</strong> keeps ticked tasks; untick one to put it back</>,
 ];
 
 export const HARD_RULES: ReactNode[] = [
