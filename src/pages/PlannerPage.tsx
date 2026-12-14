@@ -20,7 +20,7 @@ import { DraftSchedulePanel } from '../components/DraftSchedulePanel';
 type PanelDef = { id: string; label: string; title?: string; icon: string; sub: string };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Planning', items: [
-    { id: 'planning', label: 'Checklist', icon: '📋', sub: 'Coordinator tasks by week, from rotator dates and Zoom recordings' },
+    { id: 'planning', label: 'This Week', icon: '🏠', sub: 'Tasks, evaluations to send, this week’s rotators and talks' },
   ] },
   { section: 'Scheduling', items: [
     { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },

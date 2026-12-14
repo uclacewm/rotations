@@ -2,9 +2,9 @@ import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers';
 import { defaultState, mockSupabase } from './mock-supabase';
 
-// Zoom keeps recordings 90 days: each recorded Zoom session gets a Checklist task to upload it to Box,
+// Zoom keeps recordings 90 days: each recorded Zoom session gets a This Week task to upload it to Box,
 // ticked there or on the Academic Day / Cherng Scholars pages. Box folder links are coordinator-only data.
-test('Zoom recordings → Box: Checklist reminders, Box ticks and folder links', async ({ page, isMobile }) => {
+test('Zoom recordings → Box: This Week reminders, Box ticks and folder links', async ({ page, isMobile }) => {
   const state = defaultState();
   state.rotDocs.kv = {
     rotators_consolidated: { value: { at: '2026-11-01T00:00:00Z', count: 0 } },
@@ -31,8 +31,8 @@ test('Zoom recordings → Box: Checklist reminders, Box ticks and folder links',
     await expect(page.locator('.topbar-title')).toHaveText(title);
   };
 
-  // Checklist: overdue upload for the Dec 3 talk, with the day Zoom deletes it; no Box link until one is set
-  await openPanel(page, isMobile, 'Checklist');
+  // This Week: overdue upload for the Dec 3 talk, with the day Zoom deletes it; no Box link until one is set
+  await openPanel(page, isMobile, 'This Week');
   const checklist = page.locator('.panel-body.tasks');
   const dec3 = page.getByRole('listitem').filter({ hasText: 'Case Conference Dec 3' });
   await expect(dec3).toContainText('⚠️ Upload Zoom recording to Box (Zoom deletes it Mar 3) · Case Conference Dec 3');
@@ -65,8 +65,8 @@ test('Zoom recordings → Box: Checklist reminders, Box ticks and folder links',
   await page.getByLabel('Recording uploaded to Box, case review 1').check();
   await expect.poll(() => state.rotDocs.task_state?.['rec-c1']).toEqual({ done: true });
 
-  // Back in the Checklist both are done; the Jan 7 talk's task links to its Box folder
-  await go('Checklist');
+  // Back in the This Week both are done; the Jan 7 talk's task links to its Box folder
+  await go('This Week');
   await expect(page.locator('.u-overdue')).toHaveCount(0);
   await expect(checklist).toContainText('Completed (2)');
   await page.getByText('Later (').click();

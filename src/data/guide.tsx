@@ -50,8 +50,10 @@ export const GUIDE_STEPS: GuideStep[] = [
 export const PLANNING_TIPS: ReactNode[] = [
   <>Tasks are <strong>auto-generated from each rotator’s start date</strong> — no manual entry needed</>,
   <>Grouped by week, with <strong>overdue and upcoming tasks flagged</strong> at the top; later tasks collapsed below</>,
-  <><strong>Check this tab at the start of each week</strong> to catch anything due soon and avoid last-minute scrambles</>,
+  <><strong>The Planner opens on This Week:</strong> check it at the start of each week to catch anything due soon</>,
   <>Check off tasks as you complete them — they move to the Completed section</>,
+  <><strong>Evaluations:</strong> everyone finishing this week, plus anyone finished in the last 4 weeks who hasn’t been sent one. Copy the email or download the CSV for the Qualtrics mailer; sending records the date and completes the reminder task</>,
+  <>Below that: <strong>this week’s rotators</strong> from approved schedules, and this week’s talks and sessions</>,
 ];
 
 export const HARD_RULES: ReactNode[] = [

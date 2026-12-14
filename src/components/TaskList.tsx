@@ -1,4 +1,4 @@
-// Checklist rows shared by the Planning and Visiting Rotators panels.
+// Task rows shared by the This Week and Visiting Rotators panels.
 import '../styles/tasks.css';
 import type { BoxFolders } from '../lib/recordings';
 import { fmtDue, urgency, type Task, type TaskState } from '../lib/tasks';
