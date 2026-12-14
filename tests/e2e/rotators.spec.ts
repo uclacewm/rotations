@@ -31,13 +31,23 @@ test('Rotators shows the calendar and adds, edits and removes rotators', async (
   await expect(form.getByRole('alert')).toContainText('Enter a name.');
   await form.getByLabel('Name').fill('Dee New');
   await form.getByLabel('Type').selectOption('visiting');
+  // Visiting dates are checked as you type: GME's 12-week deadline, July–August; they don't block saving
+  const warn = form.getByRole('note', { name: 'Date warnings' });
+  await form.getByLabel('Start date').fill('2099-05-04');
+  await form.getByLabel('End date').fill('2099-05-15');
+  await expect(warn).toContainText('Starts in less than 12 weeks');
+  await form.getByLabel('Start date').fill('2099-08-24');
+  await form.getByLabel('End date').fill('2099-09-04');
+  await expect(warn).toContainText('July–August 2099');
+  await expect(warn).not.toContainText('12 weeks');
   await form.getByLabel('Start date').fill('2099-06-01');
   await form.getByLabel('End date').fill('2099-06-12');
+  await expect(warn).toHaveCount(0);
   await form.getByLabel('Affiliation').fill('UCSF');
   await form.getByRole('button', { name: 'Add rotator' }).click();
   await expect(form.getByRole('alert')).toContainText('Enter an email');
   await form.getByLabel('Email', { exact: true }).fill('dee@example.org');
-  await expect(form.getByLabel('GME onboarding status')).toBeVisible();
+  await expect(form.getByLabel('GME onboarding status')).toHaveCount(0); // tracked on Visiting Onboarding
   await form.getByLabel('Blocked dates: date').fill('2099-06-03');
   await form.getByRole('button', { name: 'Add block' }).click();
   await form.getByRole('button', { name: 'Add rotator' }).click();

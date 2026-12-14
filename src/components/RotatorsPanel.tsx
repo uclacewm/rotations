@@ -8,9 +8,10 @@ import { preceptorsFor } from '../lib/evaluations';
 import { openPanel } from '../lib/plannerNav';
 import type { EvalSent } from '../lib/rotatorEmails';
 import { todayISO, type Rotator, type SchedEntry } from '../lib/rotators';
+import { visitingDateWarnings } from '../lib/visiting';
 import {
-  CAL_FILTERS, EMPTY_FORM, GME_STATUS, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
-  fmtMonthDay, formErrors, formFromRotator, hasCoordinator, isCompleted, isVisiting, matchesSearch, monthGrid, preassignRows, programLabel,
+  CAL_FILTERS, EMPTY_FORM, TYPE_OPTIONS, activeInMonth, addDate, blockedDates, durationLabel, fmtDate,
+  fmtMonthDay, formErrors, formFromRotator, hasCoordinator, isCompleted, matchesSearch, monthGrid, preassignRows, programLabel,
   rotatorFromForm, seedEdit, typeKey, typeLabel, type BlockedDate, type CalFilter, type RotatorForm,
   type SessionDate,
 } from '../lib/rotatorList';
@@ -281,14 +282,16 @@ function EditRotator({ rotator, fromSeed, busy, onSave, onClose }: {
         <button className="btn btn-primary btn-sm" onClick={save} disabled={busy}>Save</button>
       </>}>
       {fromSeed && <div className="seed-note">From the master list: name, type, dates and training details unlock once rotators are saved as planner records (button at the top of this page).</div>}
-      <RotatorFields form={form} setForm={setForm} idPrefix="edit" locked={fromSeed} rotId={String(rotator.id)} />
+      <RotatorFields form={form} setForm={setForm} idPrefix="edit" locked={fromSeed} rotId={String(rotator.id)} savedStart={rotator.start} />
       {errs.length > 0 && <div className="form-errors" role="alert">{errs.join(' ')}</div>}
     </Dialog>
   );
 }
 
-function RotatorFields({ form, setForm, idPrefix, locked, rotId }: {
+function RotatorFields({ form, setForm, idPrefix, locked, rotId, savedStart }: {
   form: RotatorForm; setForm: (f: RotatorForm) => void; idPrefix: string; locked?: boolean;
+  /** Editing: the saved start date (the 12-week warning shows only for a new or changed start) */
+  savedStart?: string;
   /** Set when editing a saved rotator (enables "Edit sessions in Schedule") */
   rotId?: string;
 }) {
@@ -321,6 +324,7 @@ function RotatorFields({ form, setForm, idPrefix, locked, rotId }: {
           <label htmlFor={id('end')}>End date</label>
           <input id={id('end')} type="date" required value={form.end} min={form.start || undefined} disabled={locked} onChange={e => set('end', e.target.value)} />
         </div>
+        {form.type === 'visiting' && <VisitingWarnings start={form.start} end={form.end} checkDeadline={form.start !== savedStart} />}
         {text('email', 'Email', { type: 'email', placeholder: 'e.g. jsmith@mednet.ucla.edu', wide: true })}
         {text('degree', 'Credential(s)', { placeholder: 'e.g. MD, DO', seed: true })}
         {text('trainingYear', 'Year of training', { placeholder: 'e.g. MS4, PGY-2', seed: true })}
@@ -345,20 +349,6 @@ function RotatorFields({ form, setForm, idPrefix, locked, rotId }: {
           {text('coordEmail', 'Coordinator email', { type: 'email', placeholder: 'e.g. ayim@mednet.ucla.edu' })}
         </div>
       )}
-      {isVisiting(form.type) && (
-        <div className="field">
-          <label htmlFor={id('gme')}>GME onboarding status</label>
-          <select id={id('gme')} value={form.gmeStatus} onChange={e => set('gmeStatus', e.target.value)}>
-            {GME_STATUS.filter(s => !s.group).slice(0, 1).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-            {[...new Set(GME_STATUS.filter(s => s.group).map(s => s.group!))].map(g => (
-              <optgroup key={g} label={g}>
-                {GME_STATUS.filter(s => s.group === g).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-              </optgroup>
-            ))}
-            {GME_STATUS.filter(s => !s.group).slice(1).map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-          </select>
-        </div>
-      )}
       <div className="field">
         <label htmlFor={id('notes')}>Notes <span className="hint">— constraints, preferences, reminders</span></label>
         <textarea id={id('notes')} rows={3} value={form.notes} onChange={e => set('notes', e.target.value)}
@@ -366,6 +356,13 @@ function RotatorFields({ form, setForm, idPrefix, locked, rotId }: {
       </div>
     </div>
   );
+}
+
+/** Visiting rotator date warnings (12-week GME deadline, July–August, holidays); saving still works. */
+function VisitingWarnings({ start, end, checkDeadline }: { start: string; end: string; checkDeadline: boolean }) {
+  const w = visitingDateWarnings(start, end, todayISO(), checkDeadline);
+  if (!w.length) return null;
+  return <div className="form-warn span-2" role="note" aria-label="Date warnings">{w.map(x => <p key={x}>⚠️ {x}</p>)}</div>;
 }
 
 function DateChips<T extends { date: string; session: '' | 'AM' | 'PM' }>({ title, hint, idPrefix, list, onChange, sessionLabels, addLabel, warn, disabled }: {
@@ -460,7 +457,6 @@ function RotatorDetails({ r, history, today, evalDate, onEdit, onClose }: {
     ['Email', r.email ? <a href={`mailto:${String(r.email)}`}>{String(r.email)}</a> : <span className="eval-warn">None</span>],
   ];
   if (hasCoordinator(r.type) && (r.coordName || r.coordEmail)) rows.push(['Program coordinator', [r.coordName, r.coordEmail].filter(Boolean).join(' · ')]);
-  if (isVisiting(r.type)) rows.push(['GME onboarding', GME_STATUS.find(g => g.value === (r.gmeStatus ?? ''))?.label ?? String(r.gmeStatus)]);
   rows.push(['Schedule', sched]);
   if (preceptors.length) rows.push(['Preceptors', preceptors.join(', ')]);
   if (pre.length) rows.push(['Approved sessions', `${pre.length} (${fmtMonthDay(pre[0].date)} – ${fmtMonthDay(pre[pre.length - 1].date)})`]);

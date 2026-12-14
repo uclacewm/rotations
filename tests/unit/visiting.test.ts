@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { VISITING_STEPS } from '../../src/data/visiting';
 import { withVisitingType, type Rotator } from '../../src/lib/rotators';
 import { planningTasks, visitingTasks } from '../../src/lib/tasks';
-import { stepHow, stepStatus, visitingCards, waitingIds, withSkipped, type VisitingInfo } from '../../src/lib/visiting';
+import { stepHow, stepStatus, thanksgivingWeek, visitingCards, visitingDateWarnings, waitingIds, withSkipped, type VisitingInfo } from '../../src/lib/visiting';
 
 // Made-up people only. Today is Wed 2099-03-04.
 const today = '2099-03-04';
@@ -71,5 +71,30 @@ describe('withVisitingType', () => {
     expect(withVisitingType({ key: 'k', rotatorType: 'external' }).rotatorType).toBe('visiting');
     const r = { id: 2, name: 'B', type: 'resident' };
     expect(withVisitingType(r)).toBe(r);
+  });
+});
+
+describe('visitingDateWarnings', () => {
+  it('finds Thanksgiving week', () => {
+    expect(thanksgivingWeek(2026)).toEqual(['2026-11-23', '2026-11-27']);
+    expect(thanksgivingWeek(2027)).toEqual(['2027-11-22', '2027-11-26']);
+  });
+  it('warns under 12 weeks to the start only when asked (new rotator or changed start)', () => {
+    const w = visitingDateWarnings('2026-02-02', '2026-02-13', '2026-01-05', true);
+    expect(w[0]).toMatch(/^Starts in less than 12 weeks\. GME needs the request 12 weeks before the start \(by Mon Nov 10\)/);
+    expect(visitingDateWarnings('2026-02-02', '2026-02-13', '2026-01-05', false).some(x => x.startsWith('Starts'))).toBe(false);
+    expect(visitingDateWarnings('2026-06-01', '2026-06-12', '2026-01-05', true)).toEqual([]);
+  });
+  it('warns about July–August, Thanksgiving week and the winter holidays', () => {
+    expect(visitingDateWarnings('2026-06-22', '2026-07-03', '2026-01-05', false))
+      .toEqual(['Visiting rotations aren’t scheduled in July–August 2026 (fellowship onboarding).']);
+    expect(visitingDateWarnings('2026-11-16', '2026-11-27', '2026-01-05', false))
+      .toEqual(['Visiting rotations aren’t scheduled in Thanksgiving week (Nov 23 – Nov 27).']);
+    expect(visitingDateWarnings('2026-12-14', '2027-01-08', '2026-01-05', false)[0])
+      .toBe('Visiting rotations aren’t scheduled in the winter holidays (Dec 18 – Jan 1).');
+  });
+  it('lists other UCLA holidays during the rotation', () => {
+    expect(visitingDateWarnings('2026-01-12', '2026-01-23', '2025-06-02', false))
+      .toEqual(['UCLA holiday during the rotation (no clinic): Mon Jan 19 (MLK Jr. Day).']);
   });
 });

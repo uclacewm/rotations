@@ -101,6 +101,8 @@
 .planner .card-toggle:hover { background: var(--surface-2); }
 .planner .card-toggle[aria-expanded="false"] { border-bottom: 0; }
 .planner .toggle-arrow { margin-left: auto; color: var(--fg-3); font-size: 12px; }
+.planner .form-warn { font-size: 12.5px; color: var(--warn); background: var(--warn-light); border-radius: var(--radius-sm); padding: 4px 10px; }
+.planner .form-warn p { margin: 4px 0; }
 .planner .form-errors { font-size: 12.5px; color: var(--warn); background: var(--warn-light); border-radius: var(--radius-sm); padding: 7px 10px; }
 .planner .form-actions { display: flex; gap: 8px; }
 .planner details > summary { cursor: pointer; font-size: 12.5px; color: var(--fg-2); user-select: none; }
