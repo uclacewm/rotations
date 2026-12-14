@@ -1,4 +1,4 @@
-// Home → Needs you: who to send evaluations to, with the email to copy or the CSV for the Qualtrics
+// Home → To do: who to send evaluations to, with the email to copy or the CSV for the Qualtrics
 // mailer. Sending (either way) records the date shared by all coordinators (rot_docs kv/ewm_eval_sent).
 // Logic lives in src/lib/home.ts and src/lib/evaluations.ts.
 import { useState } from 'react';

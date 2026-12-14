@@ -1,8 +1,8 @@
 // Home (panel id "planning", formerly Checklist and This Week): the Planner's first page.
-// Top to bottom: a one-line summary of the week; Needs you (open tasks due by Sunday, overdue
-// first, each with a button to the page where it's done, then evaluations to send); Coming up
-// (later tasks, folded); Happening (rotators from approved schedules and talks, any week);
-// Done (folded). Tasks come from src/lib/tasks.ts; the rest from src/lib/home.ts.
+// Top to bottom, in time order: a one-line summary of the week; To do (open tasks due by Sunday,
+// overdue first, each with a button to the page where it's done, then evaluations to send);
+// Happening (rotators from approved schedules and talks, any week); then the folded task lists:
+// Coming up (after this week) and Done. Tasks come from src/lib/tasks.ts; the rest from src/lib/home.ts.
 import { useEffect, useMemo, useState } from 'react';
 import * as api from '../lib/api';
 import { evaluationsDue, homeSummary, homeTasks, taskPanel, weekEvents, weekHeading, withEvalSent, type WeekEvent } from '../lib/home';
@@ -81,9 +81,9 @@ export function HomePanel() {
       )}
       {err && <div className="alert alert-warn" role="alert">{err}</div>}
 
-      <section className="card task-section" aria-labelledby="home-needs-h">
+      <section className="card task-section" aria-labelledby="home-todo-h">
         <div className="card-head"><span aria-hidden>📌</span><div>
-          <div className="card-title" id="home-needs-h">Needs you</div>
+          <div className="card-title" id="home-todo-h">To do</div>
           <div className="card-sub">{needsSub}</div></div></div>
         {h.needs.length > 0 && <TaskList tasks={h.needs} state={state} today={today} onToggle={onToggle} folders={folders} label="Tasks due" open={taskPanel} />}
         {!h.needs.length && !evals.length && (
@@ -93,20 +93,6 @@ export function HomePanel() {
         )}
         <EvaluationsList rows={evals} today={today} onSent={s => { setEvalSent(s); setEvalErr(''); }} onError={setEvalErr} />
       </section>
-
-      {h.comingUpCount > 0 && (
-        <details className="card task-section">
-          <summary className="card-head"><span aria-hidden>🗓</span><div>
-            <div className="card-title">Coming up ({h.comingUpCount})</div>
-            <div className="card-sub">Tasks after this week, by week</div></div></summary>
-          {h.comingUp.map(g => (
-            <div key={g.label}>
-              <div className="task-subhead">{g.label}</div>
-              <TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} folders={folders} label={g.label} open={taskPanel} />
-            </div>
-          ))}
-        </details>
-      )}
 
       <section className="card" aria-labelledby="home-happening-h">
         <div className="card-head"><span aria-hidden>👥</span><div>
@@ -125,6 +111,20 @@ export function HomePanel() {
             : <ul className="tw-events" aria-label="Talks and sessions">{events.map(e => <EventRow key={e.date + e.kind} e={e} />)}</ul>}
         </div>
       </section>
+
+      {h.comingUpCount > 0 && (
+        <details className="card task-section">
+          <summary className="card-head"><span aria-hidden>🗓</span><div>
+            <div className="card-title">Coming up ({h.comingUpCount})</div>
+            <div className="card-sub">Tasks after this week, by week</div></div></summary>
+          {h.comingUp.map(g => (
+            <div key={g.label}>
+              <div className="task-subhead">{g.label}</div>
+              <TaskList tasks={g.tasks} state={state} today={today} onToggle={onToggle} folders={folders} label={g.label} open={taskPanel} />
+            </div>
+          ))}
+        </details>
+      )}
 
       {h.done.length > 0 && (
         <details className="card task-section">

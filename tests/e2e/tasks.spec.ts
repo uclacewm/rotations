@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { openPanel } from './helpers';
 import { defaultState, mockSupabase } from './mock-supabase';
 
-test('Home: Needs you, Open buttons, Done and checkmarks', async ({ page, isMobile }) => {
+test('Home: To do, Open buttons, Done and checkmarks', async ({ page, isMobile }) => {
   const state = defaultState();
   state.rotDocs.task_state = { 'draft-101': { done: true } };
   await mockSupabase(page, state);
@@ -11,10 +11,10 @@ test('Home: Needs you, Open buttons, Done and checkmarks', async ({ page, isMobi
   await expect(page.locator('.home-week')).toHaveText('Week of Mar 2 – Mar 6');
   await expect(page.getByLabel('This week at a glance')).toContainText('things to do');
 
-  // Ada (MS4, starts Mon Mar 2): rotator email was due Wed Feb 25 → overdue, first in Needs you
+  // Ada (MS4, starts Mon Mar 2): rotator email was due Wed Feb 25 → overdue, first in To do
   const needs = page.getByRole('list', { name: 'Tasks due' });
   await expect(needs.getByRole('listitem').first()).toContainText('⚠️ Send rotator email · Ada Example');
-  await expect(page.locator('#home-needs-h + .card-sub')).toContainText('overdue');
+  await expect(page.locator('#home-todo-h + .card-sub')).toContainText('overdue');
 
   const myCourses = needs.getByRole('checkbox', { name: 'Update evaluators on MyCourses · Ada Example' });
   await expect(myCourses).not.toBeChecked();
@@ -25,7 +25,7 @@ test('Home: Needs you, Open buttons, Done and checkmarks', async ({ page, isMobi
   const done = page.locator('details', { hasText: 'Done (2)' });
   await done.locator('summary').click();
   await expect(done.getByRole('checkbox', { name: /Draft schedule · Ada Example/ })).toBeChecked();
-  await done.getByRole('checkbox', { name: /Update evaluators on MyCourses/ }).click(); // back to Needs you
+  await done.getByRole('checkbox', { name: /Update evaluators on MyCourses/ }).click(); // back to To do
   await expect(myCourses).not.toBeChecked();
   await expect(page.locator('details', { hasText: 'Done (1)' })).toBeVisible();
 
