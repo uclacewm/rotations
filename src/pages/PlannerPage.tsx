@@ -12,15 +12,16 @@ import { WeeklyEmailPanel } from '../components/WeeklyEmailPanel';
 import { AcademicDayPanel } from '../components/AcademicDayPanel';
 import { CherngScholarsPanel } from '../components/CherngScholarsPanel';
 import { RotatorsPanel } from '../components/RotatorsPanel';
-import { PlanningPanel } from '../components/PlanningPanel';
+import { HomePanel } from '../components/HomePanel';
 import { VisitingPanel } from '../components/VisitingPanel';
 import { DraftSchedulePanel } from '../components/DraftSchedulePanel';
 
 /** label: the sidebar name; title: the page heading when it differs (a longer, full name). */
 type PanelDef = { id: string; label: string; title?: string; icon: string; sub: string };
 export const PANELS: { section: string; items: PanelDef[] }[] = [
-  { section: 'Planning', items: [
-    { id: 'planning', label: 'Checklist', icon: '📋', sub: 'Coordinator tasks by week, from rotator dates and Zoom recordings' },
+  // Home has no section heading: it sits on its own at the top. Its id stays "planning" so a saved panel still opens it.
+  { section: '', items: [
+    { id: 'planning', label: 'Home', icon: '🏠', sub: 'What to do, what’s happening this week and what’s coming up' },
   ] },
   { section: 'Scheduling', items: [
     { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },
@@ -35,7 +36,7 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
     { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker' },
   ] },
   { section: 'Reference', items: [
-    { id: 'rules', label: 'Rules & Guide', icon: '📖', sub: 'How to use this system' },
+    { id: 'rules', label: 'Guide', title: 'Rules & Guide', icon: '📖', sub: 'How to use this system, and the scheduling rules' },
   ] },
 ];
 const ALL = PANELS.flatMap(s => s.items);
@@ -127,8 +128,8 @@ function PlannerShell({ email }: { email: string }) {
           <div className="nav-brand-sub">Center for East-West Medicine</div>
         </div>
         {PANELS.map(s => (
-          <div key={s.section}>
-            <div className="nav-section">{s.section}</div>
+          <div key={s.section || 'home'}>
+            {s.section && <div className="nav-section">{s.section}</div>}
             {s.items.map(p => (
               <button key={p.id} className={'nav-item' + (p.id === active ? ' active' : '')}
                 aria-current={p.id === active ? 'page' : undefined} onClick={() => setActive(p.id)}>
@@ -155,7 +156,7 @@ function PlannerShell({ email }: { email: string }) {
         </header>
         <div className="content">
           {panel.id === 'availability' && <AvailabilityPanel who={email} />}
-          {panel.id === 'planning' && <PlanningPanel />}
+          {panel.id === 'planning' && <HomePanel />}
           {panel.id === 'visiting' && <VisitingPanel />}
           {panel.id === 'rotators' && <RotatorsPanel />}
           {panel.id === 'schedule' && <DraftSchedulePanel />}

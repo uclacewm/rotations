@@ -1,4 +1,4 @@
-/* Planning and Visiting Rotators panels (src/components/PlanningPanel.tsx, VisitingPanel.tsx). */
+/* Home and Visiting Rotators panels (src/components/HomePanel.tsx, VisitingPanel.tsx). */
 .planner {
   --due-overdue: #C53030; --due-overdue-bg: #FED7D7;
   --due-soon: #744210; --due-soon-bg: #FEFCBF;
@@ -6,7 +6,20 @@
 @media (prefers-color-scheme: dark) {
   .planner { --due-overdue: #FCA5A5; --due-overdue-bg: #3F1414; --due-soon: #FDE68A; --due-soon-bg: #3A2E0E; }
 }
-.planner .tasks { display: flex; flex-direction: column; gap: 16px; max-width: 900px; }
+.planner .tasks { display: flex; flex-direction: column; gap: 16px; max-width: 1100px; }
+/* Home: summary line, first-visit tip, task Open buttons, talks and sessions */
+.planner .home-head { display: flex; align-items: baseline; gap: 6px 16px; flex-wrap: wrap; }
+.planner .home-week { margin: 0; font-size: 20px; font-weight: 700; }
+.planner .home-summary { color: var(--fg-2); font-size: 14px; }
+.planner .home-intro { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 12px; border: 1px dashed var(--border); border-radius: var(--radius-sm); font-size: 13px; color: var(--fg-2); }
+.planner .home-intro > span { flex: 1; min-width: 14em; }
+.planner .task-open { white-space: nowrap; }
+.planner .home-evals .card-body { padding-top: 8px; }
+.planner .tw-events { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.planner .tw-events li { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.planner .tw-events .tw-when { font-variant-numeric: tabular-nums; color: var(--fg-2); font-size: 12.5px; min-width: 13em; }
+.planner .tw-events .tw-cancelled { text-decoration: line-through; color: var(--fg-3); }
+.planner .tw-events .btn { margin-left: auto; }
 .planner .tasks .alert { margin: 0; }
 .planner .task-section > summary.card-head { list-style: none; cursor: pointer; }
 .planner .task-section > summary.card-head::-webkit-details-marker { display: none; }
@@ -41,3 +54,9 @@
 
 /* Zoom recording tasks: link to the Box folder */
 .planner .task-box { font-size: 12px; white-space: nowrap; margin-left: 8px; color: var(--accent); }
+/* Phones: on Home the task text keeps the full width; the Open button and due date go below it */
+@media (max-width: 640px) {
+  .planner .task-row:has(.task-open) { flex-wrap: wrap; }
+  .planner .task-row:has(.task-open) .task-label { flex: 1 1 calc(100% - 40px); min-width: 0; }
+  .planner .task-row .task-open { margin-left: 26px; }
+}

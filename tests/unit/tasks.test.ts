@@ -46,12 +46,14 @@ describe('schedulingTasks', () => {
 });
 
 describe('planningTasks', () => {
-  it('adds one weekly provider email per clinic week and leaves out finished rotators', () => {
+  it('adds one weekly provider email per clinic week, due the Thursday before, and leaves out finished rotators', () => {
     const done: Rotator = { id: 9, name: 'Old', type: 'ms4', start: '2099-01-05', end: '2099-01-23' };
     const tasks = planningTasks([ms4, res, scattered, done], today);
     const prov = tasks.filter(t => t.id.startsWith('prov-email-week-'));
-    expect(prov.map(t => [t.due, t.rotName])).toEqual([
-      ['2099-02-23', 'Mar 2 – Mar 6'], ['2099-03-02', 'Mar 9 – Mar 13'], ['2099-03-09', 'Mar 16 – Mar 20'],
+    expect(prov.map(t => [t.id, t.due, t.rotName])).toEqual([
+      ['prov-email-week-2099-02-23', '2099-02-26', 'Mar 2 – Mar 6'],
+      ['prov-email-week-2099-03-02', '2099-03-05', 'Mar 9 – Mar 13'],
+      ['prov-email-week-2099-03-09', '2099-03-12', 'Mar 16 – Mar 20'],
     ]);
     expect(tasks.some(t => t.rotName === 'Old')).toBe(false);
     expect(tasks.map(t => t.due)).toEqual([...tasks.map(t => t.due)].sort());
@@ -79,7 +81,7 @@ describe('buckets and urgency', () => {
     expect(b.done.map(t => t.id)).toEqual(['draft-1']);
     expect(b.upcoming.map(g => g.label)).toEqual(['Overdue', 'This week (Mar 2–Mar 8)', 'Week of Mar 9–Mar 15', 'Week of Mar 16–Mar 22']);
     expect(b.laterCount).toBe(0);
-    expect(overdueCount(tasks, {}, today)).toBe(3); // draft-1, draft-2 and the Mar 2 provider email
+    expect(overdueCount(tasks, {}, today)).toBe(2); // draft-1 and draft-2 (the next provider email is due Thu Mar 5)
   });
 });
 

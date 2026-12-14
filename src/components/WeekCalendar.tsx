@@ -83,10 +83,10 @@ function ChipView({ chip, rotType }: { chip: Chip; rotType: string }) {
     case 'online': return <span className="wc-chip special">📗 Online</span>;
     case 'provider': return (
       <span className={`wc-chip tier-${chip.tier}`}
-        title={`${chip.name}${chip.fullLoc ? ' · ' + chip.fullLoc : ''}${chip.doubleBooked ? ' · also assigned to another rotator this week' : ''}`}>
+        title={`${chip.name}${chip.fullLoc ? ' · ' + chip.fullLoc : ''}${chip.doubleBooked ? ' · with another rotator the same day' : ''}`}>
         {chip.name}{chip.cred && `, ${chip.cred}`}
         {chip.loc && <span className="wc-loc">{chip.loc}</span>}
-        {chip.doubleBooked && <span className="wc-warn" aria-label="also assigned to another rotator this week"> ⚠️</span>}
+        {chip.doubleBooked && <span className="wc-warn" aria-label="with another rotator the same day"> ⚠️</span>}
       </span>
     );
   }
