@@ -36,12 +36,13 @@ test('Cherng Scholars → Sessions: edit, cancel and add sessions; the public pa
   expect(year.workshops.find(w => w.date === '2027-02-22')).toEqual(expect.objectContaining({ id: '2026-w4', cancelled: true }));
   expect(year.caseReviews).toHaveLength(4);
 
-  // A date outside the year is refused; a new case review is added
+  // A date past next year is refused; a new case review is added
   await page.getByRole('button', { name: '+ Case review' }).click();
   const add = page.getByRole('dialog', { name: 'New case review · 2026–2027' });
-  await add.getByLabel('Date', { exact: true }).fill('2027-08-03');
+  await add.getByLabel('Date', { exact: true }).fill('2028-08-03');
   await add.getByRole('button', { name: 'Save' }).click();
-  await expect(add.getByRole('alert')).toContainText('outside 2026–2027');
+  await expect(add.getByRole('alert')).toContainText('Pick a date from');
+  await expect(add.getByRole('alert')).toContainText('to 2028-06-30');
   await add.getByLabel('Date', { exact: true }).fill('2027-05-11');
   await add.getByRole('button', { name: 'Save' }).click();
   await expect(add).toBeHidden();
@@ -49,15 +50,30 @@ test('Cherng Scholars → Sessions: edit, cancel and add sessions; the public pa
   saved = state.rotDocs.public.cherng_sessions as Saved;
   expect(saved.cohorts[0].caseReviews.map(c => c.date)).toContain('2027-05-11');
 
-  // Next year, starting from this year's sessions
-  await page.getByRole('button', { name: '+ New year' }).click();
-  const ny = page.getByRole('dialog', { name: 'Add 2027–2028' });
-  await ny.getByRole('button', { name: 'Add year' }).click();
-  await expect(ny).toBeHidden();
+  // Next year is always in the menu; it starts empty, nothing saved, and can start from this year's sessions
+  await expect(page.getByRole('button', { name: '+ New year' })).toHaveCount(0);
+  const yearSel = page.getByLabel('Program year');
+  await expect(yearSel.locator('option').first()).toHaveText('2027–2028 · not started');
+  await yearSel.selectOption('2027–2028');
+  await expect(page.getByText('No sessions in 2027–2028 yet')).toBeVisible();
+  expect((state.rotDocs.public.cherng_sessions as Saved).cohorts.map(c => c.label)).toEqual(['2026–2027']);
+  await page.getByRole('button', { name: "Start from 2026–2027's sessions" }).click();
   await expect(page.getByRole('table', { name: 'Sessions 2027–2028' }).getByRole('row', { name: /Workshop 1/ })).toContainText('Wed, Sep 8, 2027');
+  await expect(yearSel.locator('option').first()).toHaveText('2027–2028');
   saved = state.rotDocs.public.cherng_sessions as Saved;
   expect(saved.cohorts.map(c => c.label)).toEqual(['2027–2028', '2026–2027']);
   expect(saved.cohorts[0].workshops.every(w => !w.cancelled)).toBe(true);
+
+  // From 2026–2027, a session dated in 2027–2028 is saved there
+  await yearSel.selectOption('2026–2027');
+  await page.getByRole('button', { name: '+ Case review' }).click();
+  await add.getByLabel('Date', { exact: true }).fill('2027-08-10');
+  await add.getByRole('button', { name: 'Save' }).click();
+  await expect(add).toBeHidden();
+  await expect(page.getByRole('status')).toHaveText('Saved in 2027–2028 (its date is in that year).');
+  await expect(table.locator('tbody tr')).toHaveCount(11);
+  saved = state.rotDocs.public.cherng_sessions as Saved;
+  expect(saved.cohorts[0].caseReviews.map(c => c.date)).toContain('2027-08-10');
 
   // The public page shows the note and the cancellation, and offers the year menu
   await page.goto('./#/cherngscholars');
@@ -99,13 +115,14 @@ test('Academic Day & Case Conferences (own page under Programs): edit the placeh
   await page.getByRole('button', { name: 'Remove row 12' }).click();  // Dec 10: no talk (future, no attendance: no question asked)
   await page.getByLabel('Date, row 13').fill('2027-01-21');            // Jan 14 (now row 13) moves a week
   await page.getByLabel('Type, row 13').selectOption('Case Conference');
+  await page.getByLabel('Speaker, row 13').fill('Dr. Example Presenter');   // speaker, no title yet
   await page.getByLabel('Talk title, row 12').fill('Integrative care for low back pain');
   await page.getByLabel('Speaker, row 12').fill('Dr. Sample Speaker');
   await page.getByRole('button', { name: '+ Add date' }).click();
   await expect(page.getByLabel('Date, row 24')).toBeFocused();        // new row at the bottom gets focus
-  await page.getByLabel('Date, row 24').fill('2027-08-05');            // outside the year
+  await page.getByLabel('Date, row 24').fill('2028-08-05');            // past next year
   await save.click();
-  await expect(page.getByRole('alert')).toContainText('Dates must be within 2026–2027');
+  await expect(page.getByRole('alert')).toContainText('Pick dates from');
   await page.getByLabel('Date, row 24').fill('2027-05-27');
   await save.click();
   await expect(page.getByText('Placeholder dates: the 1st and 2nd Thursdays.')).toBeHidden();
@@ -117,6 +134,22 @@ test('Academic Day & Case Conferences (own page under Programs): edit the placeh
   expect(saved()!.find(t => t.id === '2026-a14')).toEqual(expect.objectContaining({ date: '2027-01-21', talk: 'case' }));
   expect(saved()!.find(t => t.id === '2026-a13')).toEqual(expect.objectContaining({ date: '2027-01-07', title: 'Integrative care for low back pain', speaker: 'Dr. Sample Speaker', talk: 'academic' }));
   expect(saved()!.find(t => t.id === '2026-a1')).not.toHaveProperty('speaker');
+
+  // Next year is in the menu (placeholders, nothing saved); a talk dated in it moves there on Save
+  const yearSel = page.getByLabel('Program year');
+  await expect(yearSel.locator('option').first()).toHaveText('2027–2028 · not started');
+  await page.getByRole('button', { name: '+ Add date' }).click();
+  await page.getByLabel('Date, row 25').fill('2027-07-08');
+  await page.getByLabel('Speaker, row 25').fill('Dr. Example Presenter');
+  await save.click();
+  await expect(adCard.getByRole('status')).toHaveText('1 talk moved to 2027–2028 (dated in that year).');
+  await expect(talks.locator('tbody tr')).toHaveCount(24);
+  await expect(yearSel.locator('option').first()).toHaveText('2027–2028');
+  const next = () => (state.rotDocs.public?.cherng_sessions as { cohorts: { label: string; academic?: Talk[] }[] }).cohorts.find(c => c.label === '2027–2028')?.academic;
+  expect(next()).toEqual([expect.objectContaining({ date: '2027-07-08', speaker: 'Dr. Example Presenter' })]);
+  await yearSel.selectOption('2027–2028');
+  await expect(page.getByRole('table', { name: 'Academic Day talks 2027–2028' }).locator('tbody tr')).toHaveCount(1);
+  await yearSel.selectOption('2026–2027');
 
   // Cherng Scholars → Hours & Attendance: 0 attended until ticked
   await go('Cherng Scholars');
@@ -139,12 +172,13 @@ test('Academic Day & Case Conferences (own page under Programs): edit the placeh
   expect(asked).toContain('Scholars are marked as attending it');
   await expect(page.getByRole('table', { name: 'Academic Day talks 2026–2027' }).locator('tbody tr')).toHaveCount(24);
 
-  // Public page: dashed outline on talk dates, none on the cancelled Dec 10; talk title in the day card and the List note
+  // Public page: only saved talks with a speaker (Jan 7, Jan 21); not Dec 3 (no speaker yet) or the removed Dec 10
   await page.goto('./#/cherngscholars');
   await page.getByRole('button', { name: '▦ Calendar' }).click();
   await expect(page.getByLabel('Legend')).toContainText('Academic Day (optional)');
-  await page.getByRole('button', { name: /^December 3;.*Academic Day \(optional\)/ }).click();
-  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Academic DayOptionalTopic to be announced · 12:10–1:00 PM · 💻 Zoom');
+  await expect(page.getByRole('button', { name: /^December 3\b/ })).not.toHaveAccessibleName(/Academic Day/);
+  await page.getByRole('button', { name: /^January 21;.*Academic Day \(optional\)/ }).click();
+  await expect(page.getByRole('region', { name: 'Selected day' })).toContainText('Case ConferenceOptionalTopic to be announced · Dr. Example Presenter · 12:10–1:00 PM · 💻 Zoom');
   await expect(page.getByRole('button', { name: /^December 10\b/ })).not.toHaveAccessibleName(/Academic Day/);
   await expect(page.getByRole('button', { name: /^January 21;.*Academic Day/ })).toBeVisible();
   await page.getByRole('button', { name: /^January 7;.*Academic Day/ }).click();

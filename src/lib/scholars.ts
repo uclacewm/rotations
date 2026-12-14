@@ -125,6 +125,15 @@ export function academicOn(c: Cohort): Map<ISODate, CohortSession> {
   return new Map(academicSessions(c).filter(s => !s.cancelled).map(s => [s.date, s]));
 }
 
+/**
+ * Talks shown on the public calendar: only saved talks with a speaker entered. Placeholder dates
+ * (no saved schedule) and talks still being arranged stay in the Planner, so no one joins a Zoom
+ * on a day with nothing scheduled.
+ */
+export function publicTalks(c: Cohort): Map<ISODate, CohortSession> {
+  return new Map([...academicOn(c)].filter(([, s]) => !!c.academic && !!s.speaker?.trim()));
+}
+
 /** Dates an Academic Day talk takes place. */
 export const academicDates = (c: Cohort): ISODate[] => [...academicOn(c).keys()].sort();
 

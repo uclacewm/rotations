@@ -10,7 +10,7 @@ import { ACADEMIC_DAY, BRUIN_LEARN_URL, INSTRUCTOR, TALK_LABEL, type Cohort, typ
 import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { todayISO, type ISODate } from '../lib/rotators';
 import {
-  academicOn, clinicByDate, cohortEvents, cohortMonths, type CalEvent, type PublicScholar, type PublicScholarCalendar,
+  clinicByDate, publicTalks, cohortEvents, cohortMonths, type CalEvent, type PublicScholar, type PublicScholarCalendar,
 } from '../lib/scholars';
 
 type View = 'list' | 'calendar';
@@ -144,7 +144,7 @@ function ListView({ cohort, filter, today, skip }: { cohort: Cohort; filter: Fil
   const inView = (d: ISODate) => (filter === 'all' ? true : filter === 'past' ? d < today : d >= today);
   const shown = events.filter(e => inView(e.date) && !(filter === 'upcoming' && skip && e.kind === skip.kind && e.n === skip.n));
   // Academic Day & Case Conferences talks sit among the sessions by date, marked Optional (not numbered)
-  const talks = [...academicOn(cohort).values()].filter(s => inView(s.date));
+  const talks = [...publicTalks(cohort).values()].filter(s => inView(s.date));
   const items = [
     ...shown.map(e => ({ date: e.date, key: e.kind + e.n, el: <EventCard e={e} today={today} withDate status={filter === 'all'} /> })),
     ...talks.map(s => ({ date: s.date, key: 'ad' + s.id, el: <TalkCard s={s} today={today} status={filter === 'all'} /> })),
@@ -277,7 +277,7 @@ function CalendarView({ cohort, scholars, mine, onMine, today, calError }: {
   // Workshops and case reviews are for everyone; only clinic days follow the scholar picked
   const clinic = useMemo(() => clinicByDate(mine ? scholars.filter(s => s.initials === mine) : scholars), [scholars, mine]);
   const months = useMemo(() => cohortMonths(cohort, scholars), [cohort, scholars]);
-  const academic = useMemo(() => academicOn(cohort), [cohort]);
+  const academic = useMemo(() => publicTalks(cohort), [cohort]);
   // Start at this month; months already over sit behind a button (all of them show once the year is over)
   const [early, setEarly] = useState(false);
   const fromNow = months.filter(ym => ym >= today.slice(0, 7));

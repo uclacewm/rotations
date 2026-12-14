@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Cohort } from '../../src/data/scholars';
 import type { Rotator } from '../../src/lib/rotators';
 import { normalizeCohorts } from '../../src/lib/cherngSessions';
-import { academicDates, academicPlaceholders, academicSessions } from '../../src/lib/scholars';
+import { academicDates, academicPlaceholders, academicSessions, publicTalks } from '../../src/lib/scholars';
 import { hoursReport, hoursRows } from '../../src/lib/trainingHours';
 
 // Made-up people only.
@@ -42,5 +42,16 @@ describe('Academic Day & Case Conferences', () => {
     const { text, html } = hoursReport([row], '2026–2027', '2026-12-10');
     expect(text).toContain('Academic Day 2 attended, at least 6 expected');
     expect(html).toContain('>Academic Day</th>');
+  });
+
+  it('the public calendar lists only saved talks with a speaker; never the placeholder dates', () => {
+    expect(publicTalks(Y).size).toBe(0);
+    const saved: Cohort = { ...Y, academic: [
+      { id: 'a', date: '2026-07-09', time: '12:10–1:00 PM', format: 'zoom', title: 'Talk A', speaker: 'Dr. Sample Speaker' },
+      { id: 'b', date: '2026-08-13', time: '12:10–1:00 PM', format: 'zoom', title: 'Talk B' },
+      { id: 'c', date: '2026-09-10', time: '12:10–1:00 PM', format: 'zoom', title: '', speaker: '  ' },
+      { id: 'd', date: '2026-10-08', time: '12:10–1:00 PM', format: 'zoom', title: '', speaker: 'Dr. Example Presenter', cancelled: true },
+    ] };
+    expect([...publicTalks(saved).keys()]).toEqual(['2026-07-09']);
   });
 });

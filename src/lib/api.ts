@@ -316,8 +316,10 @@ export async function loadCherngSessions(): Promise<Cohort[] | null> {
   return d && Array.isArray(d.cohorts) && d.cohorts.length ? normalizeCohorts(d.cohorts) : null;
 }
 /** Saves one program year on top of the latest saved copy (other years are kept). */
-export async function saveCherngCohort(c: Cohort, fallback: Cohort[]): Promise<Cohort[]> {
-  const next = putCohort((await loadCherngSessions()) ?? fallback, c);
+export const saveCherngCohort = (c: Cohort, fallback: Cohort[]) => saveCherngCohorts([c], fallback);
+/** Saves several program years at once (a session moved into another year changes two). */
+export async function saveCherngCohorts(cs: Cohort[], fallback: Cohort[]): Promise<Cohort[]> {
+  const next = cs.reduce(putCohort, (await loadCherngSessions()) ?? fallback);
   await setDoc('public', 'cherng_sessions', { updatedAt: new Date().toISOString(), cohorts: next } satisfies CherngSessionsDoc, true);
   return next;
 }
