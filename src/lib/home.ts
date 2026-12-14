@@ -96,7 +96,7 @@ export function taskPanel(t: Task): { panel: string; label: string } | null {
   if (t.id.startsWith('rot-email') || t.category === 'eval') return { panel: 'emails', label: 'Rotator Emails' };
   if (t.id.startsWith('draft-')) return { panel: 'schedule', label: 'Draft Schedule' };
   if (t.id.startsWith('mycourses-')) return { panel: 'rotators', label: 'Rotators' };
-  if (t.category === 'visiting') return { panel: 'visiting', label: 'Visiting Rotators' };
+  if (t.category === 'visiting') return { panel: 'visiting', label: 'Visiting Onboarding' };
   if (t.category === 'recording') return t.folder === 'caseReviews' ? { panel: 'cherng', label: 'Cherng Scholars' } : { panel: 'academic', label: 'Academic Day' };
   return null;
 }

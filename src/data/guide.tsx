@@ -113,8 +113,10 @@ export const ROTATOR_RULES: RotatorRules[][] = [
     {
       id: 'visiting', icon: '🌐', tag: 'visiting', tagLabel: 'Visiting', title: 'Visiting Rotators',
       rules: [
-        <>Non-UCLA physicians requiring GME onboarding — start process <strong>6+ months</strong> in advance</>,
-        <>See the <strong>Visiting Rotators</strong> tab for the full onboarding checklist and status tracking</>,
+        <>Non-UCLA residents requiring GME onboarding — start the process <strong>6+ months</strong> in advance (at least 4 months)</>,
+        <>No visiting rotations in <strong>July–August</strong> (fellowship onboarding) or holiday seasons</>,
+        <><strong>GME deadline: 12 weeks</strong> before the start, with no exceptions. If the Affiliation Agreement or documents aren’t ready, reschedule</>,
+        <>See <strong>Visiting Onboarding</strong> for each rotator’s steps, how to do each one, and what’s waiting on others</>,
       ],
     },
   ],

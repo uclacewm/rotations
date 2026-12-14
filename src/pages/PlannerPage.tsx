@@ -26,6 +26,7 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Scheduling', items: [
     { id: 'availability', label: 'Availability', icon: '🏥', sub: 'Who can teach when: week view, usual week, leave and preceptor notes' },
     { id: 'rotators', label: 'Rotators', icon: '👤', sub: 'MS4s, Fellows, Residents & Cherng Scholars' },
+    { id: 'visiting', label: 'Visiting Onboarding', icon: '🧑‍⚕️', sub: 'GME onboarding steps for each visiting rotator' },
     { id: 'schedule', label: 'Draft Schedule', icon: '📅', sub: 'Build and approve schedules' },
     { id: 'weekly', label: 'Weekly Email', icon: '✉️', sub: 'Draft for preceptors' },
     { id: 'emails', label: 'Rotator Emails', icon: '📨', sub: 'Welcome & evaluation reminder templates' },
@@ -33,7 +34,6 @@ export const PANELS: { section: string; items: PanelDef[] }[] = [
   { section: 'Programs', items: [
     { id: 'academic', label: 'Academic Day', title: 'Academic Day & Case Conferences', icon: '🎤', sub: 'Zoom talks open to everyone' },
     { id: 'cherng', label: 'Cherng Scholars', icon: '🎓', sub: 'Workshops & case reviews, training hours and attendance' },
-    { id: 'visiting', label: 'Visiting Rotators', icon: '🧑‍⚕️', sub: 'Onboarding tracker' },
   ] },
   { section: 'Reference', items: [
     { id: 'rules', label: 'Guide', title: 'Rules & Guide', icon: '📖', sub: 'How to use this system, and the scheduling rules' },

@@ -1,7 +1,8 @@
-// Planning and Visiting Rotators: coordinator to-dos generated from rotator dates.
+// Home and Visiting Onboarding: coordinator to-dos generated from rotator dates.
 // Pure; ported from public/legacy/js/planner-app.js (getSchedulingTasks, getVisitingTasks,
 // renderPlanningTab, renderVisitingTab). Task ids are unchanged, so checkmarks saved by the
 // legacy planner (rot_docs task_state/<id> = { done }) still apply.
+import { VISITING_PHASES, VISITING_STEPS, type StepDue } from '../data/visiting';
 import { type ISODate, type Rotator } from './rotators';
 import { addDays, mondayOf } from './weekly';
 
@@ -64,40 +65,30 @@ export function schedulingTasks(r: Rotator, today: ISODate): Task[] {
     return tasks;
   }
   const provEmail = mondayWeekBefore(r.start);
-  tasks.push(
-    { id: `draft-${id}`, label: 'Draft schedule', due: addDays(r.start, -14), rotName, category: 'scheduling' },
-    { id: `rot-email-${id}`, label: 'Send rotator email', due: addDays(provEmail, 2), rotName, category: 'scheduling' },
-  );
+  tasks.push({ id: `draft-${id}`, label: 'Draft schedule', due: addDays(r.start, -14), rotName, category: 'scheduling' });
+  // Visiting rotators get their first-day email and evaluation reminder from the onboarding steps.
+  if (isVisitingType((r.type || '').toLowerCase())) return tasks;
+  tasks.push({ id: `rot-email-${id}`, label: 'Send rotator email', due: addDays(provEmail, 2), rotName, category: 'scheduling' });
   if (isMs4) tasks.push({ id: `mycourses-${id}`, label: 'Update evaluators on MyCourses', due: r.start, rotName, category: 'scheduling' });
   else if (r.end) tasks.push({ id: `eval-${id}`, label: 'Send evaluation reminder', due: addDays(r.end, -3), rotName, category: 'eval' });
   return tasks;
 }
 
-export const MILESTONES = ['6+ months', '14 weeks', '12 weeks', '8 weeks', '6 weeks', '4 weeks', '1 week', 'Day 1', 'Last week', 'Last day'];
+/** When a visiting step is due, for a rotation from start to end. */
+function stepDue(due: StepDue, start: ISODate, end: ISODate): ISODate {
+  if (due === 'lastDay') return end;
+  if (due === 'lastWeek') { const mon = mondayOf(end); return mon > start ? mon : start; }
+  return 'weeksBefore' in due ? addDays(start, -due.weeksBefore * 7) : addDays(start, due.daysAfterStart);
+}
 
-/** GME onboarding milestones for a visiting rotator, counted back from the start date. */
+/** Onboarding steps for a visiting rotator (src/data/visiting.ts), dated from the start and end. */
 export function visitingTasks(r: Rotator): Task[] {
   if (!r.start) return [];
-  const start = r.start, end = r.end || r.start, id = r.id, rotName = r.name;
-  const wk = (w: number) => addDays(start, -w * 7);
-  const t = (key: string, label: string, due: ISODate, milestone: string): Task =>
-    ({ id: `vis-${key}-${id}`, label, due, rotName, category: 'visiting', milestone });
-  return [
-    t('inquiry', 'Request CV, statement & dates; create Box folder', wk(26), '6+ months'),
-    t('aa', 'Confirm Affiliation Agreement; initiate PLA', wk(24), '6+ months'),
-    t('docs', 'Collect PTL/license, LRA, PLA, Rotator Form from rotator', wk(14), '14 weeks'),
-    t('gme', 'Submit Rotator Request Form + docs to GME', wk(12), '12 weeks'),
-    t('ucpath', 'Send UCPath form + Patent Acknowledgment to rotator', wk(8), '8 weeks'),
-    t('ucpath-sub', 'Submit UCPath + Patent Ack to DOM Academic Comp', wk(6), '6 weeks'),
-    t('medhub', 'Send MedHub onboarding reminder to rotator', wk(6), '6 weeks'),
-    t('bruincard', 'Submit BruinCard Affiliate request (after UID issued)', wk(4), '4 weeks'),
-    t('medhub-done', 'Confirm MedHub documents complete', wk(4), '4 weeks'),
-    t('cc', 'Confirm CareConnect + Boundaries training complete', wk(1), '1 week'),
-    t('firstday', 'Send first-day info + calendar invite', wk(1), '1 week'),
-    t('badge', 'Confirm badge pickup + system access', start, 'Day 1'),
-    t('eval', 'Send evaluation reminder', addDays(end, -7), 'Last week'),
-    t('badge-ret', 'Collect badge on last day', end, 'Last day'),
-  ];
+  const start = r.start, end = r.end || r.start;
+  return VISITING_STEPS.map(s => ({
+    id: `vis-${s.key}-${r.id}`, label: s.label, due: stepDue(s.due, start, end), rotName: r.name,
+    category: 'visiting' as const, milestone: VISITING_PHASES[s.phase],
+  }));
 }
 
 /** Last day still ahead for a rotator: its last upcoming session, else its end (or start). */
@@ -115,7 +106,7 @@ export function planningTasks(rotators: Rotator[], today: ISODate): Task[] {
   const current = rotators.filter(r => r.start && lastActiveDay(r, today) >= today);
   const tasks = current.flatMap(r => [
     ...schedulingTasks(r, today),
-    ...((r.type || '').toLowerCase() === 'visiting' ? visitingTasks(r) : []),
+    ...(isVisitingType((r.type || '').toLowerCase()) ? visitingTasks(r) : []),
   ]);
   const provWeeks = new Map<ISODate, ISODate>(); // Monday of the week before → clinic week Monday
   for (const r of current) {
@@ -177,22 +168,4 @@ export function bucketTasks(tasks: Task[], state: TaskState, today: ISODate) {
 
 export function overdueCount(tasks: Task[], state: TaskState, today: ISODate): number {
   return tasks.filter(t => !state[t.id] && t.due < today).length;
-}
-
-export interface VisitingCard { rotator: Rotator; finished: boolean; done: number; total: number; milestones: TaskGroup[] }
-
-/** Visiting rotators (current first, then finished), each with tasks grouped by milestone. */
-export function visitingCards(rotators: Rotator[], state: TaskState, today: ISODate): VisitingCard[] {
-  return rotators.filter(r => isVisitingType((r.type || '').toLowerCase()))
-    .map(r => {
-      const tasks = visitingTasks(r);
-      return {
-        rotator: r,
-        finished: (r.end || r.start || '') < today,
-        done: tasks.filter(t => state[t.id]).length,
-        total: tasks.length,
-        milestones: MILESTONES.map(m => ({ label: m, tasks: tasks.filter(t => t.milestone === m) })).filter(g => g.tasks.length),
-      };
-    })
-    .sort((a, b) => (a.finished === b.finished ? (a.rotator.start || '').localeCompare(b.rotator.start || '') : a.finished ? 1 : -1));
 }

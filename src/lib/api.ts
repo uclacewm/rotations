@@ -8,6 +8,7 @@ import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
 import type { MissedMap } from './trainingHours';
+import type { VisitingInfo } from './visiting';
 import type { BoxFolderKind, BoxFolders } from './recordings';
 import type { Cohort } from '../data/scholars';
 import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSessions';
@@ -189,6 +190,18 @@ export async function loadEvalSent(): Promise<EvalSent> {
 export async function markEvalSentRemote(rotatorId: string, date: string): Promise<EvalSent> {
   const next = markEvalSent(await loadEvalSent(), rotatorId, date);
   check(await supabase.from('rot_docs').upsert({ collection: 'kv', id: 'ewm_eval_sent', data: { value: next }, is_public: false }));
+  return next;
+}
+
+// ---------- visiting onboarding (rot_docs kv/visiting_onboarding, coordinators only) ----------
+export async function loadVisitingInfo(): Promise<VisitingInfo> {
+  const doc = await getDoc<{ value?: Partial<VisitingInfo> }>('kv', 'visiting_onboarding');
+  return { steps: doc?.value?.steps ?? {}, rotators: doc?.value?.rotators ?? {} };
+}
+/** Applies a change to the latest saved info (re-read first so other edits are kept). */
+export async function updateVisitingInfo(change: (info: VisitingInfo) => VisitingInfo): Promise<VisitingInfo> {
+  const next = change(await loadVisitingInfo());
+  await setDoc('kv', 'visiting_onboarding', { value: next });
   return next;
 }
 
