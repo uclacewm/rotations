@@ -21,7 +21,7 @@ export const WHOLE_DAY_LABELS: Record<string, string> = {
 };
 
 export const MS4_TYPES = ['ms4'];
-export const RES_TYPES = ['resident', 'fellow', 'hpm', 'external', 'visiting'];
+export const RES_TYPES = ['resident', 'fellow', 'hpm', 'visiting'];
 
 /** Seeded draft rows (rot_docs private/seed .draft_schedules), by rotator id. */
 export type DraftSchedules = Record<string, { type?: string; am?: string; pm?: string }[]>;

@@ -1,4 +1,4 @@
-// Task rows shared by the Home and Visiting Rotators panels.
+// Task rows on the Home panel.
 import '../styles/tasks.css';
 import { openPanel } from '../lib/plannerNav';
 import type { BoxFolders } from '../lib/recordings';

@@ -1,4 +1,4 @@
-/* Home and Visiting Rotators panels (src/components/HomePanel.tsx, VisitingPanel.tsx). */
+/* Home and Visiting Onboarding panels (src/components/HomePanel.tsx, VisitingPanel.tsx). */
 .planner {
   --due-overdue: #C53030; --due-overdue-bg: #FED7D7;
   --due-soon: #744210; --due-soon-bg: #FEFCBF;
@@ -59,4 +59,31 @@
   .planner .task-row:has(.task-open) { flex-wrap: wrap; }
   .planner .task-row:has(.task-open) .task-label { flex: 1 1 calc(100% - 40px); min-width: 0; }
   .planner .task-row .task-open { margin-left: 26px; }
+}
+/* Visiting onboarding (src/components/VisitingPanel.tsx) */
+.planner .vis-intro { margin: 0; font-size: 13px; color: var(--fg-2); max-width: 70em; }
+.planner .vis-next { margin-top: 4px; font-size: 13px; color: var(--fg-1, inherit); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
+.planner .vis-late { color: var(--due-overdue); font-weight: 600; }
+.planner .vis-chip { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 10px; background: var(--surface-2); color: var(--fg-2); border: 1px solid var(--border); }
+.planner .vis-chip.late { background: var(--due-overdue-bg); color: var(--due-overdue); border-color: transparent; }
+.planner .vis-info { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-bottom: 1px solid var(--border); }
+.planner .vis-info label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--fg-2); }
+.planner .vis-info input, .planner .vis-info textarea { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: inherit; width: 100%; box-sizing: border-box; }
+.planner .vis-box { display: flex; gap: 8px; align-items: center; }
+.planner .vis-box a { white-space: nowrap; font-size: 12px; color: var(--accent); }
+.planner .vis-step { align-items: flex-start; }
+.planner .vis-step > input { margin-top: 2px; }
+.planner .vis-step .task-label label { cursor: pointer; }
+.planner .vis-step select { font: inherit; font-size: 12px; padding: 2px 4px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: inherit; }
+.planner .vis-step.s-waiting select { border-color: var(--due-soon); color: var(--due-soon); }
+.planner .vis-step.u-done .task-label { text-decoration: none; }
+.planner .vis-step.u-done .task-label > label { color: var(--fg-3); text-decoration: line-through; }
+.planner .vis-how { margin-top: 2px; font-size: 12px; color: var(--fg-2); }
+.planner .vis-how summary { cursor: pointer; color: var(--accent); width: fit-content; }
+.planner .vis-how p { margin: 4px 0 2px; max-width: 60em; }
+@media (max-width: 640px) {
+  .planner .vis-info { grid-template-columns: 1fr; }
+  .planner .vis-step { flex-wrap: wrap; }
+  .planner .vis-step .task-label { flex: 1 1 calc(100% - 40px); }
+  .planner .vis-step select { margin-left: 26px; }
 }

@@ -15,6 +15,8 @@ import { useBoxFolders } from '../lib/useBoxFolders';
 import { useCherngCohorts } from '../lib/useCherngCohorts';
 import { useRotatorData } from '../lib/useRotatorData';
 import { useTaskState } from '../lib/useTaskState';
+import { useVisitingInfo } from '../lib/useVisitingInfo';
+import { waitingIds, withSkipped } from '../lib/visiting';
 import { addDays, approvedOnly, collectWeek, mondayOf } from '../lib/weekly';
 import { EvaluationsList } from './EvaluationsList';
 import { TaskList } from './TaskList';
@@ -30,6 +32,7 @@ export function HomePanel() {
   const [week, setWeek] = useState(monday);
   const { cohorts, loaded: sessionsLoaded } = useCherngCohorts();
   const { folders } = useBoxFolders();
+  const { info: visiting } = useVisitingInfo();
   const [evalSent, setEvalSent] = useState<EvalSent | null>(null);
   const [evalErr, setEvalErr] = useState('');
   const [intro, setIntro] = useState(() => { try { return !localStorage.getItem(INTRO_KEY); } catch { return true; } });
@@ -43,9 +46,11 @@ export function HomePanel() {
   const tasks = useMemo(() => [...planningTasks(rotators ?? [], today), ...(sessionsLoaded ? recordingTasks(cohorts, today) : [])]
     .sort((a, b) => a.due.localeCompare(b.due)), [rotators, cohorts, sessionsLoaded, today]);
   // A sent evaluation (recorded here or on Rotator Emails) completes its reminder tasks.
-  const state = useMemo(() => (saved && evalSent ? withEvalSent(saved, evalSent) : saved), [saved, evalSent]);
+  // Visiting steps marked not needed count as done; those waiting on someone else stay off To do.
+  const state = useMemo(() => (saved && evalSent && visiting ? withSkipped(withEvalSent(saved, evalSent), visiting) : null), [saved, evalSent, visiting]);
+  const waiting = useMemo(() => (saved && visiting ? waitingIds(saved, visiting) : new Set<string>()), [saved, visiting]);
   const evals = useMemo(() => evaluationsDue(rotators ?? [], history, evalSent ?? {}, today), [rotators, history, evalSent, today]);
-  const h = useMemo(() => homeTasks(tasks, state ?? {}, evals, today), [tasks, state, evals, today]);
+  const h = useMemo(() => homeTasks(tasks.filter(t => !waiting.has(t.id)), state ?? {}, evals, today), [tasks, waiting, state, evals, today]);
   const rows = useMemo(() => collectWeek(week, rotators ?? [], approvedOnly(history), cherngMap), [week, rotators, history, cherngMap]);
   const events = useMemo(() => weekEvents(cohorts, week), [cohorts, week]);
   // The summary is always about this week, whichever week Happening shows.

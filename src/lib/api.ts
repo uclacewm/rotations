@@ -2,13 +2,15 @@
 // decides what each visitor can read or write; the anon key is public by design.
 import { createClient, type Session } from '@supabase/supabase-js';
 import type { CustomProvider, OverrideMap, OverrideRow } from './availability';
-import { recordRotators, type CherngMap, type Rotator, type SchedEntry } from './rotators';
+import { recordRotators, withVisitingType, type CherngMap, type Rotator, type SchedEntry } from './rotators';
 import { sameCalendar, scholarCalendar, withCherngDays, type PublicScholarCalendar } from './scholars';
 import { markEvalSent, type EvalSent } from './rotatorEmails';
 import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
 import type { MissedMap } from './trainingHours';
+import type { VisitingInfo } from './visiting';
 import type { BoxFolderKind, BoxFolders } from './recordings';
+import { serialQueue } from './serial';
 import type { Cohort } from '../data/scholars';
 import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSessions';
 
@@ -112,10 +114,11 @@ export async function loadRotatorData(): Promise<RotatorData> {
     getDoc<{ value?: { at?: string } }>('kv', CONSOLIDATED_ID),
   ]);
   return {
-    seed: priv?.seed_rotators ?? [],
-    saved: saved.filter(Boolean),
+    // "external" (older records) is read as "visiting" from here on.
+    seed: (priv?.seed_rotators ?? []).map(withVisitingType),
+    saved: saved.filter(Boolean).map(withVisitingType),
     tombstones: tomb.map(t => String(t?.id ?? '')).filter(Boolean),
-    approvedSchedules: approvedSchedules.filter(Boolean),
+    approvedSchedules: approvedSchedules.filter(Boolean).map(withVisitingType),
     cherngMap: priv?.cherng_provider_map ?? {},
     cherngCardsHtml: priv?.cherng_cards_html ?? '',
     draftSchedules: priv?.draft_schedules ?? {},
@@ -190,6 +193,24 @@ export async function markEvalSentRemote(rotatorId: string, date: string): Promi
   const next = markEvalSent(await loadEvalSent(), rotatorId, date);
   check(await supabase.from('rot_docs').upsert({ collection: 'kv', id: 'ewm_eval_sent', data: { value: next }, is_public: false }));
   return next;
+}
+
+// ---------- visiting onboarding (rot_docs kv/visiting_onboarding, coordinators only) ----------
+export async function loadVisitingInfo(): Promise<VisitingInfo> {
+  const doc = await getDoc<{ value?: Partial<VisitingInfo> }>('kv', 'visiting_onboarding');
+  return { steps: doc?.value?.steps ?? {}, rotators: doc?.value?.rotators ?? {} };
+}
+const visitingSaves = serialQueue();
+/**
+ * Applies a change to the latest saved info (re-read first so other edits are kept).
+ * Saves run one at a time, so two quick changes can't both read the old info.
+ */
+export function updateVisitingInfo(change: (info: VisitingInfo) => VisitingInfo): Promise<VisitingInfo> {
+  return visitingSaves(async () => {
+    const next = change(await loadVisitingInfo());
+    await setDoc('kv', 'visiting_onboarding', { value: next });
+    return next;
+  });
 }
 
 // ---------- faculty leave (rot_docs kv/ewm_faculty_leave, coordinators only) ----------

@@ -8,7 +8,7 @@ export interface SessionDate { date: ISODate; session: '' | 'AM' | 'PM' }
 /** One Cherng scholar session with its pre-assigned provider(s). */
 export interface PreassignRow { date: ISODate; am: string; pm: string }
 
-/** Types offered in the add/edit form ('fellow' and 'external' still appear in older data). */
+/** Types offered in the add/edit form ('fellow' still appears in older data). */
 export const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'ms4', label: 'Medical student — ME 207.01 elective' },
   { value: 'hpm', label: 'Fellow (HPM, Extensivist, Clinical Nutrition, etc.)' },
@@ -17,21 +17,7 @@ export const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'cherng', label: 'Cherng Scholar' },
 ];
 
-export const GME_STATUS: { group?: string; value: string; label: string }[] = [
-  { value: '', label: '— Not started —' },
-  { group: 'Application & approval', value: 'inquiry', label: 'Inquiry received' },
-  { group: 'Application & approval', value: 'aa_pla', label: 'AA verified · PLA initiated' },
-  { group: 'Application & approval', value: 'docs_complete', label: 'Documents collected (PTL/license, LRA, signed PLA)' },
-  { group: 'GME intake (by 12 weeks)', value: 'gme_submitted', label: 'Submitted to GME · MedHub profile pending' },
-  { group: 'GME intake (by 12 weeks)', value: 'medhub_package', label: 'MedHub onboarding package assigned' },
-  { group: 'GME intake (by 12 weeks)', value: 'medhub_complete', label: 'MedHub onboarding package completed' },
-  { group: 'UCPath & access (8–1 weeks)', value: 'ucpath_submitted', label: 'UCPath & Patent forms submitted to DOM' },
-  { group: 'UCPath & access (8–1 weeks)', value: 'uid_issued', label: 'UID issued · BruinCard & access requests sent' },
-  { group: 'UCPath & access (8–1 weeks)', value: 'training_complete', label: 'CareConnect & Boundaries training complete' },
-  { value: 'ready', label: '✅ Ready — badge & system access confirmed' },
-];
-
-export const isVisiting = (t?: string) => t === 'visiting' || t === 'external';
+export const isVisiting = (t?: string) => t === 'visiting';
 export const isFellow = (t?: string) => t === 'fellow' || t === 'hpm';
 /** Coordinator contact applies to fellows, residents and visiting rotators. */
 export const hasCoordinator = (t?: string) => isFellow(t) || t === 'resident' || isVisiting(t);
@@ -239,6 +225,7 @@ export function rotatorFromForm(f: RotatorForm, existing: Rotator | null, newId:
     blockedDates: f.blocked,
     coordName: hasCoordinator(t) ? f.coordName.trim() : '',
     coordEmail: hasCoordinator(t) ? f.coordEmail.trim() : '',
+    // GME onboarding status is no longer shown (Visiting Onboarding replaced it); a saved value is kept.
     gmeStatus: isVisiting(t) ? f.gmeStatus : '',
     notes: f.notes.trim(),
   };

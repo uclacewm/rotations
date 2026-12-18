@@ -22,7 +22,7 @@ describe('labels', () => {
     expect(durationLabel({ ...block, end: '2099-03-04' })).toBe('3 days');
   });
   it('maps types to calendar keys', () => {
-    expect([typeKey('hpm'), typeKey('external'), typeKey('resident'), typeKey(undefined)]).toEqual(['fellow', 'visiting', 'resident', 'ms4']);
+    expect([typeKey('hpm'), typeKey('visiting'), typeKey('resident'), typeKey(undefined)]).toEqual(['fellow', 'visiting', 'resident', 'ms4']);
   });
   it('uses first name and last initial on pills', () => {
     expect(pillLabel(scattered)).toBe('Cy T');

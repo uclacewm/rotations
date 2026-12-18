@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Rotator } from '../../src/lib/rotators';
 import {
-  bucketTasks, fmtDue, overdueCount, planningTasks, schedulingTasks, urgency, visitingCards, visitingTasks, wednesdayBefore, weekLabel,
+  bucketTasks, fmtDue, overdueCount, planningTasks, schedulingTasks, urgency, wednesdayBefore, weekLabel,
 } from '../../src/lib/tasks';
 
 // Made-up rotators only. 2099-03-04 is a Wednesday.
@@ -10,7 +10,6 @@ const ms4: Rotator = { id: 1, name: 'Ada Example', type: 'ms4', start: '2099-03-
 const res: Rotator = { id: 2, name: 'Ben Sample', type: 'resident', start: '2099-03-11', end: '2099-03-20' };
 const scattered: Rotator = { id: 3, name: 'Cy Test', type: 'hpm', start: '2099-03-05', end: '2099-03-19',
   dateSessions: [{ date: '2099-03-05', session: 'pm' }, { date: '2099-03-12', session: 'am' }], dates: ['2099-03-19'] };
-const visiting: Rotator = { id: 4, name: 'Dee Visit', type: 'visiting', start: '2099-09-06', end: '2099-09-17' };
 
 describe('dates', () => {
   it('finds the Wednesday of the week before', () => {
@@ -58,9 +57,6 @@ describe('planningTasks', () => {
     expect(tasks.some(t => t.rotName === 'Old')).toBe(false);
     expect(tasks.map(t => t.due)).toEqual([...tasks.map(t => t.due)].sort());
   });
-  it('includes onboarding tasks for visiting rotators', () => {
-    expect(planningTasks([visiting], today).filter(t => t.category === 'visiting')).toHaveLength(14);
-  });
 });
 
 describe('buckets and urgency', () => {
@@ -82,19 +78,5 @@ describe('buckets and urgency', () => {
     expect(b.upcoming.map(g => g.label)).toEqual(['Overdue', 'This week (Mar 2–Mar 8)', 'Week of Mar 9–Mar 15', 'Week of Mar 16–Mar 22']);
     expect(b.laterCount).toBe(0);
     expect(overdueCount(tasks, {}, today)).toBe(2); // draft-1 and draft-2 (the next provider email is due Thu Mar 5)
-  });
-});
-
-describe('visiting', () => {
-  it('keeps the legacy task ids and milestones', () => {
-    const t = visitingTasks(visiting);
-    expect(t[0]).toMatchObject({ id: 'vis-inquiry-4', due: '2099-03-08', milestone: '6+ months' });
-    expect(t.at(-1)).toMatchObject({ id: 'vis-badge-ret-4', due: '2099-09-17', milestone: 'Last day' });
-  });
-  it('builds cards with progress, current rotators first', () => {
-    const old: Rotator = { id: 5, name: 'Eve Past', type: 'external', start: '2098-01-05', end: '2098-01-16' };
-    const cards = visitingCards([old, visiting, ms4], { 'vis-inquiry-4': true }, today);
-    expect(cards.map(c => [c.rotator.name, c.finished, c.done, c.total])).toEqual([['Dee Visit', false, 1, 14], ['Eve Past', true, 0, 14]]);
-    expect(cards[0].milestones[0]).toMatchObject({ label: '6+ months' });
   });
 });

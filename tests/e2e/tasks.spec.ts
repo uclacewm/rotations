@@ -47,18 +47,54 @@ test('Home: first-visit tip opens the Guide and can be hidden', async ({ page, i
   await expect(page.getByRole('note')).toHaveCount(0);
 });
 
-test('Visiting Rotators tracks onboarding per rotator', async ({ page, isMobile }) => {
+test('Visiting Onboarding: next step, step status, how-to, Box link and notes; Home follows', async ({ page, isMobile }) => {
   const state = defaultState();
   (state.rotDocs.private.seed as { seed_rotators: unknown[] }).seed_rotators.push(
-    { id: 104, name: 'Dee Visit', type: 'visiting', start: '2099-09-07', end: '2099-09-18', affil: 'UCSF' });
+    { id: 104, name: 'Dee Visit', type: 'visiting', start: '2099-08-17', end: '2099-08-28', affil: 'UCSF' });
   await mockSupabase(page, state);
   await page.clock.setFixedTime(new Date('2099-03-04T10:00:00'));
-  await openPanel(page, isMobile, 'Visiting Rotators');
+  await openPanel(page, isMobile, 'Visiting Onboarding');
 
-  const card = page.locator('details', { hasText: 'Dee Visit' });
-  await expect(card).toContainText('0/14 done');
-  await expect(card).toContainText('UCSF');
-  await card.getByRole('checkbox', { name: /Request CV, statement & dates/ }).check();
-  await expect(card).toContainText('1/14 done');
+  // Folded to the next step
+  const card = page.locator('details.vis-card', { hasText: 'Dee Visit' });
+  await expect(card).not.toHaveAttribute('open');
+  await expect(card.locator('> summary')).toContainText('Next: Request CV, statement of purpose and dates');
+  await expect(card.locator('> summary')).toContainText('0/21 done');
+  await card.locator('> summary').click();
+
+  // How-to from the procedure
+  await card.getByRole('listitem').filter({ hasText: 'Submit the UCPath form to DOM Academic Compensation' }).getByText('How').click();
+  await expect(card).toContainText('Template 8. The UID/UCPath ID usually comes within a few days.');
+
+  // Done by checkbox; waiting and not needed by status
+  await card.getByRole('checkbox', { name: /Request CV, statement of purpose/ }).check();
   await expect.poll(() => (state.rotDocs.task_state?.['vis-inquiry-104'] as { done: boolean })?.done).toBe(true);
+  await card.getByLabel('Status: Confirm home institution, program, PGY level, dates and licensure').selectOption('Waiting on others');
+  await card.getByLabel('Status: Get Program Director approval of the CV and dates').selectOption('Not needed');
+  await expect.poll(() => JSON.stringify(state.rotDocs.kv?.visiting_onboarding)).toContain('"vis-confirm-104":"waiting"');
+  await expect(card.locator('> summary')).toContainText('2/21 done');
+  await expect(card.locator('> summary')).toContainText('1 waiting');
+  await expect(card.locator('> summary')).toContainText('Next: Check the Affiliation Agreement');
+
+  // Box folder link (https only) and notes
+  const box = card.getByLabel('Box folder link: Dee Visit');
+  await box.fill('box.example/folder');
+  await box.press('Enter');
+  await expect(card).toContainText('Use a link starting with https://');
+  await box.fill('https://box.example.com/folder/dee');
+  await box.press('Enter');
+  await expect(card.getByRole('link', { name: '📁 Open ↗' })).toHaveAttribute('href', 'https://box.example.com/folder/dee');
+  await card.getByLabel('Notes: Dee Visit').fill('AA requested, waiting on the Dean’s Office');
+  await card.getByLabel('Status: Check the Affiliation Agreement with the Dean’s Office').focus(); // blur saves
+  await expect.poll(() => JSON.stringify(state.rotDocs.kv?.visiting_onboarding)).toContain('AA requested');
+
+  // Home: waiting and not-needed steps are off To do; the rest open Visiting Onboarding
+  if (isMobile) await page.getByLabel('Section', { exact: true }).selectOption({ label: 'Home' });
+  else await page.getByRole('button', { name: 'Home', exact: true }).click();
+  const todo = page.getByRole('list', { name: 'Tasks due' });
+  await expect(todo).toContainText('Check the Affiliation Agreement with the Dean’s Office · Dee Visit');
+  await expect(todo).not.toContainText('Confirm home institution');
+  await expect(todo).not.toContainText('Program Director approval');
+  await todo.getByRole('button', { name: /^Open Visiting Onboarding: Check the Affiliation Agreement/ }).click();
+  await expect(page.locator('.topbar-title')).toHaveText('Visiting Onboarding');
 });
