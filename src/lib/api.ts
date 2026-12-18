@@ -10,6 +10,7 @@ import type { DraftSchedules } from './schedule';
 import type { MissedMap } from './trainingHours';
 import type { VisitingInfo } from './visiting';
 import type { BoxFolderKind, BoxFolders } from './recordings';
+import { serialQueue } from './serial';
 import type { Cohort } from '../data/scholars';
 import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSessions';
 
@@ -199,11 +200,17 @@ export async function loadVisitingInfo(): Promise<VisitingInfo> {
   const doc = await getDoc<{ value?: Partial<VisitingInfo> }>('kv', 'visiting_onboarding');
   return { steps: doc?.value?.steps ?? {}, rotators: doc?.value?.rotators ?? {} };
 }
-/** Applies a change to the latest saved info (re-read first so other edits are kept). */
-export async function updateVisitingInfo(change: (info: VisitingInfo) => VisitingInfo): Promise<VisitingInfo> {
-  const next = change(await loadVisitingInfo());
-  await setDoc('kv', 'visiting_onboarding', { value: next });
-  return next;
+const visitingSaves = serialQueue();
+/**
+ * Applies a change to the latest saved info (re-read first so other edits are kept).
+ * Saves run one at a time, so two quick changes can't both read the old info.
+ */
+export function updateVisitingInfo(change: (info: VisitingInfo) => VisitingInfo): Promise<VisitingInfo> {
+  return visitingSaves(async () => {
+    const next = change(await loadVisitingInfo());
+    await setDoc('kv', 'visiting_onboarding', { value: next });
+    return next;
+  });
 }
 
 // ---------- faculty leave (rot_docs kv/ewm_faculty_leave, coordinators only) ----------
