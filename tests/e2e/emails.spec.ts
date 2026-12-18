@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { mockSupabase } from './mock-supabase';
+import { defaultState, mockSupabase } from './mock-supabase';
 
-async function openEmails(page: Page, isMobile: boolean) {
+async function openEmails(page: Page, isMobile: boolean, state = defaultState()) {
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  const state = await mockSupabase(page);
+  await mockSupabase(page, state);
   await page.goto('./#/planner');
   await page.getByLabel('Email').fill('coord@example.edu');
   await page.getByLabel('Password').fill('correct-horse');
@@ -38,6 +38,9 @@ test('resident/fellow email uses the saved schedule for the first session', asyn
   await page.getByLabel('Rotation start date').selectOption('2099-05-14');
   await expect(page.getByLabel('First session provider')).toHaveValue('Dr. Katie Hu');
   await expect(page.getByLabel('Email preview')).toContainText('Thursday, May 14, 2099 at 8:00 AM with Dr. Katie Hu');
+  // A later session is not a first-day welcome
+  await expect(page.getByText(/Later session or returning rotator/)).toBeVisible();
+  await expect(page.getByLabel('Email preview')).toContainText('Welcome back to the East-West Medicine rotation! Your next session will be Thursday, May 14, 2099 at 8:00 AM with Dr. Katie Hu. This will be your last session with us.');
 
   await page.getByRole('combobox', { name: /^Resident \/ fellow/ }).selectOption({ label: 'Ben Sample, Resident · 04/06/99–04/17/99' });
   await expect(page.getByText(/Block rotation/)).toBeVisible();
@@ -54,4 +57,41 @@ test('copying the evaluation reminder records the sent date', async ({ page, isM
   await expect(page.getByText(/✓ Evaluation email sent/)).toBeVisible();
   const write = state.writes.find(w => w.table === 'rot_docs' && JSON.stringify(w.body).includes('ewm_eval_sent'));
   expect(write?.body).toMatchObject({ collection: 'kv', id: 'ewm_eval_sent', is_public: false, data: { value: { 102: expect.any(String) } } });
+});
+
+test('Visiting tab: procedure templates filled in from the rotator and saved office contacts', async ({ page, isMobile }) => {
+  const st = defaultState();
+  (st.rotDocs.private.seed as { seed_rotators: unknown[] }).seed_rotators.push(
+    { id: 104, name: 'Vera Visit', type: 'visiting', email: 'vera@example.org', start: '2099-03-02', end: '2099-03-27', degree: 'DO', affil: 'Example University', specialty: 'Family Medicine', trainingYear: 'PGY-3' });
+  st.rotDocs.kv = { visiting_onboarding: { value: { steps: {}, rotators: { 104: { box: 'https://example.box.com/f/abc' } } } } };
+  const state = await openEmails(page, isMobile, st);
+  // Visiting rotators aren't offered the resident welcome
+  await page.getByRole('tab', { name: /Resident \/ Fellow/ }).click();
+  await expect(page.getByRole('combobox', { name: /^Resident \/ fellow/ }).locator('option', { hasText: 'Vera Visit' })).toHaveCount(0);
+
+  await page.getByRole('tab', { name: /Visiting/ }).click();
+  await page.getByRole('combobox', { name: /^Visiting rotator/ }).selectOption({ label: 'Vera Visit, Visiting · 03/02/99–03/27/99' });
+  const preview = page.getByLabel('Email preview');
+  await expect(preview).toContainText('Subject: UCLA Visiting Resident Rotation | Inquiry | Vera Visit');
+  await expect(preview).toContainText('secure link: https://example.box.com/f/abc.');
+
+  // Template 4 to GME: contacts not set yet → placeholders; then save them
+  await page.getByRole('combobox', { name: /^Template/ }).selectOption({ label: '4. New visiting trainee to GME' });
+  await expect(preview).toContainText('To: [GME office email]');
+  await page.getByText(/Office contacts/).click();
+  await page.getByRole('button', { name: 'Edit contacts' }).click();
+  await page.getByLabel('GME office email').fill('gme@example.org');
+  await page.getByRole('button', { name: 'Save contacts' }).click();
+  await expect(page.getByText('✓ Saved for all coordinators')).toBeVisible();
+  await expect(preview).toContainText('To: gme@example.org');
+  expect(state.rotDocs.kv.visiting_contacts).toMatchObject({ value: { gmeEmail: 'gme@example.org' } });
+  await page.getByLabel('Affiliation Agreement').selectOption('pending');
+  await expect(preview).toContainText('is in progress');
+
+  // Template 11 records the evaluation as sent
+  await page.getByRole('combobox', { name: /^Template/ }).selectOption({ label: '11. Evaluation and last day' });
+  await expect(preview).toContainText('Before you leave on March 27, 2099');
+  await page.getByRole('button', { name: '📋 Copy email' }).click();
+  await expect(page.getByText(/✓ Evaluation email sent/)).toBeVisible();
+  expect(state.rotDocs.kv.ewm_eval_sent).toMatchObject({ value: { 104: expect.any(String) } });
 });

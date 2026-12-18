@@ -9,6 +9,7 @@ import type { LeaveEntry } from './leave';
 import type { DraftSchedules } from './schedule';
 import type { MissedMap } from './trainingHours';
 import type { VisitingInfo } from './visiting';
+import { emptyContacts, type VisitingContacts } from './visitingEmails';
 import type { BoxFolderKind, BoxFolders } from './recordings';
 import { serialQueue } from './serial';
 import type { Cohort } from '../data/scholars';
@@ -211,6 +212,15 @@ export function updateVisitingInfo(change: (info: VisitingInfo) => VisitingInfo)
     await setDoc('kv', 'visiting_onboarding', { value: next });
     return next;
   });
+}
+
+// ---------- visiting email contacts (rot_docs kv/visiting_contacts, coordinators only, never public) ----------
+export async function loadVisitingContacts(): Promise<VisitingContacts> {
+  const doc = await getDoc<{ value?: Partial<VisitingContacts> }>('kv', 'visiting_contacts');
+  return { ...emptyContacts(), ...(doc?.value && typeof doc.value === 'object' ? doc.value : {}) };
+}
+export async function saveVisitingContacts(value: VisitingContacts): Promise<void> {
+  await setDoc('kv', 'visiting_contacts', { value }, false);
 }
 
 // ---------- faculty leave (rot_docs kv/ewm_faculty_leave, coordinators only) ----------

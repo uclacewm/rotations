@@ -1,7 +1,7 @@
 // Home → To do: who to send evaluations to, with the email to copy or the CSV for the Qualtrics
 // mailer. Sending (either way) records the date shared by all coordinators (rot_docs kv/ewm_eval_sent).
 // Logic lives in src/lib/home.ts and src/lib/evaluations.ts.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import '../styles/rotators.css';
 import * as api from '../lib/api';
 import { evaluationCsv } from '../lib/evaluations';
@@ -9,6 +9,7 @@ import { evalDefaults, evalEmail, type EvalSent } from '../lib/rotatorEmails';
 import { fmtDate } from '../lib/rotatorList';
 import { mondayOf } from '../lib/weekly';
 import type { EvalDue } from '../lib/home';
+import { emptyContacts, visitingEvalEmail, type VisitingContacts } from '../lib/visitingEmails';
 
 export function EvaluationsList({ rows, today, onSent, onError }: {
   rows: EvalDue[]; today: string;
@@ -19,6 +20,15 @@ export function EvaluationsList({ rows, today, onSent, onError }: {
   const [busy, setBusy] = useState('');
   const [copied, setCopied] = useState('');
   const unsent = rows.filter(r => !r.sent);
+  // Visiting rotators get Template 11 (evaluation and badge return), which needs the office contacts.
+  const anyVisiting = rows.some(r => r.rotator.type === 'visiting');
+  const [contacts, setContacts] = useState<VisitingContacts>(emptyContacts());
+  useEffect(() => {
+    if (!anyVisiting) return;
+    let live = true;
+    api.loadVisitingContacts().then(c => { if (live) setContacts(c); }).catch(() => { /* placeholders stay */ });
+    return () => { live = false; };
+  }, [anyVisiting]);
   const ready = unsent.filter(r => r.email);
 
   async function save(id: string, fn: () => Promise<EvalSent>, what: string) {
@@ -32,7 +42,8 @@ export function EvaluationsList({ rows, today, onSent, onError }: {
 
   async function copyEmail(r: EvalDue) {
     const id = String(r.rotator.id);
-    try { await navigator.clipboard.writeText(evalEmail(evalDefaults(r.rotator))); }
+    const text = r.rotator.type === 'visiting' ? visitingEvalEmail(r.rotator, contacts) : evalEmail(evalDefaults(r.rotator));
+    try { await navigator.clipboard.writeText(text); }
     catch { onError('Could not copy the email. Use the Evaluation tab on Rotator Emails instead.'); return; }
     setCopied(id);
     await markSent(id);

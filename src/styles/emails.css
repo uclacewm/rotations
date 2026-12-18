@@ -27,3 +27,7 @@
 @media (max-width: 760px) {
   .planner .fields.two, .planner .fields.three { grid-template-columns: 1fr; }
 }
+.planner .emails .contacts { font-size: 13px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; }
+.planner .emails .contacts summary { cursor: pointer; color: var(--fg-2); }
+.planner .emails .contacts .hint { color: var(--fg-2); margin: 6px 0; }
+.planner .emails .contacts textarea { width: 100%; font: inherit; }

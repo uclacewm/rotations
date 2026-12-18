@@ -98,8 +98,17 @@ export function sessionOn(r: Rotator, history: SchedEntry[], date: ISODate): { p
   return null;
 }
 
-/** Fields filled in when a resident/fellow is picked. */
-export function resDefaults(r: Rotator, history: SchedEntry[]): ResFields {
+/**
+ * Fields filled in when a resident/fellow is picked. With `today`, a rotator with scattered
+ * sessions starts on their next session (not their first one, which may be long past).
+ */
+export function resDefaults(r: Rotator, history: SchedEntry[], today?: ISODate): ResFields {
+  const f = firstSessionDefaults(r, history);
+  const next = today ? resDateChoices(r).find(d => d >= today) : undefined;
+  return next && isScattered(r) && next > f.date ? resWithDate(r, history, f, next, f.time || '8:00 AM') : f;
+}
+
+function firstSessionDefaults(r: Rotator, history: SchedEntry[]): ResFields {
   const { first, last } = splitName(r.name);
   let date = '', time: SessionTime = '', startPhrase = '', firstProvider = '';
 
@@ -138,14 +147,26 @@ export function resWithDate(r: Rotator, history: SchedEntry[], f: ResFields, dat
   return { ...f, date, time, startPhrase: withTime(date, time), firstProvider: '' };
 }
 
-/** Returning: a saved schedule for this rotator starts before the selected date (or today). */
+/**
+ * Returning: a later session of a scattered rotator (the selected date isn't their first), or a
+ * saved schedule for this rotator starts before the selected date (or today). Only a rotator's
+ * first session gets the welcome email.
+ */
 export function resScenario(r: Rotator | undefined, history: SchedEntry[], date: ISODate, today: ISODate): ResScenario {
   if (r) {
     const before = date || today;
+    const first = sessionDates(r)?.[0];
+    if (first && date && date > first) return 'returning';
     if (historyFor(r, history).some(h => h.startDate && h.startDate < before)) return 'returning';
     if (isScattered(r)) return 'scattered';
   }
   return 'block';
+}
+
+/** The selected date is a scattered rotator's last session. */
+export function isLastSession(r: Rotator | undefined, date: ISODate): boolean {
+  const d = r ? sessionDates(r) : null;
+  return !!d && d.length > 1 && date === d[d.length - 1];
 }
 
 export function resSubject(f: ResFields, r: Rotator | undefined): string {
@@ -171,7 +192,8 @@ export function resEmail(f: ResFields, scenario: ResScenario, r: Rotator | undef
   const head = `Subject: ${resSubject(f, r)}\n\nDear Dr. ${last},\n\n`;
 
   if (scenario === 'returning') {
-    return head + `Welcome back to the East-West Medicine rotation! Your next session will be ${prov ? `${start} with ${prov}` : start}.
+    const lastLine = isLastSession(r, f.date) ? ' This will be your last session with us.' : '';
+    return head + `Welcome back to the East-West Medicine rotation! Your next session will be ${prov ? `${start} with ${prov}` : start}.${lastLine}
 
 As a reminder, please log in to the Bruin Learn course to review any updated materials. If you need to reactivate your access, you can re-enroll directly at ${BRUIN_LEARN_RES} and click "Enroll in Course."
 
@@ -222,10 +244,16 @@ export function evalDefaults(r: Rotator): EvalFields {
   return { salutation: r.type === 'ms4' ? '' : 'Dr.', first, last };
 }
 
+export const EVAL_SUBJECT = 'UCLA East-West Medicine Rotation | Evaluation';
+
+/** Blank title (medical students) → "Dear Jane,"; otherwise "Dear Dr. Smith,". */
 export function evalEmail(f: EvalFields): string {
-  const sal = f.salutation.trim() || 'Dr.';
-  const last = f.last.trim() || '[Last]';
-  return `Dear ${sal} ${last},
+  const sal = f.salutation.trim();
+  const greet = sal ? `${sal} ${f.last.trim() || '[Last]'}` : f.first.trim() || '[First]';
+  const name = [f.first.trim(), f.last.trim()].filter(Boolean).join(' ');
+  return `Subject: ${EVAL_SUBJECT}${name ? ` | ${name}` : ''}
+
+Dear ${greet},
 
 We hope you enjoyed and benefited from your rotation with us and would greatly appreciate if you could spend a few minutes to complete this brief evaluation:
 
