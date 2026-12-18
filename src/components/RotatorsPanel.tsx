@@ -154,7 +154,7 @@ function RotatorRow({ r, today, evalDate, onOpen, onEdit, onRemove, onClearEval 
     <li className={'rot-row' + (done ? ' done' : '')}>
       <div className="rot-main">
         <div className="rot-name-line">
-          <span className={`rot-tag t-${done ? 'done' : typeKey(r.type)}`}>{done ? 'Done' : typeLabel(r.type)}</span>
+          <span className={`rot-tag t-${done ? 'done' : typeKey(r.type)}`}>{done ? 'Done' : typeLabel(r.type, r.specialty)}</span>
           <button className="rot-name rot-open" onClick={onOpen} aria-label={`Details for ${r.name}`}>
             {r.name}{r.degree && <span className="rot-degree">, {r.degree}</span>}
           </button>
@@ -223,7 +223,7 @@ function MonthCalendar({ rotators, today }: { rotators: Rotator[]; today: string
       <div className="mg-legend">
         {legend.length === 0 ? <span className="muted">No rotators this month</span> : legend.map(r => (
           <span key={String(r.id)} className={`mg-legend-item t-${typeKey(r.type)}`}>
-            <span className="mg-swatch" aria-hidden /> <strong>{r.name}</strong> {typeLabel(r.type)}
+            <span className="mg-swatch" aria-hidden /> <strong>{r.name}</strong> {typeLabel(r.type, r.specialty)}
           </span>
         ))}
       </div>
@@ -452,7 +452,7 @@ function RotatorDetails({ r, history, today, evalDate, onEdit, onClose }: {
   const pre = preassignRows(r);
   const sched = approved.length ? `Approved (v${Math.max(...approved.map(h => h.version || 1))})` : mine.length ? 'Draft saved, not approved' : 'Not built yet';
   const rows: [string, ReactNode][] = [
-    ['Program', programLabel(r) || typeLabel(r.type)],
+    ['Program', programLabel(r) || typeLabel(r.type, r.specialty)],
     ['Dates', `${fmtDate(r.start)} → ${fmtDate(r.end)}${durationLabel(r) ? ' · ' + durationLabel(r) : ''}${isCompleted(r, today) ? ' · completed' : ''}`],
     ['Email', r.email ? <a href={`mailto:${String(r.email)}`}>{String(r.email)}</a> : <span className="eval-warn">None</span>],
   ];

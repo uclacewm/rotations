@@ -11,6 +11,7 @@ flowchart LR
   subgraph Browser
     P["Preceptor page<br/>#/"]
     S["Planner<br/>#/planner (React)"]
+    SC["Cherng Scholars<br/>#/cherngscholars"]
   end
   GH["GitHub Pages<br/>static dist/"] --> Browser
   subgraph Supabase
@@ -24,6 +25,7 @@ flowchart LR
   P -- "anon: insert" --> N
   S --> A
   S -- "coordinator" --> O & N & D
+  SC -- "anon: read public rows" --> D
   C -. "rot_is_coordinator()" .-> D
 ```
 
@@ -33,6 +35,7 @@ flowchart LR
 |---|---|---|
 | `#/` | `src/pages/PreceptorPage.tsx` | None. Preceptors pick their name. |
 | `#/planner` | `src/pages/PlannerPage.tsx` (lazy-loaded) | Supabase email + password, then `rot_is_coordinator()` must be true. |
+| `#/cherngscholars` (`#/scholars` redirects) | `src/pages/ScholarsPage.tsx` | None. Reads only public `rot_docs` rows; scholars appear as initials. |
 
 `HashRouter` is used because GitHub Pages can't rewrite deep links to `index.html`. Vite `base` is `/rotations/` (override with `VITE_BASE`).
 
@@ -40,16 +43,20 @@ flowchart LR
 
 ```
 src/data/        static data: providers.json (template), providerNotes.ts, scheduling.ts (scheduling
-                 rules), didactics.ts, holidays.ts, contacts.ts, guide.tsx
+                 rules), didactics.ts, holidays.ts, contacts.ts, clinics.ts, scholars.ts,
+                 visiting.ts (onboarding steps), guide.tsx
 src/lib/         providers.ts      types, override keys, blocked dates
                  availability.ts   pure logic: slot precedence, sorting, cycling, change text
                  api.ts            every Supabase call (the only file that imports supabase-js)
                  useAvailability.ts  load + pending edits + debounced batch save
-                 rotators.ts, rotatorList.ts, tasks.ts, leave.ts, schedule.ts, schedulePrint.ts,
-                 weekly.ts, rotatorEmails.ts   planner logic, one module per panel area
-                 useRotatorData.ts, useTaskState.ts   planner data hooks
+                 home.ts, tasks.ts, evaluations.ts, recordings.ts, rotators.ts, rotatorList.ts,
+                 visiting.ts, leave.ts, schedule.ts, scheduleRules.ts, schedulePrint.ts, weekly.ts,
+                 rotatorEmails.ts, cherngSessions.ts, cherngSchedule.ts, scholars.ts,
+                 trainingHours.ts, invites.ts   planner logic, one module per panel area
+                 useRotatorData.ts, useTaskState.ts, useVisitingInfo.ts, useBoxFolders.ts,
+                 useCherngCohorts.ts   planner data hooks
 src/components/  one component per planner panel, plus Dialog, Toast, WeekCalendar
-src/pages/       PreceptorPage, PlannerPage
+src/pages/       PreceptorPage, PlannerPage, ScholarsPage
 ```
 
 Rules: components never call Supabase directly; logic that can be pure goes in `src/lib/` with unit tests.
@@ -72,7 +79,11 @@ Planner data in Supabase:
 |---|---|
 | Rotators added or edited in the planner; deletions | `rot_docs` `rotators/<id>`, `rotator_tombstones/<id>` |
 | Draft and approved schedules (approved updates are saved as `<key>-vN`); deletions | `rot_docs` `approved_schedules/<key>`, `schedule_tombstones/<key>` |
-| Planning and onboarding checkmarks | `rot_docs` `task_state/<taskId>` |
+| Task checkmarks (Home, onboarding steps, Box uploads as `rec-<session id>`) | `rot_docs` `task_state/<taskId>` |
+| Visiting onboarding: waiting / not needed marks, Box folder links, notes | `rot_docs` `kv/visiting_onboarding`, coordinators only |
+| Box folders for Zoom recordings, inpatient consult pagers, Cherng attendance | `rot_docs` `kv/box_folders`, `kv/clinic_pagers`, `kv/cherng_missed`, coordinators only |
+| Cherng workshops, case reviews and Academic Day talks, by program year | `rot_docs` `public/cherng_sessions`, `is_public` |
+| Public scholar calendar (initials and approved clinic dates) | `rot_docs` `public/scholar_calendar`, `is_public` |
 | Faculty leave, eval-sent dates | `rot_docs` `kv/ewm_faculty_leave`, `kv/ewm_eval_sent`, coordinators only |
 | Coordinator-added providers | `rot_docs` `kv/ewm_custom_providers`, `is_public` (preceptor page reads it) |
 | Master rotator list, Cherng map, seeded draft schedules, Cherng tables | `rot_docs` `private/seed`, coordinators only |

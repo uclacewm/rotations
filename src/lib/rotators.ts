@@ -65,9 +65,21 @@ export interface SchedEntry {
 }
 
 export const TYPE_LABELS: Record<string, string> = {
-  ms4: 'MS4', fellow: 'Fellow', hpm: 'HPM Fellow', resident: 'Resident',
+  ms4: 'MS4', fellow: 'Fellow', hpm: 'Fellow', resident: 'Resident',
   visiting: 'Visiting', cherng: 'Cherng Scholar',
 };
+
+/**
+ * A rotator's type as shown in lists, calendars and emails. Fellows are named by
+ * their specialty ("GI Fellow"), or plain "Fellow" without one. Every fellow added
+ * in the planner is saved as type 'hpm', so the type alone never means HPM.
+ */
+export function rotatorTypeLabel(type?: string, specialty?: string): string {
+  const t = type ?? '';
+  if (t !== 'fellow' && t !== 'hpm') return TYPE_LABELS[t] ?? t;
+  const spec = (specialty ?? '').trim().replace(/\s*fellow(ship)?$/i, '');
+  return spec ? `${spec} Fellow` : 'Fellow';
+}
 
 const sameId = (a: unknown, b: unknown) => String(a) === String(b);
 
@@ -236,7 +248,7 @@ export interface RotatorOptions { upcoming: RotatorOption[]; completed: RotatorO
 /** Rotators for a picker: upcoming (soonest start first), then completed (most recent first). */
 export function rotatorOptions(rotators: Rotator[], filter: (r: Rotator) => boolean, today: ISODate): RotatorOptions {
   const label = (r: Rotator) => {
-    const t = TYPE_LABELS[r.type ?? ''] ?? r.type ?? '';
+    const t = rotatorTypeLabel(r.type, r.specialty);
     const d = dateDisplay(r);
     return `${r.name}, ${t}${d ? ' · ' + d : ''}`;
   };

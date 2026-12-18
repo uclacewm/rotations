@@ -1,7 +1,7 @@
 // Evaluations: who finishes in a given week, which preceptors they worked with,
 // and the CSV to import into the Qualtrics mailing list. Pure; no Supabase.
 import { RES_TYPES } from './rotatorEmails';
-import { TYPE_LABELS, isRealProvider, lastDay, splitName, type ISODate, type Rotator, type SchedEntry } from './rotators';
+import { rotatorTypeLabel, isRealProvider, lastDay, splitName, type ISODate, type Rotator, type SchedEntry } from './rotators';
 import { addDays } from './weekly';
 
 /** Qualtrics contact import columns. FirstName, LastName and Email are Qualtrics' own; the rest are embedded data. */
@@ -55,7 +55,7 @@ export function finishingInWeek(monday: ISODate, rotators: Rotator[], history: S
     .filter(r => RES_TYPES.has(r.type || '') && lastDay(r) >= monday && lastDay(r) <= sunday)
     .map(r => {
       const { first, last } = splitName(r.name);
-      return { rotator: r, first, last, email: String(r.email ?? '').trim(), type: TYPE_LABELS[r.type || ''] ?? r.type ?? '', end: lastDay(r), ...preceptorsFor(r, history) };
+      return { rotator: r, first, last, email: String(r.email ?? '').trim(), type: rotatorTypeLabel(r.type, r.specialty), end: lastDay(r), ...preceptorsFor(r, history) };
     })
     .sort((a, b) => a.end.localeCompare(b.end) || a.rotator.name.localeCompare(b.rotator.name));
 }

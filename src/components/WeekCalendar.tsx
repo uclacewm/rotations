@@ -33,7 +33,7 @@ export function WeekCalendar({ week, rows }: { week: ISODate; rows: WeekRow[] })
           ) : rows.map((r, ri) => (
             <tr key={r.rotId}>
               <th scope="row" className="wc-rot">
-                <span className={`wc-badge t-${r.rotType}`}>{TYPE_LABELS[r.rotType] ?? r.rotType}</span>
+                <span className={`wc-badge t-${r.rotType}`}>{r.rotLabel ?? TYPE_LABELS[r.rotType] ?? r.rotType}</span>
                 <span className="wc-name">{r.rotName || '—'}</span>
               </th>
               {dates.map(d => {

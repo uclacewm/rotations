@@ -29,10 +29,17 @@ Each port: move logic into `src/lib/` with unit tests → build the component �
 - [x] Weekly Email (draft built from availability, which is already in React)
 - [x] Faculty Leave (monthly leave upload)
 - [x] Rotators (MS4s, fellows, residents, Cherng scholars)
-- [x] Visiting Rotators (onboarding tracker)
-- [x] Planning (upcoming tasks by week)
+- [x] Visiting Rotators (onboarding tracker; now Visiting Onboarding, built from the approved onboarding procedure)
+- [x] Planning (upcoming tasks by week; now Home)
 - [x] Draft Schedule (build and approve; the largest and most rule-heavy)
 - [x] Remove `public/legacy/`, the iframe and the storage bridge once nothing uses them
+
+## Added after the port
+
+- [x] Home: to do, happening this week, coming up, and evaluations to send
+- [x] Academic Day & Case Conferences (Zoom talks open to everyone), with Zoom → Box recording reminders
+- [x] Cherng Scholars: sessions, training hours and attendance, plus the public `#/cherngscholars` page (initials only)
+- [x] Visiting Onboarding: steps with status, how-to, GME notes and date warnings
 
 ## Then: UI design review from first principles
 

@@ -4,7 +4,7 @@ import { LOC_OVERRIDES, PROVIDER_EMAILS, WEEKLY_CC } from '../data/contacts';
 import { UCLA_HOLIDAYS } from '../data/holidays';
 import { MULTI_OK } from '../data/scheduling';
 import { SCHEDULE, DAYS, type Day, type Tier } from './providers';
-import { sessionDates, todayISO, type CherngMap, type ISODate, type Rotator, type SchedEntry } from './rotators';
+import { rotatorTypeLabel, sessionDates, todayISO, type CherngMap, type ISODate, type Rotator, type SchedEntry } from './rotators';
 
 // ---------- dates ----------
 const toDate = (iso: ISODate) => new Date(iso + 'T00:00:00');
@@ -84,7 +84,7 @@ export function defaultWeek(weeks: ISODate[], today: ISODate): ISODate {
 
 // ---------- calendar ----------
 export interface DayInfo { dayType: string; am: string; pm: string; amLoc?: string; pmLoc?: string }
-export interface WeekRow { rotId: string; rotName: string; rotType: string; days: Record<ISODate, DayInfo | null> }
+export interface WeekRow { rotId: string; rotName: string; rotType: string; /** "GI Fellow", "MS4"… */ rotLabel?: string; days: Record<ISODate, DayInfo | null> }
 
 /** The rotator's days in the week. Cherng scholars come only on their session dates (approved, or listed), not every day of the year. */
 function activeDatesInWeek(r: Rotator, dates: ISODate[], cherng: CherngMap): Set<ISODate> {
@@ -165,7 +165,7 @@ export function collectWeek(monday: ISODate, rotators: Rotator[], history: Sched
       }
       days[d] = info;
     }
-    rows.push({ rotId: id, rotName: r.name || '', rotType: r.type || 'ms4', days });
+    rows.push({ rotId: id, rotName: r.name || '', rotType: r.type || 'ms4', rotLabel: rotatorTypeLabel(r.type || 'ms4', r.specialty), days });
   }
   return rows;
 }
@@ -253,7 +253,7 @@ export function rotatorLabel(r: Rotator): string {
   const join = (parts: string[], sep: string) => parts.filter(Boolean).join(sep);
   if (t === 'ms4') return join([degree, 'UCLA MS4'], ', ');
   if (t === 'resident') return join([degree, join([specialty, year], ' ')], ', ');
-  if (t === 'fellow') return join([degree, join([affil || 'UCLA', specialty, 'Fellow'], ' ')], ', ');
+  if (t === 'fellow' || t === 'hpm') return join([degree, join([affil || 'UCLA', specialty.replace(/\s*fellow(ship)?$/i, ''), 'Fellow'], ' ')], ', ');
   if (t === 'cherng') return join([degree, 'UCLA Cherng Scholar'], ', ');
   if (t === 'visiting') return join([degree, join([affil, specialty, year], ' ')], ', ') || 'Visiting';
   return join([degree, join([affil || 'UCLA', specialty, year], ' ')], ', ') || r.type || '';
@@ -424,7 +424,7 @@ export function calendarText(monday: ISODate, rows: WeekRow[]): string[] {
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const TYPE_SHORT: Record<string, string> = {
-  ms4: 'MS4', fellow: 'Fellow', hpm: 'HPM Fellow', resident: 'Resident', visiting: 'Visiting', cherng: 'Cherng Scholar',
+  ms4: 'MS4', fellow: 'Fellow', hpm: 'Fellow', resident: 'Resident', visiting: 'Visiting', cherng: 'Cherng Scholar',
 };
 // Fixed light colors: email clients have no dark-mode variables, and inline styles survive pasting.
 const TYPE_COLOR: Record<string, string> = {
@@ -455,7 +455,7 @@ export function calendarHtml(monday: ISODate, rows: WeekRow[]): string {
       if (h) return ri === 0 ? `<td rowspan="${rows.length}" style="${CELL}background:#fffbeb;text-align:center;"><i>${esc(h)}</i></td>` : '';
       return `<td style="${CELL}">${cellHtml(cellFor(r.days[d], r.rotType, new Set()))}</td>`;
     }).join('');
-    return `<tr><th style="${CELL}text-align:left;background:#f8fafc;"><span style="color:${color};font-size:11px;">${esc(TYPE_SHORT[r.rotType] ?? r.rotType)}</span><br>${esc(r.rotName || '—')}</th>${cells}</tr>`;
+    return `<tr><th style="${CELL}text-align:left;background:#f8fafc;"><span style="color:${color};font-size:11px;">${esc(r.rotLabel ?? TYPE_SHORT[r.rotType] ?? r.rotType)}</span><br>${esc(r.rotName || '—')}</th>${cells}</tr>`;
   }).join('') : `<tr><td colspan="6" style="${CELL}"><i>No sessions scheduled yet</i></td></tr>`;
   return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><thead><tr><th style="${CELL}background:#f1f5f9;text-align:left;">Rotator</th>${head}</tr></thead><tbody>${body}</tbody></table>`
     + (legend(rows) ? `<p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#64748b;margin:4px 0 0;">${esc(legend(rows))}</p>` : '');
