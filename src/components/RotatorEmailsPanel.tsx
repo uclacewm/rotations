@@ -1,10 +1,13 @@
-// Rotator Emails: welcome emails (MS4, resident/fellow) and the evaluation reminder.
-// Templates and auto-fill rules live in src/lib/rotatorEmails.ts.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+// Rotator Emails: welcome emails (MS4, resident/fellow), the evaluation reminder, and the
+// visiting rotator onboarding templates. Templates and auto-fill rules live in
+// src/lib/rotatorEmails.ts and src/lib/visitingEmails.ts.
+import { useEffect, useMemo, useState } from 'react';
+import { Attach, Field, Preview, RotatorPicker } from './EmailParts';
+import { VisitingEmails } from './VisitingEmails';
 import '../styles/emails.css';
 import * as api from '../lib/api';
 import {
-  evalOptions, findRotator, fmtMedium, fmtShort, rotatorOptions, todayISO, type ISODate, type RotatorOptions,
+  evalOptions, findRotator, fmtMedium, fmtShort, rotatorOptions, todayISO, type ISODate,
 } from '../lib/rotators';
 import { useRotatorData } from '../lib/useRotatorData';
 import {
@@ -12,11 +15,12 @@ import {
   resWithDate, type EvalFields, type EvalSent, type Ms4Fields, type ResFields, type ResScenario, type SessionTime,
 } from '../lib/rotatorEmails';
 
-type Tab = 'ms4' | 'res' | 'eval';
+type Tab = 'ms4' | 'res' | 'eval' | 'visiting';
 const TABS: { id: Tab; label: string }[] = [
   { id: 'ms4', label: '🎓 MS4 Email' },
   { id: 'res', label: '🩺 Resident / Fellow Email' },
   { id: 'eval', label: '📋 Evaluation Reminder' },
+  { id: 'visiting', label: '🧑‍⚕️ Visiting' },
 ];
 
 // Shared with the legacy planner frame (same origin), which reads it on render.
@@ -29,7 +33,7 @@ const EMPTY_EVAL: EvalFields = { salutation: 'Dr.', first: '', last: '' };
 const SCENARIO_TEXT: Record<ResScenario, string> = {
   block: 'Block rotation — opens with “We look forward to welcoming you…”',
   scattered: 'Scattered focus sessions — opens with “Welcome… Your first session will be…”',
-  returning: 'Returning rotator (earlier schedule on record) — opens with “Welcome back…”',
+  returning: 'Later session or returning rotator — opens with “Welcome back… Your next session will be…”',
 };
 
 export function RotatorEmailsPanel() {
@@ -46,8 +50,9 @@ export function RotatorEmailsPanel() {
 
   const list = useMemo(() => rotators ?? [], [rotators]);
   const ms4Opts = useMemo(() => rotatorOptions(list, r => r.type === 'ms4', today), [list, today]);
-  const resOpts = useMemo(() => rotatorOptions(list, r => RES_TYPES.has(r.type ?? ''), today), [list, today]);
-  const evalOpts = useMemo(() => evalOptions(list, today), [list, today]);
+  // Visiting rotators get Template 10 (first day) and 11 (evaluation and badge) on the Visiting tab.
+  const resOpts = useMemo(() => rotatorOptions(list, r => RES_TYPES.has(r.type ?? '') && r.type !== 'visiting', today), [list, today]);
+  const evalOpts = useMemo(() => evalOptions(list.filter(r => r.type !== 'visiting'), today), [list, today]);
 
   // MS4
   const [ms4Id, setMs4Id] = useState('');
@@ -69,7 +74,7 @@ export function RotatorEmailsPanel() {
   function pickRes(id: string) {
     setResId(id);
     const r = findRotator(list, id);
-    setRes(r ? resDefaults(r, history) : EMPTY_RES);
+    setRes(r ? resDefaults(r, history, today) : EMPTY_RES);
   }
   function pickEval(id: string) {
     setEvalId(id);
@@ -80,10 +85,10 @@ export function RotatorEmailsPanel() {
     setRes(f => (resRot ? resWithDate(resRot, history, f, date, time) : { ...f, date, time }));
   }
 
-  async function onEvalCopied() {
-    if (!evalId) return;
+  async function onEvalCopied(id = evalId) {
+    if (!id) return;
     try {
-      const next = await api.markEvalSentRemote(evalId, today);
+      const next = await api.markEvalSentRemote(id, today);
       setEvalSent(next);
       try { localStorage.setItem(LOCAL_EVAL_KEY, JSON.stringify(next)); } catch { /* private mode */ }
     } catch (e) { setErr('Copied, but could not record the sent date: ' + (e as Error).message); }
@@ -169,63 +174,16 @@ export function RotatorEmailsPanel() {
                 <Field id="eeval-first" label="First name"><input id="eeval-first" value={ev.first} onChange={e => setEv({ ...ev, first: e.target.value })} placeholder="e.g. Johanna" /></Field>
                 <Field id="eeval-last" label="Last name"><input id="eeval-last" value={ev.last} onChange={e => setEv({ ...ev, last: e.target.value })} placeholder="e.g. Smith" /></Field>
               </div>
+              <div className="attach">Visiting rotators get Template 11 (evaluation and badge return) on the Visiting tab.</div>
               <Preview text={evalEmail(ev)} onCopied={() => void onEvalCopied()} />
             </div>
           )}
+
+          {tab === 'visiting' && (
+            <VisitingEmails rotators={list} loading={loading} today={today} evalSentOn={evalSent} onEvalCopied={id => void onEvalCopied(id)} />
+          )}
         </div>
       </section>
-    </div>
-  );
-}
-
-function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: ReactNode }) {
-  return (
-    <div className="field">
-      <label htmlFor={id}>{label}{hint && <span className="hint"> ({hint})</span>}</label>
-      {children}
-    </div>
-  );
-}
-
-function Attach({ children }: { children: ReactNode }) {
-  return <div className="attach">{children}</div>;
-}
-
-function RotatorPicker({ id, label, opts, value, onChange, loading, placeholder }: {
-  id: string; label: string; opts: RotatorOptions; value: string; onChange: (id: string) => void; loading: boolean; placeholder: string;
-}) {
-  const none = !loading && opts.upcoming.length + opts.completed.length === 0;
-  return (
-    <Field id={id} label={label} hint="fills in the fields below">
-      <select id={id} value={value} onChange={e => onChange(e.target.value)} disabled={loading}>
-        <option value="">{loading ? 'Loading rotators…' : none ? '— no rotators found —' : placeholder}</option>
-        {opts.upcoming.length > 0 && <optgroup label="Upcoming">{opts.upcoming.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}</optgroup>}
-        {opts.completed.length > 0 && <optgroup label="Completed">{opts.completed.map(o => <option key={o.id} value={o.id}>{o.label} ✓</option>)}</optgroup>}
-      </select>
-    </Field>
-  );
-}
-
-function Preview({ text, onCopied }: { text: string; onCopied?: () => void }) {
-  const [status, setStatus] = useState<'' | 'copied' | 'failed'>('');
-  useEffect(() => { setStatus(''); }, [text]);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus('copied');
-      onCopied?.();
-    } catch { setStatus('failed'); }
-  }
-  return (
-    <div className="preview">
-      <div className="preview-head">
-        <span className="preview-label">Preview</span>
-        <button className="btn btn-primary btn-sm" onClick={() => void copy()}>📋 Copy email</button>
-        <span className={'copy-status' + (status === 'failed' ? ' failed' : '')} role="status">
-          {status === 'copied' ? '✓ Copied to clipboard' : status === 'failed' ? 'Could not copy — select the text and copy it' : ''}
-        </span>
-      </div>
-      <pre aria-label="Email preview" tabIndex={0}>{text}</pre>
     </div>
   );
 }

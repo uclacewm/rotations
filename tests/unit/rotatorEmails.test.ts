@@ -76,6 +76,23 @@ describe('resident / fellow welcome', () => {
     expect(text).toContain('bruinlearn.ucla.edu/enroll/C6X33N');
   });
 
+  it('later sessions of a scattered rotator get the "Welcome back" email, not the welcome', () => {
+    expect(resScenario(scattered, [], '2026-12-03', '2026-12-01')).toBe('scattered');
+    expect(resScenario(scattered, [], '2026-12-10', '2026-12-01')).toBe('returning');
+    const f = resWithDate(scattered, [], resDefaults(scattered, []), '2026-12-10', '8:00 AM');
+    const text = resEmail(f, resScenario(scattered, [], f.date, '2026-12-01'), scattered);
+    expect(text).toContain('Welcome back to the East-West Medicine rotation! Your next session will be Thursday, December 10, 2026 at 8:00 AM. This will be your last session with us.');
+    expect(text).not.toContain('Your first session');
+    // Not the last session: no "last session" line
+    expect(resEmail(resDefaults(scattered, []), 'returning', scattered)).not.toContain('last session');
+  });
+
+  it('picking a scattered rotator starts on their next session after today', () => {
+    expect(resDefaults(scattered, [], '2026-12-05').date).toBe('2026-12-10');
+    expect(resDefaults(scattered, [], '2026-12-01').date).toBe('2026-12-03');
+    expect(resDefaults(scattered, [], '2026-12-20').date).toBe('2026-12-03'); // all past: the first one
+  });
+
   it('subject falls back to placeholders', () => {
     expect(resSubject({ first: '', last: '', date: '', time: '', startPhrase: '', firstProvider: '' }, undefined))
       .toBe('East-West Medicine Rotation – [First] [Last] – [date]');
@@ -83,11 +100,14 @@ describe('resident / fellow welcome', () => {
 });
 
 describe('evaluation reminder', () => {
-  it('uses Dr. except for MS4s, and defaults a blank title to Dr. (as before)', () => {
+  it('uses Dr. except for MS4s, who are greeted by first name', () => {
     expect(evalDefaults(block)).toEqual({ salutation: 'Dr.', first: 'Ben', last: 'Sample' });
     expect(evalDefaults(ms4).salutation).toBe('');
-    expect(evalEmail({ salutation: 'Ms.', first: 'Ada', last: 'Example' })).toMatch(/^Dear Ms\. Example,/);
-    expect(evalEmail({ salutation: '', first: 'Ada', last: 'Example' })).toMatch(/^Dear Dr\. Example,/);
+    expect(evalEmail({ salutation: 'Ms.', first: 'Ada', last: 'Example' })).toMatch(/^Subject: UCLA East-West Medicine Rotation \| Evaluation \| Ada Example\n\nDear Ms\. Example,/);
+    // Medical students have no title: greeted by first name, never "Dr."
+    expect(evalEmail({ salutation: '', first: 'Ada', last: 'Example' })).toContain('\nDear Ada,');
+    expect(evalEmail({ salutation: '', first: 'Ada', last: 'Example' })).not.toContain('Dr.');
+    expect(evalEmail(evalDefaults({ ...block, type: 'ms4' }))).toContain('\nDear Ben,');
     expect(evalEmail(evalDefaults(block))).toContain('https://uclahs.az1.qualtrics.com/jfe/form/SV_bEEQoVtc2YAHmOa');
   });
 
