@@ -18,7 +18,6 @@ import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSes
 export const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL ?? 'https://ujinmvuodyvgatzdnvjz.supabase.co';
 export const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
   ?? 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVqaW5tdnVvZHl2Z2F0emRudmp6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUxMzI2MjksImV4cCI6MjExMDcwODYyOX0.lPOiuRpkk4sHzq1wNuggWtaNHi73rKPoG45mrPfwVuk';
-export const COORD_EMAIL = import.meta.env.VITE_COORD_EMAIL ?? 'yling@mednet.ucla.edu';
 
 // Same storage key as the legacy planner panels, so one sign-in covers both.
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
@@ -249,6 +248,11 @@ export async function signIn(email: string, password: string): Promise<void> {
 }
 export async function signOut(): Promise<void> {
   await supabase.auth.signOut();
+}
+/** Sets a new password for whoever is signed in. */
+export async function changePassword(password: string): Promise<void> {
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) throw new Error(error.message);
 }
 /** Server-side check (function rot_is_coordinator) — the UI never decides this alone. */
 export async function isCoordinator(): Promise<boolean> {

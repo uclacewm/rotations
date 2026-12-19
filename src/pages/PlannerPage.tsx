@@ -15,6 +15,7 @@ import { RotatorsPanel } from '../components/RotatorsPanel';
 import { HomePanel } from '../components/HomePanel';
 import { VisitingPanel } from '../components/VisitingPanel';
 import { DraftSchedulePanel } from '../components/DraftSchedulePanel';
+import { ChangePassword } from '../components/ChangePassword';
 
 /** label: the sidebar name; title: the page heading when it differs (a longer, full name). */
 type PanelDef = { id: string; label: string; title?: string; icon: string; sub: string };
@@ -77,7 +78,7 @@ export default function PlannerPage() {
 }
 
 function SignIn({ message, signOutFirst }: { message?: string; signOutFirst?: boolean }) {
-  const [email, setEmail] = useState(api.COORD_EMAIL);
+  const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');
   const [err, setErr] = useState(message ?? '');
   const [busy, setBusy] = useState(false);
@@ -151,6 +152,7 @@ function PlannerShell({ email }: { email: string }) {
           </div>
           <div className="topbar-actions">
             <span className="who">{email}</span>
+            <ChangePassword email={email} />
             <button className="btn btn-ghost btn-sm" onClick={() => void api.signOut()}>Sign out</button>
           </div>
         </header>

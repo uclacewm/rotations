@@ -6,9 +6,46 @@ test('planner requires sign-in and rejects a wrong password', async ({ page }) =
   await mockSupabase(page);
   await page.goto('./#/planner');
   await expect(page.getByRole('form', { name: 'Coordinator sign-in' })).toBeVisible();
+  await expect(page.getByLabel('Email')).toHaveValue(''); // nobody's address is pre-filled
+  await page.getByLabel('Email').fill('coord@example.edu');
   await page.getByLabel('Password').fill('wrong');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('alert')).toContainText('Invalid login credentials');
+});
+
+test('a coordinator changes their password and signs in with the new one', async ({ page }) => {
+  const state = await mockSupabase(page);
+  await page.goto('./#/planner');
+  const signIn = async (pw: string) => {
+    await page.getByLabel('Email').fill('coord@example.edu');
+    await page.getByLabel('Password').fill(pw);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+  };
+  await signIn('correct-horse');
+  await page.getByRole('button', { name: 'Change password' }).click();
+  const dlg = page.getByRole('dialog', { name: 'Change password' });
+  const save = async (pw: string, again: string) => {
+    await dlg.getByLabel('New password', { exact: true }).fill(pw);
+    await dlg.getByLabel('New password again').fill(again);
+    await dlg.getByRole('button', { name: 'Save password' }).click();
+  };
+  await save('short', 'short');
+  await expect(dlg.getByRole('alert')).toContainText('at least 8 characters');
+  await save('battery-staple', 'battery-stable');
+  await expect(dlg.getByRole('alert')).toContainText('don’t match');
+  expect(state.password).toBe('correct-horse');
+  await save('correct-horse', 'correct-horse'); // the server's own refusal is shown
+  await expect(dlg.getByRole('alert')).toContainText('should be different');
+  await page.screenshot({ path: test.info().outputPath('change-password.png') });
+  await save('battery-staple', 'battery-staple');
+  await expect(dlg).toBeHidden();
+  await expect(page.getByText('Password changed')).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('topbar.png') });
+
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('form', { name: 'Coordinator sign-in' })).toBeVisible();
+  await signIn('battery-staple');
+  await expect(page.getByRole('button', { name: 'Change password' })).toBeVisible();
 });
 
 test('non-coordinator accounts are turned away', async ({ page }) => {
