@@ -198,7 +198,13 @@ describe('calendar in the email', () => {
 
     const html = emailHtml(e, MON);
     expect(html).toContain('<table');
-    expect(html).toContain('<b style="color:#475569;">Full day</b> Katie Hu, MD (SM)');
+    // Labels, preceptors and sites are separate cells with their own background, which survive pasting
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const cell = (text: string) => [...doc.querySelectorAll('td')].find(c => c.textContent?.replace(/\u00a0/g, ' ') === text);
+    expect(cell('AM+PM')).toBeTruthy();
+    expect(cell('Katie Hu, MD')?.getAttribute('bgcolor')).toBe('#d1fae5');
+    expect(cell('SM')?.getAttribute('bgcolor')).toBeTruthy();
+    expect(cell('MS4')?.getAttribute('bgcolor')).toBe('#dbeafe');
     expect(html).toContain('Rotators coming on the week of 12/7/26 – 12/11/26:<br>• Ada Example, UCLA MS4');
     expect(html).toContain('Best regards,<br>Pat');
     expect(html).not.toMatch(/class=/); // inline styles only, so the look survives pasting

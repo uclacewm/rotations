@@ -426,39 +426,92 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const TYPE_SHORT: Record<string, string> = {
   ms4: 'MS4', fellow: 'Fellow', hpm: 'Fellow', resident: 'Resident', visiting: 'Visiting', cherng: 'Cherng Scholar',
 };
-// Fixed light colors: email clients have no dark-mode variables, and inline styles survive pasting.
-const TYPE_COLOR: Record<string, string> = {
-  ms4: '#1d4ed8', resident: '#047857', fellow: '#7c3aed', hpm: '#7c3aed', cherng: '#b45309',
+// Fixed light colors, the same as the planner's calendar (src/styles/weekly.css): [background, text].
+type Colors = [bg: string, fg: string];
+const GRAY: Colors = ['#f3f4f6', '#374151'];
+const AMBER: Colors = ['#fef3c7', '#92400e'];
+const TYPE_COLORS: Record<string, Colors> = {
+  ms4: ['#dbeafe', '#1e40af'], resident: ['#d1fae5', '#065f46'], fellow: AMBER, hpm: AMBER, cherng: ['#ede9fe', '#5b21b6'],
 };
-const CELL = 'border:1px solid #cbd5e1;padding:6px 8px;vertical-align:top;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.35;';
+const TIER_COLORS: Record<string, Colors> = {
+  md: ['#d1fae5', '#065f46'], fellow: ['#dbeafe', '#1e40af'], lac: ['#ede9fe', '#5b21b6'],
+};
+const SPECIAL_HTML: Record<string, { icon: string; label: string; colors: Colors }> = {
+  online: { icon: '📗', label: 'Online', colors: ['#ffffff', '#6b7280'] },
+  jeopardy: { icon: '🔔', label: 'Jeopardy', colors: AMBER },
+  sick: { icon: '🤒', label: 'Sick', colors: ['#fee2e2', '#991b1b'] },
+};
+const HOLIDAY: Colors = ['#fff7ed', '#92400e'];
+const MUTED = '#6b7280';
 
-function cellHtml(cell: Cell): string {
-  const lines = cellLines(cell);
-  if (!lines.length) return '<span style="color:#94a3b8;">—</span>';
-  return lines.map(l => {
-    const m = /^(AM|PM|Full day): (.*)$/.exec(l);
-    return m ? `<b style="color:#475569;">${m[1]}</b> ${esc(m[2])}` : `<i>${esc(l)}</i>`;
-  }).join('<br>');
+// Pasting into an email app often drops the styling of text inside a cell (color, size, rounded
+// corners) but keeps the cells themselves. So every label and preceptor is a table cell of its own:
+// the layout and background colors hold, and it still reads clearly if the text turns plain black.
+const FONT = 'font-family:Arial,Helvetica,sans-serif;line-height:1.35;';
+const BORDER = 'border:1px solid #d1d5db;';
+
+function td(html: string, o: { bg?: string; fg?: string; size?: number; bold?: boolean; css?: string; attrs?: string }): string {
+  const { bg, fg = '#1f2937', size = 13, bold, css = '', attrs = '' } = o;
+  const style = `${FONT}font-size:${size}px;color:${fg};font-weight:${bold ? 'bold' : 'normal'};${bg ? `background:${bg};` : ''}${css}`;
+  return `<td${attrs && ' ' + attrs}${bg ? ` bgcolor="${bg}"` : ''} style="${style}"><font color="${fg}">${bold ? `<b>${html}</b>` : html}</font></td>`;
+}
+const innerTable = (rows: string) => `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;border-spacing:0;">${rows}</table>`;
+/** Escaped, with spaces that don't wrap (some email apps ignore white-space: nowrap). */
+const escNoWrap = (s: string) => esc(s).replace(/ /g, '&nbsp;');
+
+/** A preceptor (or TBD, Online…) as colored cells: name, then site. */
+function chipCells(c: Chip): string {
+  const pad = 'padding:3px 7px;white-space:nowrap;';
+  if (c.kind === 'dash') return td('—', { fg: MUTED, css: pad });
+  if (c.kind !== 'provider') return td(escNoWrap(chipText(c)), { bg: c.kind === 'online' ? AMBER[0] : GRAY[0], fg: c.kind === 'online' ? AMBER[1] : GRAY[1], bold: true, size: 12, css: pad });
+  const [bg, fg] = TIER_COLORS[c.tier] ?? GRAY;
+  return td(escNoWrap(`${c.name}${c.cred ? `, ${c.cred}` : ''}`), { bg, fg, bold: true, css: pad })
+    + (c.loc ? td(esc(c.loc), { bg: GRAY[0], fg: GRAY[1], size: 11, css: pad }) : '');
 }
 
-/** The week's calendar as an email-safe HTML table (inline styles only). */
+function dayCell(cell: Cell): string {
+  const base = `${BORDER}padding:8px;`;
+  const attrs = 'valign="top"';
+  if (cell.kind === 'none' || cell.kind === 'blocked') return td('—', { fg: MUTED, css: base + 'text-align:center;vertical-align:middle;', attrs: 'align="center" valign="middle"' });
+  if (cell.kind !== 'clinical') {
+    const s = SPECIAL_HTML[cell.kind];
+    return td(`${s.icon}<br>${s.label}`, { bg: s.colors[0], fg: s.colors[1], css: base + 'text-align:center;vertical-align:middle;', attrs: 'align="center" valign="middle"' });
+  }
+  // Nothing on either half: one dash, not two
+  if (!cell.both && cell.am.kind === 'dash' && cell.pm.kind === 'dash') return dayCell({ kind: 'none' });
+  const half = (label: string, fg: string, chip: Chip) =>
+    innerTable(`<tr>${td(label, { fg, bold: true, size: 11, css: 'padding:3px 6px 3px 0;white-space:nowrap;' })}${chipCells(chip)}</tr>`);
+  const inner = cell.both
+    ? half('AM+PM', MUTED, cell.both)
+    : innerTable(`<tr><td>${half('AM', '#2774ae', cell.am)}</td></tr><tr><td style="padding-top:4px;">${half('PM', '#15803d', cell.pm)}</td></tr>`);
+  return `<td ${attrs} style="${base}vertical-align:top;">${inner}</td>`;
+}
+
+/** The week's calendar as an email-safe HTML table that looks like the planner's (inline styles only). */
 export function calendarHtml(monday: ISODate, rows: WeekRow[]): string {
   const dates = weekDates(monday);
+  const headCss = `${BORDER}padding:8px 10px;`;
   const head = dates.map((d, i) => {
-    const h = holidayName(d);
-    return `<th style="${CELL}background:${h ? '#fef3c7' : '#f1f5f9'};text-align:left;">${DAY_LONG[i]} ${monthDay(d)}</th>`;
+    const [bg, fg] = holidayName(d) ? HOLIDAY : [GRAY[0], '#1f2937'];
+    return td(`<b>${DAY_LONG[i]}</b><br>${monthDay(d)}`, { bg, fg, css: headCss + 'text-align:center;white-space:nowrap;', attrs: 'align="center" width="140"' });
   }).join('');
+  const n = Math.max(rows.length, 1);
+  const holiday = (d: ISODate) => td(`🎊<br><b>${esc(holidayName(d) ?? '')}</b>`, {
+    bg: HOLIDAY[0], fg: HOLIDAY[1], css: `${BORDER}padding:8px;text-align:center;vertical-align:middle;`, attrs: `rowspan="${n}" align="center" valign="middle"`,
+  });
   const body = rows.length ? rows.map((r, ri) => {
-    const color = TYPE_COLOR[r.rotType] ?? '#475569';
+    const [bg, fg] = TYPE_COLORS[r.rotType] ?? GRAY;
     const cells = dates.map(d => {
-      const h = holidayName(d);
-      if (h) return ri === 0 ? `<td rowspan="${rows.length}" style="${CELL}background:#fffbeb;text-align:center;"><i>${esc(h)}</i></td>` : '';
-      return `<td style="${CELL}">${cellHtml(cellFor(r.days[d], r.rotType, new Set()))}</td>`;
+      if (holidayName(d)) return ri === 0 ? holiday(d) : '';
+      return dayCell(cellFor(r.days[d], r.rotType, new Set()));
     }).join('');
-    return `<tr><th style="${CELL}text-align:left;background:#f8fafc;"><span style="color:${color};font-size:11px;">${esc(r.rotLabel ?? TYPE_SHORT[r.rotType] ?? r.rotType)}</span><br>${esc(r.rotName || '—')}</th>${cells}</tr>`;
-  }).join('') : `<tr><td colspan="6" style="${CELL}"><i>No sessions scheduled yet</i></td></tr>`;
-  return `<table cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><thead><tr><th style="${CELL}background:#f1f5f9;text-align:left;">Rotator</th>${head}</tr></thead><tbody>${body}</tbody></table>`
-    + (legend(rows) ? `<p style="font-family:Arial,Helvetica,sans-serif;font-size:11px;color:#64748b;margin:4px 0 0;">${esc(legend(rows))}</p>` : '');
+    const who = innerTable(`<tr>${td(escNoWrap(r.rotLabel ?? TYPE_SHORT[r.rotType] ?? r.rotType), { bg, fg, size: 11, css: 'padding:2px 7px;white-space:nowrap;' })}</tr>`)
+      + innerTable(`<tr>${td(esc(r.rotName || '—'), { bold: true, css: 'padding:4px 0 0;' })}</tr>`);
+    return `<tr><td valign="middle" style="${BORDER}padding:8px 10px;vertical-align:middle;">${who}</td>${cells}</tr>`;
+  }).join('') : `<tr>${td('<i>No sessions scheduled yet</i>', { fg: MUTED, css: `${BORDER}padding:8px 10px;`, attrs: 'colspan="6"' })}</tr>`;
+  const key = legend(rows);
+  return `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;background:#ffffff;"><tbody><tr>${td('Rotator', { bg: GRAY[0], fg: GRAY[1], bold: true, css: headCss, attrs: 'width="140"' })}${head}</tr>${body}</tbody></table>`
+    + (key ? innerTable(`<tr>${td(esc(key), { fg: MUTED, size: 11, css: 'padding:6px 0 0;' })}</tr>`) : '');
 }
 
 const LOC_NAMES: Record<string, string> = {
