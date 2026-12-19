@@ -36,7 +36,7 @@ test('Weekly Email shows the week calendar and builds the preceptor email', asyn
   await expect(page.getByLabel('Email preview')).toContainText('• Cy Test, UCLA Fellow');
   // The calendar is in the email itself: no screenshot
   const preview = page.getByLabel('Email preview');
-  await expect(preview.locator('table')).toContainText('Mary Fok, MD');
+  await expect(preview.locator('table').first()).toContainText('Mary Fok, MD');
   await expect(preview).not.toContainText('screenshot');
   const mailto = page.getByRole('link', { name: '✉️ Open in email app' });
   await expect(mailto).toHaveAttribute('href', /^mailto:MFok%40mednet\.ucla\.edu\?subject=Weekly%20Rotator/);
@@ -52,4 +52,15 @@ test('Weekly Email shows the week calendar and builds the preceptor email', asyn
   expect(clip.text).toContain('Schedule:');
   expect(clip.text).toContain('Best regards,\nPat');
   if (clip.html) expect(clip.html).toContain('<table'); // rich clipboard isn't in every browser
+
+  // The calendar as a picture, for email apps that change the table
+  await page.getByRole('button', { name: /Copy calendar as picture/ }).click();
+  await expect(page.getByText('✓ Copied the calendar picture')).toBeVisible();
+  const size = await page.evaluate(async () => {
+    const [item] = await navigator.clipboard.read();
+    const bmp = await createImageBitmap(await item.getType('image/png'));
+    return { w: bmp.width, h: bmp.height };
+  });
+  expect(size.w).toBeGreaterThan(1000);
+  expect(size.h).toBeGreaterThan(100);
 });

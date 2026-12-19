@@ -4,10 +4,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import '../styles/emails.css';
 import '../styles/weekly.css';
+import { htmlToPng } from '../lib/htmlPicture';
 import { todayISO } from '../lib/rotators';
 import { useRotatorData } from '../lib/useRotatorData';
 import {
-  defaultWeek, emailHtml, emailMailto, nextMonday, rotatorWeeks, weekChecks, weekOptionLabel, weeklyEmail,
+  calendarHtml, defaultWeek, emailHtml, emailMailto, nextMonday, rotatorWeeks, weekChecks, weekOptionLabel, weeklyEmail,
 } from '../lib/weekly';
 import { WeekCalendar } from './WeekCalendar';
 
@@ -53,6 +54,15 @@ export function WeeklyEmailPanel() {
       }
       setCopied('✓ Copied the email body — paste it into the message');
     } catch { setCopied('failed'); }
+  }
+  /** The calendar alone as a picture, for email apps that change how the table looks. */
+  async function copyPicture() {
+    if (!email) return;
+    try {
+      // The picture is passed as a promise so the copy still counts as part of the click
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': htmlToPng(calendarHtml(week, email.rows)) })]);
+      setCopied('✓ Copied the calendar picture — paste it over the table in the message');
+    } catch { setCopied('picture-failed'); }
   }
   async function copyText(text: string, what: string) {
     try { await navigator.clipboard.writeText(text); setCopied(`✓ Copied ${what}`); } catch { setCopied('failed'); }
@@ -127,9 +137,11 @@ export function WeeklyEmailPanel() {
             <li><a className={'btn btn-ghost btn-sm' + (email?.toEmails.length ? '' : ' disabled')} href={email?.toEmails.length ? emailMailto(email) : undefined}
               aria-disabled={!email?.toEmails.length}>✉️ Open in email app</a> — To, Cc and Subject are filled in</li>
             <li><button className="btn btn-primary btn-sm" onClick={() => void copyBody()} disabled={!email}>📋 Copy email body</button> — then paste it into the message; the calendar comes in as a table</li>
+            <li>Table doesn’t look right in your email app? <button className="btn btn-ghost btn-sm" onClick={() => void copyPicture()} disabled={!email}>🖼️ Copy calendar as picture</button> — then select the table in the message and paste over it</li>
           </ol>
-          <span className={'copy-status' + (copied === 'failed' ? ' failed' : '')} role="status">
-            {copied === 'failed' ? 'Could not copy — select the preview below and copy it' : copied}
+          <span className={'copy-status' + (copied.endsWith('failed') ? ' failed' : '')} role="status">
+            {copied === 'failed' ? 'Could not copy — select the preview below and copy it'
+              : copied === 'picture-failed' ? 'Could not copy the picture in this browser — try Chrome, or take a screenshot of the calendar' : copied}
           </span>
           <div className="preview">
             <div className="preview-head"><span className="preview-label">Email body preview</span></div>
