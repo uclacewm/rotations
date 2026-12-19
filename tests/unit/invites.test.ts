@@ -28,8 +28,8 @@ describe('calendar invitations', () => {
     const next = sessionEvents([
       { date: '2099-03-10', am: 'Katie Hu', pm: 'Katie Hu', amLoc: 'Santa Monica', pmLoc: 'Santa Monica' },
       { date: '2099-03-12', am: 'Mary Fok', amLoc: 'RRUMC Inpatient' },
-      { date: '2099-04-02', pm: 'Ed Hui', pmLoc: 'Santa Monica' },
-      { date: '2099-01-05', am: 'Ed Hui' },
+      { date: '2099-04-02', pm: 'Edward Hui', pmLoc: 'Santa Monica' },
+      { date: '2099-01-05', am: 'Edward Hui' },
     ], 1);
     const c = inviteChanges(prev, next, '2099-03-01');
     expect(c.added.map(e => e.date)).toEqual(['2099-04-02']);

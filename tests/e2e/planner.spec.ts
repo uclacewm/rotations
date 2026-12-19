@@ -180,7 +180,7 @@ test('Draft Schedule holds Approve while a saved schedule breaks a hard rule', a
   await expect(checks).toContainText('3/4: two acupuncturists the same day (Sallie Hong, Sandi Chiu)');
   await expect(page.getByRole('button', { name: '✅ Approve' })).toBeDisabled();
 
-  await page.getByLabel('3/4 PM provider').selectOption('Ed Hui');
+  await page.getByLabel('3/4 PM provider').selectOption('Edward Hui');
   await expect(checks).not.toContainText('to fix before approving');
   await expect(page.getByRole('button', { name: '✅ Approve' })).toBeEnabled();
 });

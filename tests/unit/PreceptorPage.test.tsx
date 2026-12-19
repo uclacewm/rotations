@@ -62,7 +62,7 @@ describe('PreceptorPage', () => {
 
   it('puts every site of a multi-site preceptor in one card', async () => {
     renderPage();
-    const card = await pick('Ed Hui');
+    const card = await pick('Edward Hui');
     expect(within(card).getByRole('group', { name: 'Santa Monica' })).toBeInTheDocument();
     expect(within(card).getByRole('group', { name: 'CSC Health' })).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Friday AM at CSC Health: available' })).toBeInTheDocument();

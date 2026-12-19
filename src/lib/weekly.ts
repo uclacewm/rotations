@@ -271,8 +271,6 @@ export function providersThisWeek(rows: WeekRow[]): string[] {
 
 export interface Recipient { name: string; email: string }
 
-const ED_HUI = new Set(['Ed Hui', 'Edward Hui']);
-
 export function recipients(providers: string[], fromName: string): { to: Recipient[]; cc: Recipient[] } {
   const to: Recipient[] = [];
   const seen = new Set<string>();
@@ -285,7 +283,7 @@ export function recipients(providers: string[], fromName: string): { to: Recipie
   }
   const sender = fromName.trim().toLowerCase();
   const cc = WEEKLY_CC.filter(c => {
-    if (to.some(t => t.name === c.name || (t.email && t.email === c.email) || (ED_HUI.has(c.name) && ED_HUI.has(t.name)))) return false;
+    if (to.some(t => t.name === c.name || (t.email && t.email === c.email))) return false;
     if (sender) {
       const nick = /\(([^)]+)\)/.exec(c.name)?.[1].toLowerCase() ?? '';
       if (sender === c.name.split(' ')[0].toLowerCase() || sender === c.name.toLowerCase() || (nick && sender === nick)) return false;

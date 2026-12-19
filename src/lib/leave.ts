@@ -61,7 +61,7 @@ export function splitLeave(list: LeaveEntry[], today: ISODate): { upcoming: Leav
 // First name (or alias) on the faculty calendar → provider name in the template.
 export const LEAVE_NAME_MAP: Record<string, string> = {
   alan: 'Alan Chu', emily: 'Emily Chang', ricky: 'Ricky Chang',
-  ed: 'Ed Hui', edward: 'Ed Hui', katie: 'Katie Hu',
+  ed: 'Edward Hui', edward: 'Edward Hui', katie: 'Katie Hu',
   mary: 'Mary Fok', sara: 'Sara Ptasnik', pranav: 'Pranav Sharma',
   payam: 'Payam Bokhoor', andrew: 'Andrew Shubov', ping: 'Ping Wang',
   sallie: 'Sallie Hong', sandi: 'Sandi Chiu', shawn: 'Shawn Yang',

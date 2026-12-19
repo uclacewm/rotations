@@ -11,6 +11,7 @@ import type { MissedMap } from './trainingHours';
 import type { VisitingInfo } from './visiting';
 import { emptyContacts, type VisitingContacts } from './visitingEmails';
 import type { BoxFolderKind, BoxFolders } from './recordings';
+import { currentName, overridesByCurrentName, withCurrentNames } from './providerNames';
 import { serialQueue } from './serial';
 import type { Cohort } from '../data/scholars';
 import { normalizeCohorts, putCohort, type CherngSessionsDoc } from './cherngSessions';
@@ -32,7 +33,7 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 // ---------- availability overrides (shared with preceptors) ----------
 export async function loadOverrides(): Promise<OverrideMap> {
   const rows = check(await supabase.from('overrides').select('key,avail,pref,updated_by,updated_at')) as OverrideRow[];
-  return Object.fromEntries((rows ?? []).map(r => [r.key, r]));
+  return overridesByCurrentName(rows ?? []);
 }
 
 export async function saveOverrides(rows: OverrideRow[]): Promise<void> {
@@ -49,7 +50,9 @@ export async function recentOverrides(limit = 50): Promise<OverrideRow[]> {
 /** name → confirmed_at (ms). */
 export async function loadConfirmations(): Promise<Record<string, number>> {
   const rows = check(await supabase.from('rot_preceptor_confirmations').select('name,confirmed_at')) as { name: string; confirmed_at: number }[];
-  return Object.fromEntries((rows ?? []).map(r => [r.name, Number(r.confirmed_at)]));
+  const out: Record<string, number> = {};
+  for (const r of rows ?? []) { const n = currentName(r.name); out[n] = Math.max(out[n] ?? 0, Number(r.confirmed_at)); }
+  return out;
 }
 
 export async function confirmAvailability(name: string, at: number = Date.now()): Promise<void> {
@@ -65,8 +68,9 @@ export async function submitNote(name: string, note: string): Promise<void> {
 }
 
 export async function loadNotes(): Promise<Note[]> {
-  return check(await supabase.from('notes').select('id,name,note,submitted_at')
+  const rows = check(await supabase.from('notes').select('id,name,note,submitted_at')
     .order('submitted_at', { ascending: false }).limit(100)) as Note[];
+  return (rows ?? []).map(n => ({ ...n, name: currentName(n.name) }));
 }
 
 export async function deleteNote(id: number): Promise<void> {
@@ -85,11 +89,11 @@ export async function loadCustomProviders(): Promise<CustomProvider[]> {
 // ---------- planner documents (rot_docs; coordinators only unless is_public) ----------
 async function listDocs<T>(collection: string): Promise<T[]> {
   const rows = check(await supabase.from('rot_docs').select('id,data').eq('collection', collection)) as { id: string; data: T }[];
-  return (rows ?? []).map(r => r.data);
+  return (rows ?? []).map(r => withCurrentNames(r.data));
 }
 async function getDoc<T>(collection: string, id: string): Promise<T | null> {
   const row = check(await supabase.from('rot_docs').select('data').eq('collection', collection).eq('id', id).maybeSingle()) as { data: T } | null;
-  return row ? row.data : null;
+  return row ? withCurrentNames(row.data) : null;
 }
 
 /** Everything needed to build the planner's rotator list and schedule history. */

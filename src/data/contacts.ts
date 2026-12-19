@@ -4,7 +4,6 @@
 /** Provider name → email, for the To: line. */
 export const PROVIDER_EMAILS: Record<string, string> = {
   'Alan Chu': 'ASChu@mednet.ucla.edu',
-  'Ed Hui': 'EHui@mednet.ucla.edu',
   'Edward Hui': 'EHui@mednet.ucla.edu',
   'Katie Hu': 'KHu@mednet.ucla.edu',
   'Mary Fok': 'MFok@mednet.ucla.edu',

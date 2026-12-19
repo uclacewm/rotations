@@ -12,9 +12,10 @@ import { allProviderNames, cycleSlot, lastCheckedAt, locationsFor, notesFor, tim
 import { blockedLabel, DAY_LABELS, DAYS, HALVES, isBlocked, type Day, type Half } from '../lib/providers';
 import { useAvailability } from '../lib/useAvailability';
 import { Toast, useToast } from '../components/Toast';
+import { currentName } from '../lib/providerNames';
 
 const ME_KEY = 'cewm-preceptor-name';
-const readMe = () => { try { return localStorage.getItem(ME_KEY) ?? ''; } catch { return ''; } };
+const readMe = () => { try { return currentName(localStorage.getItem(ME_KEY) ?? ''); } catch { return ''; } };
 const writeMe = (v: string) => { try { if (v) localStorage.setItem(ME_KEY, v); else localStorage.removeItem(ME_KEY); } catch { /* private mode */ } };
 
 const stateText = (v: SlotValue) => (v.avail ? (v.pref ? 'preferred' : 'available') : 'off');
