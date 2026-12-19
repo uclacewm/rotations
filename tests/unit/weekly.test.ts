@@ -106,6 +106,7 @@ describe('calendar', () => {
 describe('weekly email', () => {
   it('labels rotators by type', () => {
     expect([ms4, res, fel, cherng].map(rotatorLabel)).toEqual(['UCLA MS4', 'MD, IM PGY2', 'DO, UCLA HPM Fellow', 'MD, MPP, UCLA Cherng Scholar']);
+    expect(rotatorLabel({ ...fel, type: 'hpm', specialty: 'GI' })).toBe('DO, UCLA GI Fellow');
     expect(rotatorLabel({ id: 9, name: 'x', type: 'visiting' })).toBe('Visiting');
   });
 

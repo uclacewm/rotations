@@ -31,7 +31,7 @@ describe('finishingInWeek', () => {
   it('lists Qualtrics rotators whose last day is in the week, leaving out MS4 and Cherng', () => {
     const rows = finishingInWeek('2099-04-13', [ben, cy, ada, eve, dee], history);
     expect(rows.map(r => [r.rotator.name, r.end, r.type])).toEqual([
-      ['Cy Q Test', '2099-04-16', 'HPM Fellow'],
+      ['Cy Q Test', '2099-04-16', 'Fellow'],
       ['Ben Sample', '2099-04-17', 'Resident'],
       ['Dee New', '2099-04-19', 'Visiting'],
     ]);

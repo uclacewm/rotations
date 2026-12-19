@@ -12,7 +12,7 @@ import { CLINICS, PAGER_SITES } from '../data/clinics';
 import { icsFile, icsFileName, inviteChanges, inviteEmail, missingPagers, sessionEvents } from '../lib/invites';
 import { takeIntent } from '../lib/plannerNav';
 import { cherngTables, isCompleted, type CherngTable } from '../lib/rotatorList';
-import { findRotator, isRealProvider, todayISO, TYPE_LABELS, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
+import { findRotator, isRealProvider, todayISO, rotatorTypeLabel, type ISODate, type Rotator, type SchedEntry, type SchedRow } from '../lib/rotators';
 import {
   DAY_SHORT, EDITABLE_TYPES, FIXED_OPTIONS, MS4_TYPES, RES_TYPES, WHOLE_DAY_LABELS,
   approvedEntry, assignedFor, buildRows, cellLoc, rowLoc, setLoc, dateOptions, defaultDateOption, didacticsFor, didacticsOn,
@@ -804,7 +804,7 @@ function SavedView({ entry, rotators, history, today, onClose, onEdit, onPrint, 
         <div className="card-title" id="sched-saved-h">{entry.rotatorName}{entry.approved ? ' ✓' : ' (draft)'}</div>
         <div className="card-sub">{entry.approved ? `Approved · v${entry.version || 1}` : 'Draft'} · saved {fmtLongDate(entry.savedAt)}
           {(entry as { approvedBy?: string }).approvedBy ? ` · by ${(entry as { approvedBy?: string }).approvedBy}` : ''}
-          {r?.type ? ` · ${TYPE_LABELS[r.type] ?? r.type}` : ''}</div></div>
+          {r?.type ? ` · ${rotatorTypeLabel(r.type, r.specialty)}` : ''}</div></div>
         <button className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Close saved schedule">✕</button>
       </div>
       {(entry as { updateReason?: string }).updateReason && <p className="sched-reason">Reason for update: {(entry as { updateReason?: string }).updateReason}</p>}

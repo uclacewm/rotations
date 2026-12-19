@@ -1,7 +1,7 @@
 // Rotators panel: list labels, month calendar and the add/edit form. Pure functions;
 // ported from public/legacy/js/planner-app.js (renderRotators, renderCalendar, addRotator, saveEditModal).
 import { SCHEDULE } from './providers';
-import { SEED_EDITABLE, TYPE_LABELS, type ISODate, type Preassigned, type Rotator } from './rotators';
+import { SEED_EDITABLE, rotatorTypeLabel, type ISODate, type Preassigned, type Rotator } from './rotators';
 
 export interface BlockedDate { date: ISODate; session: '' | 'AM' | 'PM' }
 export interface SessionDate { date: ISODate; session: '' | 'AM' | 'PM' }
@@ -11,7 +11,7 @@ export interface PreassignRow { date: ISODate; am: string; pm: string }
 /** Types offered in the add/edit form ('fellow' still appears in older data). */
 export const TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'ms4', label: 'Medical student — ME 207.01 elective' },
-  { value: 'hpm', label: 'Fellow (HPM, Extensivist, Clinical Nutrition, etc.)' },
+  { value: 'hpm', label: 'Fellow (any program: HPM, GI, Extensivist, Clinical Nutrition, etc.)' },
   { value: 'resident', label: 'Resident (PGY1–4, any specialty)' },
   { value: 'visiting', label: 'Visiting (non-UCLA — GME onboarding required)' },
   { value: 'cherng', label: 'Cherng Scholar' },
@@ -29,7 +29,8 @@ export function typeKey(t?: string): 'ms4' | 'fellow' | 'resident' | 'cherng' | 
   if (t === 'resident' || t === 'cherng') return t;
   return 'ms4';
 }
-export const typeLabel = (t?: string) => (t === 'ms4' ? 'Medical Student' : TYPE_LABELS[t ?? ''] ?? t ?? '');
+/** "Medical Student", "Resident", "GI Fellow"…; pass the specialty so fellows are named by it. */
+export const typeLabel = (t?: string, specialty?: string) => (t === 'ms4' ? 'Medical Student' : rotatorTypeLabel(t, specialty));
 
 export function isCompleted(r: Rotator, today: ISODate): boolean {
   return !!r.end && r.end < today;
@@ -42,7 +43,7 @@ export function programLabel(r: Rotator): string {
   if (t === 'ms4') return 'UCLA MS4';
   if (t === 'cherng') return 'UCLA Cherng Scholar';
   if (t === 'resident' || isVisiting(t)) return [affil, spec, year].filter(Boolean).join(' ');
-  if (t === 'fellow') return [affil || 'UCLA', spec, 'Fellow'].filter(Boolean).join(' ');
+  if (isFellow(t)) return [affil || 'UCLA', spec.replace(/\s*fellow(ship)?$/i, ''), 'Fellow'].filter(Boolean).join(' ');
   return [affil || 'UCLA', spec, year].filter(Boolean).join(' ');
 }
 
@@ -91,7 +92,7 @@ export const CAL_FILTERS: { id: CalFilter; label: string }[] = [
 export function matchesSearch(r: Rotator, query: string): boolean {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const hay = [r.name, r.email, programLabel(r), typeLabel(r.type), r.specialty, r.affil, r.notes].filter(Boolean).join(' ').toLowerCase();
+  const hay = [r.name, r.email, programLabel(r), typeLabel(r.type, r.specialty), r.specialty, r.affil, r.notes].filter(Boolean).join(' ').toLowerCase();
   return words.every(w => hay.includes(w));
 }
 export const matchesFilter = (r: Rotator, f: CalFilter) => f === 'all' || typeKey(r.type) === f;
@@ -127,7 +128,7 @@ export function monthGrid(year: number, month: number, rotators: Rotator[], filt
       if (block && !block.session) return [];
       return [{
         id: String(r.id), label: pillLabel(r), type: typeKey(r.type), half: block?.session ?? '',
-        title: `${r.name} (${typeLabel(r.type)})\n${fmtDate(r.start)} – ${fmtDate(r.end)}${r.notes ? '\n' + r.notes : ''}${block ? '\n⛔ conflict ' + block.session : ''}`,
+        title: `${r.name} (${typeLabel(r.type, r.specialty)})\n${fmtDate(r.start)} – ${fmtDate(r.end)}${r.notes ? '\n' + r.notes : ''}${block ? '\n⛔ conflict ' + block.session : ''}`,
       }];
     });
     cells.push({ iso, day, weekend, pills });

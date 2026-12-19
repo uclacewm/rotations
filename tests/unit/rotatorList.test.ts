@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rotator } from '../../src/lib/rotators';
 import {
   EMPTY_FORM, activeInMonth, activeOn, addDate, cherngTables, durationLabel, formErrors, formFromRotator, isCompleted, matchesSearch, monthGrid,
-  pillLabel, preassignRows, programLabel, rotatorFromForm, seedEdit, setPreassign, typeKey,
+  pillLabel, preassignRows, programLabel, rotatorFromForm, seedEdit, setPreassign, typeKey, typeLabel,
 } from '../../src/lib/rotatorList';
 
 // Made-up rotators only.
@@ -15,6 +15,18 @@ describe('labels', () => {
     expect(programLabel({ ...block, type: 'resident', affil: 'UCLA', specialty: 'IM', trainingYear: 'PGY2' })).toBe('UCLA IM PGY2');
     expect(programLabel({ ...block, type: 'fellow', specialty: 'HPM' })).toBe('UCLA HPM Fellow');
     expect(programLabel({ ...block, type: 'cherng' })).toBe('UCLA Cherng Scholar');
+    // Fellows added in the planner are saved as 'hpm' whatever their program.
+    expect(programLabel({ ...block, type: 'hpm', specialty: 'GI' })).toBe('UCLA GI Fellow');
+    expect(programLabel({ ...block, type: 'hpm', specialty: 'GI Fellowship' })).toBe('UCLA GI Fellow');
+  });
+  it('names fellows by specialty, never HPM by default', () => {
+    expect(typeLabel('hpm', 'GI')).toBe('GI Fellow');
+    expect(typeLabel('hpm', 'Gastroenterology Fellow')).toBe('Gastroenterology Fellow');
+    expect(typeLabel('hpm', 'HPM')).toBe('HPM Fellow');
+    expect(typeLabel('hpm')).toBe('Fellow');
+    expect(typeLabel('fellow', ' ')).toBe('Fellow');
+    expect(typeLabel('ms4', 'IM')).toBe('Medical Student');
+    expect(typeLabel('resident', 'IM')).toBe('Resident');
   });
   it('describes duration as session count, weeks or days', () => {
     expect(durationLabel(scattered)).toBe('2 session dates');

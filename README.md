@@ -8,6 +8,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it fits together and [d
 |---|---|---|---|
 | Preceptor availability | `https://uclacewm.github.io/rotations/` | Preceptors pick their name, set their own weekly AM/PM availability, confirm it is current, and leave notes | None (pick your name) |
 | Rotation planner | `https://uclacewm.github.io/rotations/#/planner` | Rotation coordinator | Supabase email + password; the account must be in `rot_coordinators` |
+| Cherng Scholars | `https://uclacewm.github.io/rotations/#/cherngscholars` | Cherng Scholars: workshops, case reviews and each scholar's clinic days as initials (no names) | None |
 
 ## Hosting: no server needed
 
@@ -19,13 +20,16 @@ Everything is React. The planner shell (sign-in, navigation, top bar) is `src/pa
 
 | Panel | Component | Logic |
 |---|---|---|
-| Planning, Visiting Rotators | `PlanningPanel`, `VisitingPanel` | `src/lib/tasks.ts` |
+| Home (to do, happening this week, coming up, evaluations to send) | `HomePanel` with `TaskList`, `EvaluationsList` | `src/lib/home.ts`, `tasks.ts`, `evaluations.ts`, `recordings.ts` |
 | Availability (week view, usual week, leave, preceptor notes) | `AvailabilityPanel` with `UsualWeekGrid`, `LeaveSection`, `NotesSection` | `src/lib/availabilityWeek.ts`, `availability.ts`, `leave.ts`, `pdfText.ts` |
 | Rotators | `RotatorsPanel` | `src/lib/rotatorList.ts`, `rotators.ts` |
+| Visiting Onboarding | `VisitingPanel` | `src/lib/visiting.ts`, steps in `src/data/visiting.ts` |
 | Draft Schedule | `DraftSchedulePanel` | `src/lib/schedule.ts`, `schedulePrint.ts`, rules data in `src/data/scheduling.ts` |
 | Weekly Email | `WeeklyEmailPanel` | `src/lib/weekly.ts` |
 | Rotator Emails | `RotatorEmailsPanel` | `src/lib/rotatorEmails.ts` |
-| Rules & Guide | `RulesGuidePanel` | `src/data/guide.tsx` |
+| Academic Day & Case Conferences | `AcademicDayPanel` | `src/lib/cherngSessions.ts`, `recordings.ts` |
+| Cherng Scholars (sessions, training hours, attendance) | `CherngScholarsPanel` with `TrainingHoursPanel` | `src/lib/cherngSessions.ts`, `scholars.ts`, `trainingHours.ts`, `cherngSchedule.ts` |
+| Guide (Rules & Guide) | `RulesGuidePanel` | `src/data/guide.tsx` |
 
 To add a panel: put its logic in `src/lib/` with unit tests, build the component, add it to `PANELS`, and add a Playwright check. The original planner artifact (`public/legacy/`) was removed once every panel was ported; it is in git history before commit b78e92c.
 
@@ -38,7 +42,8 @@ To add a panel: put its logic in `src/lib/` with unit tests, build the component
 | Preceptor notes | Supabase `notes` |
 | "My availability is correct" stamps | Supabase `rot_preceptor_confirmations` (name → confirmed_at) |
 | Coordinator-added providers | Supabase `rot_docs` → `kv/ewm_custom_providers` (public) |
-| Rotators, approved schedules, tasks, faculty leave, eval-sent dates | Supabase `rot_docs` (coordinators only) |
+| Rotators, approved schedules, task checkmarks, faculty leave, eval-sent dates, visiting onboarding, Box folders, clinic pagers, Cherng attendance | Supabase `rot_docs` (coordinators only) |
+| Cherng sessions and Academic Day talks; the public scholar calendar | Supabase `rot_docs` → `public/cherng_sessions`, `public/scholar_calendar` (public, initials only) |
 | Master rotator list, Cherng map, draft schedules | Supabase `rot_docs` → `private/seed`. **Never in the repo**: GitHub Pages files are public. |
 
 ## Develop
@@ -75,13 +80,13 @@ One-time setup in the GitHub repo: **Settings → Pages → Source: GitHub Actio
 
 ```
 src/data/providers.json        provider template (single source)
-src/data/                      other static data: scheduling rules, didactics, holidays, contacts, guide
+src/data/                      other static data: scheduling rules, didactics, holidays, contacts, clinics, scholars, visiting steps, guide
 src/lib/providers.ts           types, keys, blocked dates
 src/lib/availability.ts        pure availability logic (unit-tested)
 src/lib/api.ts                 every Supabase call
 src/lib/useAvailability.ts     load + batched save hook
-src/lib/                       planner logic: tasks, leave, rotators, schedule, weekly, emails
-src/pages/                     PreceptorPage, PlannerPage
+src/lib/                       planner logic: home, tasks, leave, rotators, schedule, weekly, emails, visiting, Cherng sessions
+src/pages/                     PreceptorPage, PlannerPage, ScholarsPage
 src/components/                one component per planner panel, plus Dialog, Toast, WeekCalendar
 tests/unit/                    Vitest
 tests/e2e/                     Playwright

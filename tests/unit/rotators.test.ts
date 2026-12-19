@@ -132,7 +132,7 @@ describe('pickers', () => {
     const o = rotatorOptions(seed, () => true, '2026-12-01');
     expect(o.upcoming.map(x => x.label)).toEqual([
       'Ada Example, MS4 · 12/07/26–12/24/26',
-      'Cy Test, HPM Fellow · 01/04/27–01/15/27',
+      'Cy Test, Fellow · 01/04/27–01/15/27',
     ]);
     expect(o.completed.map(x => x.id)).toEqual(['2']);
   });
