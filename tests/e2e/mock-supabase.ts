@@ -54,6 +54,11 @@ export async function mockSupabase(page: Page, state: MockState = defaultState()
       });
     }
     if (url.pathname.endsWith('/logout')) return route.fulfill({ status: 204 });
+    if (url.pathname.endsWith('/user') && route.request().method() === 'PUT') {
+      const { password } = route.request().postDataJSON() as { password: string };
+      if (password === state.password) return json(route, { code: 422, error_code: 'same_password', msg: 'New password should be different from the old password.' }, 422);
+      state.password = password;
+    }
     if (url.pathname.endsWith('/user')) return json(route, { id: '00000000-0000-0000-0000-000000000001', aud: 'authenticated', role: 'authenticated', email: 'coord@example.edu' });
     return json(route, {});
   });
