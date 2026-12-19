@@ -49,7 +49,7 @@ test('my week fits a phone screen without sideways scrolling', async ({ page }) 
   await mockSupabase(page);
   await page.setViewportSize({ width: 375, height: 800 });
   await page.goto('./');
-  await page.getByLabel('I am:').selectOption('Ed Hui');
+  await page.getByLabel('I am:').selectOption('Edward Hui');
   await expect(page.getByRole('group', { name: 'CSC Health' })).toBeVisible();
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(1);

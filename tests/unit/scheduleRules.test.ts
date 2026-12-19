@@ -34,7 +34,7 @@ describe('warnings', () => {
   });
   it('more than 2 rotators at a site, and a preceptor shared in one session', () => {
     const sessions = new Map([['2099-03-03|am', ['Mary Fok', 'Katie Hu']]]);
-    expect(texts([row('2099-03-03', 'tue', 'Ed Hui', '', null)], ctx({ sessions }))).toContain('warn: 3/3 AM: 3 rotators at Santa Monica (limit 2).');
+    expect(texts([row('2099-03-03', 'tue', 'Edward Hui', '', null)], ctx({ sessions }))).toContain('warn: 3/3 AM: 3 rotators at Santa Monica (limit 2).');
     // (A non-exempt preceptor shared in a session is now blocked through byDay; see "same day" below.)
     expect(texts([row('2099-03-03', 'tue', 'Mary Fok', '', null)], ctx({ sessions })).filter(t => t.includes('this session'))).toEqual([]);
     // Dr. Ka-Kit Hui may take 2 rotators, and the site may then have 3
@@ -42,9 +42,9 @@ describe('warnings', () => {
     expect(texts([row('2099-03-03', 'tue', '', 'Ka-Kit Hui', null)], ctx({ sessions: kk }))).toEqual([]);
   });
   it('acupuncturist sessions per week: too few when they were free, or too many', () => {
-    const none = [row('2099-03-02', 'mon', 'Alan Chu', 'Ed Hui'), row('2099-03-03', 'tue', 'Katie Hu', 'Payam Bokhoor'), row('2099-03-04', 'wed', 'Emily Chang', 'Ricky Chang')];
+    const none = [row('2099-03-02', 'mon', 'Alan Chu', 'Edward Hui'), row('2099-03-03', 'tue', 'Katie Hu', 'Payam Bokhoor'), row('2099-03-04', 'wed', 'Emily Chang', 'Ricky Chang')];
     expect(texts(none)).toContainEqual(expect.stringMatching(/^warn: Week of 3\/2: 0 acupuncturist sessions, target 2–3/));
-    const two = [row('2099-03-02', 'mon', 'Alan Chu', 'Ed Hui'), row('2099-03-03', 'tue', 'Ping Wang', 'Mary Fok'), row('2099-03-04', 'wed', 'Sandi Chiu', 'Ricky Chang')];
+    const two = [row('2099-03-02', 'mon', 'Alan Chu', 'Edward Hui'), row('2099-03-03', 'tue', 'Ping Wang', 'Mary Fok'), row('2099-03-04', 'wed', 'Sandi Chiu', 'Ricky Chang')];
     expect(texts(two).filter(t => t.includes('acupuncturist'))).toEqual([]);
     // Scattered dates (no weeks) aren't checked
     expect(texts(none.map(r => ({ ...r, week: null }))).filter(t => t.includes('acupuncturist'))).toEqual([]);
@@ -63,10 +63,10 @@ describe('other rotators', () => {
   const h = (key: string, rotatorId: number, approved: boolean, version: number, am: string): SchedEntry =>
     ({ key, rotatorId, rotatorName: 'x', approved, version, resGrid: [{ date: '2099-03-03', am }] });
   it('uses the newest approved version of each schedule, else its newest draft', () => {
-    const history = [h('7-a-v2', 7, true, 2, 'Katie Hu'), h('7-a', 7, true, 1, 'Mary Fok'), h('8-b', 8, false, 1, 'Ed Hui'), h('9-c', 9, true, 1, 'Alan Chu')];
+    const history = [h('7-a-v2', 7, true, 2, 'Katie Hu'), h('7-a', 7, true, 1, 'Mary Fok'), h('8-b', 8, false, 1, 'Edward Hui'), h('9-c', 9, true, 1, 'Alan Chu')];
     expect(currentEntries(history).map(e => e.key).sort()).toEqual(['7-a-v2', '8-b', '9-c']);
     const s = othersBySession(history, [{ id: 10, name: 'Sc', type: 'cherng' }], { '10:2099-03-03': { am: 'Sara Ptasnik', pm: '' } }, '9');
-    expect(s.get('2099-03-03|am')?.sort()).toEqual(['Ed Hui', 'Katie Hu', 'Sara Ptasnik']);
+    expect(s.get('2099-03-03|am')?.sort()).toEqual(['Edward Hui', 'Katie Hu', 'Sara Ptasnik']);
   });
 });
 
@@ -91,7 +91,7 @@ describe('Cherng Scholar tab', () => {
     const t = texts(heavy, c);
     expect(t.some(x => x.includes('is with this rotator'))).toBe(false);
     expect(t).toContain('warn: Mary Fok has 3 of 6 sessions (50%). Spread the year across more preceptors.');
-    const spread = dates.map(([d, w], i) => row(d, w, ['Mary Fok', 'Katie Hu', 'Ed Hui'][i % 3], '', null));
+    const spread = dates.map(([d, w], i) => row(d, w, ['Mary Fok', 'Katie Hu', 'Edward Hui'][i % 3], '', null));
     expect(texts(spread, c).filter(x => x.includes('sessions ('))).toEqual([]);
     // Under 6 sessions the share isn't judged
     expect(texts(heavy.slice(0, 3), c).filter(x => x.includes('sessions ('))).toEqual([]);
@@ -145,9 +145,9 @@ describe('same day with another rotator', () => {
       resGrid: [{ date: '2099-03-03', am: 'Mary Fok', pm: 'Mary Fok' }, { date: '2099-03-05', am: 'Ka-Kit Hui', pm: '' }] },
     { key: '2-2099-03-02', rotatorId: 2, rotatorName: 'B', approved: false, resGrid: [{ date: '2099-03-03', am: '', pm: 'Katie Hu / Mary Fok' }] },
   ];
-  const byDay = othersByDay(history, [{ id: 10, name: 'Sc', type: 'cherng' }], { '10:2099-03-03': { am: 'Ed Hui' } }, '9');
+  const byDay = othersByDay(history, [{ id: 10, name: 'Sc', type: 'cherng' }], { '10:2099-03-03': { am: 'Edward Hui' } }, '9');
   it('counts other rotators per preceptor per day (a full day counts once)', () => {
-    expect(Object.fromEntries(byDay.get('2099-03-03')!)).toEqual({ 'Mary Fok': 2, 'Katie Hu': 1, 'Ed Hui': 1 });
+    expect(Object.fromEntries(byDay.get('2099-03-03')!)).toEqual({ 'Mary Fok': 2, 'Katie Hu': 1, 'Edward Hui': 1 });
     expect(othersByDay(history, [], {}, '1').get('2099-03-03')?.get('Mary Fok')).toBe(1);
   });
   it('blocks a preceptor already with another rotator that day, either half', () => {
@@ -159,6 +159,9 @@ describe('same day with another rotator', () => {
     const groups = providerGroups({ index, overrides: {}, leave: [], today: '2099-01-01', byDay }, '2099-03-03', 'am', '', new Set());
     expect(groups.find(g => g.label === 'Not available')?.options).toContainEqual(
       expect.objectContaining({ value: 'Mary Fok', disabled: true, label: expect.stringContaining('with another rotator this day') }));
+    const saved = providerGroups({ index, overrides: {}, leave: [], today: '2099-01-01', byDay }, '2099-03-03', 'am', 'Mary Fok', new Set());
+    expect(saved.find(g => g.label === 'Saved choice')?.options).toEqual([
+      { value: 'Mary Fok', label: '⚠ Mary Fok · with another rotator this day', tone: 'warn' }]);
     const thu = othersByDay(history, [], {}, '9');
     expect(texts([row('2099-03-05', 'thu', 'Ka-Kit Hui', '', null)], ctx({ byDay: thu })).filter(x => x.includes('already with'))).toEqual([]);
   });

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import * as api from './api';
 import { isCherngEntry } from './cherngSchedule';
+import { withCurrentNames } from './providerNames';
 import type { DraftSchedules } from './schedule';
 import {
   cherngMapFrom, consolidateRotators, mergeRotators, mergeSchedHistory, recordRotators, type CherngMap, type Rotator, type SchedEntry,
@@ -13,7 +14,7 @@ export const LOCAL_HISTORY_KEY = 'cewm-sched-history';
 export function readLocalHistory(): SchedEntry[] {
   try {
     const v = JSON.parse(localStorage.getItem(LOCAL_HISTORY_KEY) || '[]') as unknown;
-    return Array.isArray(v) ? (v as SchedEntry[]) : [];
+    return Array.isArray(v) ? withCurrentNames(v as SchedEntry[]) : [];
   } catch { return []; }
 }
 

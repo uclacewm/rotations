@@ -435,7 +435,11 @@ export function providerGroups(ctx: OptionContext, date: ISODate, half: Half, cu
   // A saved provider who is no longer offered stays selectable so it isn't lost.
   const fixed = ['', 'Online Curriculum', '__out__'];
   if (current && !fixed.includes(current) && !groups.some(g => g.options.some(o => o.value === current && !o.disabled))) {
-    groups.push({ label: 'Saved choice', options: [{ value: current, label: current }] });
+    // …with the reason, when it clashes with another rotator that day
+    const clash = current.split(' / ').some(n => busy(n.trim()));
+    groups.push({ label: 'Saved choice', options: [clash
+      ? { value: current, label: `⚠ ${current} · with another rotator this day`, tone: 'warn' }
+      : { value: current, label: current }] });
   }
   return groups;
 }
