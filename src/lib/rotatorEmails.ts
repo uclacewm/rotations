@@ -192,7 +192,7 @@ export function resEmail(f: ResFields, scenario: ResScenario, r: Rotator | undef
   const head = `Subject: ${resSubject(f, r)}\n\nDear Dr. ${last},\n\n`;
 
   if (scenario === 'returning') {
-    const lastLine = isLastSession(r, f.date) ? ' This will be your last session with us.' : '';
+    const lastLine = isLastSession(r, f.date) ? " This will be your last session with us. Afterward, we'll send you a short evaluation, and we would appreciate your feedback." : '';
     return head + `Welcome back to the East-West Medicine rotation! Your next session will be ${prov ? `${start} with ${prov}` : start}.${lastLine}
 
 As a reminder, please log in to the Bruin Learn course to review any updated materials. If you need to reactivate your access, you can re-enroll directly at ${BRUIN_LEARN_RES} and click "Enroll in Course."

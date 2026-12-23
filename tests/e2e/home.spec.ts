@@ -16,6 +16,9 @@ test('Home: evaluations to send, this week’s rotators and talks', async ({ pag
   await expect(evals.locator('li').first()).toContainText('Ben Sample');
   await expect(evals.locator('li').first()).toContainText('finished, not sent');
   await expect(evals.locator('li').nth(1)).toContainText('Mary Fok, Katie Hu');
+  // Scattered sessions: sent on the day of the last one
+  await expect(evals.locator('li').nth(1)).toContainText('send that day');
+  await expect(evals.locator('li').first()).not.toContainText('send that day');
 
   // CSV for the Qualtrics mailer: everyone not yet sent who has an email
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download CSV (2)' }).click()]);

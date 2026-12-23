@@ -9,6 +9,7 @@ import { evalDefaults, evalEmail, type EvalSent } from '../lib/rotatorEmails';
 import { fmtDate } from '../lib/rotatorList';
 import { mondayOf } from '../lib/weekly';
 import type { EvalDue } from '../lib/home';
+import { isScattered } from '../lib/rotators';
 import { emptyContacts, visitingEvalEmail, type VisitingContacts } from '../lib/visitingEmails';
 
 export function EvaluationsList({ rows, today, onSent, onError }: {
@@ -74,7 +75,9 @@ export function EvaluationsList({ rows, today, onSent, onError }: {
                 <div className="eval-row">
                   <div>
                     <div><strong>{r.rotator.name}</strong> <span className="muted">· {r.type} · last day {fmtDate(r.end)}</span>
-                      {past && !r.sent && <span className="eval-warn"> · finished, not sent</span>}</div>
+                      {past && !r.sent && <span className="eval-warn"> · finished, not sent</span>}
+                      {/* Scattered sessions: sent once, after the last one (visiting rotators need theirs before they leave) */}
+                      {!r.sent && r.end > today && isScattered(r.rotator) && r.rotator.type !== 'visiting' && <span className="muted"> · send that day</span>}</div>
                     <div className="eval-preceptors">
                       {r.preceptors.length ? r.preceptors.join(', ') : <span className="muted">No preceptors yet</span>}
                       {r.source === 'draft' && <span className="eval-warn"> · from a draft schedule (not approved)</span>}

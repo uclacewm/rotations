@@ -81,7 +81,7 @@ describe('resident / fellow welcome', () => {
     expect(resScenario(scattered, [], '2026-12-10', '2026-12-01')).toBe('returning');
     const f = resWithDate(scattered, [], resDefaults(scattered, []), '2026-12-10', '8:00 AM');
     const text = resEmail(f, resScenario(scattered, [], f.date, '2026-12-01'), scattered);
-    expect(text).toContain('Welcome back to the East-West Medicine rotation! Your next session will be Thursday, December 10, 2026 at 8:00 AM. This will be your last session with us.');
+    expect(text).toContain('Welcome back to the East-West Medicine rotation! Your next session will be Thursday, December 10, 2026 at 8:00 AM. This will be your last session with us. Afterward, we\'ll send you a short evaluation, and we would appreciate your feedback.');
     expect(text).not.toContain('Your first session');
     // Not the last session: no "last session" line
     expect(resEmail(resDefaults(scattered, []), 'returning', scattered)).not.toContain('last session');

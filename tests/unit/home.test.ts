@@ -28,10 +28,9 @@ describe('evaluationsDue', () => {
 });
 
 describe('withEvalSent', () => {
-  it('ticks the reminder tasks of rotators already sent, not the follow-up', () => {
+  it('ticks the evaluation tasks of rotators already sent', () => {
     const state = withEvalSent({ 'draft-1': true }, { 7: '2099-04-10' });
-    expect(state).toMatchObject({ 'draft-1': true, 'eval-wed-7': true, 'eval-7': true, 'vis-eval-7': true });
-    expect(state['eval-day-7']).toBeUndefined();
+    expect(state).toMatchObject({ 'draft-1': true, 'eval-day-7': true, 'eval-7': true, 'vis-eval-7': true });
     expect(evalTaskIds(7)).toHaveLength(3);
   });
 });

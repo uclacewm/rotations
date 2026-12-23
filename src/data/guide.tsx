@@ -43,7 +43,7 @@ export const GUIDE_STEPS: GuideStep[] = [
   {
     title: 'Send evaluation reminders',
     panel: 'emails',
-    body: <>Go to Rotator Emails → Evaluation Reminder tab → select rotators finishing this week → copy and send the eval link. The rotator's card will show a date stamp once sent.</>,
+    body: <>Go to Rotator Emails → Evaluation Reminder tab → select rotators finishing this week → copy and send the eval link. For rotators with scattered sessions, send it on the day of their last session. The rotator's card will show a date stamp once sent.</>,
   },
 ];
 

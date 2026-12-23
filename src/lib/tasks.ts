@@ -57,9 +57,9 @@ export function schedulingTasks(r: Rotator, today: ISODate): Task[] {
         weeks.add(wed);
         tasks.push({ id: `rot-email-${id}-${date}`, label: `Send rotator email (session ${monDay(date)})`, due: wed, rotName, category: 'scheduling' });
       }
-      if (date === last && !isMs4) { // MS4 evaluations go through MyCourses
-        tasks.push({ id: `eval-wed-${id}`, label: `Send evaluation reminder (last session ${monDay(date)})`, due: wed, rotName, category: 'eval' });
-        tasks.push({ id: `eval-day-${id}`, label: 'Evaluation reminder follow-up (last session today)', due: date, rotName, category: 'eval' });
+      // Once, on the last day, so the last preceptor is evaluated too. (MS4 evaluations go through MyCourses.)
+      if (date === last && !isMs4) {
+        tasks.push({ id: `eval-day-${id}`, label: `Send evaluation (last session ${monDay(date)})`, due: date, rotName, category: 'eval' });
       }
     }
     return tasks;
