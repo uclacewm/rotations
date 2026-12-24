@@ -29,18 +29,17 @@ describe('schedulingTasks', () => {
     expect(schedulingTasks(res, today).map(t => t.id)).toEqual(['draft-2', 'rot-email-2', 'eval-2']);
     expect(schedulingTasks(res, today)[2].due).toBe('2099-03-17');
   });
-  it('scattered: one email per upcoming week, evaluation around the last session', () => {
+  it('scattered: one email per upcoming week, one evaluation task, on the day of the last session', () => {
     const t = schedulingTasks(scattered, today);
     expect(t.map(x => [x.id, x.due])).toEqual([
       ['rot-email-3-2099-03-05', '2099-02-25'],
       ['rot-email-3-2099-03-12', '2099-03-04'],
       ['rot-email-3-2099-03-19', '2099-03-11'],
-      ['eval-wed-3', '2099-03-11'],
       ['eval-day-3', '2099-03-19'],
     ]);
   });
   it('skips sessions already past', () => {
-    expect(schedulingTasks(scattered, '2099-03-13').map(x => x.id)).toEqual(['rot-email-3-2099-03-19', 'eval-wed-3', 'eval-day-3']);
+    expect(schedulingTasks(scattered, '2099-03-13').map(x => x.id)).toEqual(['rot-email-3-2099-03-19', 'eval-day-3']);
   });
 });
 

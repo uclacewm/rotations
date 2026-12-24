@@ -80,8 +80,8 @@ export function evaluationsDue(rotators: Rotator[], history: SchedEntry[], sent:
   return rows.map(r => ({ ...r, sent: sent[String(r.rotator.id)] }));
 }
 
-/** Reminder tasks that sending the evaluation completes (the last-day follow-up stays). */
-export const evalTaskIds = (rotatorId: string | number) => [`eval-wed-${rotatorId}`, `eval-${rotatorId}`, `vis-eval-${rotatorId}`];
+/** Tasks that sending the evaluation completes. */
+export const evalTaskIds = (rotatorId: string | number) => [`eval-day-${rotatorId}`, `eval-${rotatorId}`, `vis-eval-${rotatorId}`];
 
 /** Checkmarks with every sent rotator's evaluation tasks ticked. */
 export function withEvalSent(state: TaskState, sent: EvalSent): TaskState {
